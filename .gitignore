@@ -1,0 +1,55 @@
+# Visual Studio / IDEs / OS
+.vs/
+**/.vs/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.slnx.sqlite
+*.vsidx
+.DS_Store
+Thumbs.db
+
+# .NET build & artifacts
+**/bin/
+**/obj/
+TestResults/
+*.log
+build_*.txt
+error*.log
+
+# Node.js & Vercel
+**/node_modules/
+.vercel
+.vercel/
+**/.vercel/
+
+# Secrets, environment variables & sensitive local overrides
+.env
+.env*
+.env.*
+*.env.local
+!.env.example
+!notifications-service/.env.example
+**/appsettings.Local.json
+**/appsettings.Development.local.json
+**/appsettings.Production.json
+secrets.json
+*.pfx
+*.pem
+*.key
+*.crt
+
+# Duplicate screenshot directory
+capturas_pdf/
+
+# Project files kept locally only (excluded from GitHub repository)
+.vercelignore
+Cronograma_VerbMaster.png
+Definicion_Proyecto_Final_VerbMaster.docx
+Evidencia_API_Propia.md
+Evidencia_APIs_Terceros.md
+Evidencia_Desarrollo_Web.md
+Plan_De_Pruebas.md
+Segundo_Avance_VerbMaster.pdf

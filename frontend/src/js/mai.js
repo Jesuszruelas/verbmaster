@@ -1,0 +1,752 @@
+let verbs = [];
+let learnedVerbIds = new Set();
+const API_URL = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || "http://127.0.0.1:5000/api") + "/Verbs";
+
+function getMaiAuthUser() {
+    const userStr = localStorage.getItem('verbmaster_user');
+    if (!userStr) return null;
+    try { return JSON.parse(decodeURIComponent(atob(userStr))); }
+    catch (e) { try { return JSON.parse(userStr); } catch (err) { return null; } }
+}
+
+function mapVerbRows(data) {
+    return data.map(v => ({
+        id: v.idVerb || v.IdVerb,
+        verb: v.nameVerb || v.NameVerb,
+        present: v.present || v.Present,
+        past: v.past || v.Past,
+        participle: v.participle || v.Participle,
+        future: v.future || v.Future || `will ${v.present || v.Present}`,
+        translation: v.translation || v.Translation,
+        irregular: v.irregular ?? v.Irregular,
+        level: v.level || v.Level,
+        color: (v.level === 'comun' || v.Level === 'comun') ? '#4299e1' :
+            (v.level === 'intermedio' || v.Level === 'intermedio') ? '#48bb78' :
+                (v.level === 'avanzado' || v.Level === 'avanzado') ? '#ed8936' : '#4299e1'
+    }));
+}
+
+async function loadUserLearnedVerbs() {
+    const user = getMaiAuthUser();
+    if (!user) return;
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    if (!uid) return;
+
+    const cfg = window.VERBMASTER_API;
+    if (cfg && cfg.shouldTryBackend && token && token !== 'demo-jwt-token') {
+        try {
+            const res = await fetch(`${cfg.SQL_BASE}/UserVerbs/user/${uid}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const list = await res.json();
+                learnedVerbIds = new Set(
+                    list.filter(x => (x.Status ?? x.status) === 'Aprendido').map(x => x.VerbId ?? x.verbId)
+                );
+                localStorage.setItem(`verbmaster_learned_${uid}`, JSON.stringify([...learnedVerbIds]));
+                return;
+            }
+        } catch { }
+    }
+
+    try {
+        const raw = JSON.parse(localStorage.getItem(`verbmaster_learned_${uid}`) || '[]');
+        if (Array.isArray(raw)) learnedVerbIds = new Set(raw);
+    } catch { }
+}
+
+async function loadVerbs() {
+    const user = getMaiAuthUser();
+    const token = user ? (user.Token || user.token || '') : '';
+    const cfg = window.VERBMASTER_API;
+
+    if (!cfg || cfg.shouldTryBackend) {
+        try {
+            const response = await fetch(API_URL, {
+                headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+            });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            verbs = mapVerbRows(data);
+            await loadUserLearnedVerbs();
+            renderVerbs();
+            return;
+        } catch (error) {
+            console.warn("Using fallback verbs catalog:", error);
+        }
+    }
+
+    const demo = cfg ? cfg.getStoredList('verbmaster_demo_verbs', cfg.DEMO_VERBS) : [];
+    verbs = mapVerbRows(demo);
+    await loadUserLearnedVerbs();
+    renderVerbs();
+}
+
+let typeFilter = 'regulares';
+let levelFilter = 'todos-niveles';
+let tenseFilter = 'pasado';
+let searchTerm = '';
+let currentPage = 1;
+const itemsPerPage = 10;
+
+function renderVerbs() {
+    const grid = document.getElementById('verbsGrid');
+    const filteredVerbs = verbs.filter(verb => {
+        const s = searchTerm.toLowerCase();
+        const matchesSearch = verb.verb.toLowerCase().includes(s) ||
+            verb.translation.toLowerCase().includes(s) ||
+            verb.past.toLowerCase().includes(s) ||
+            verb.participle.toLowerCase().includes(s) ||
+            verb.present.toLowerCase().includes(s) ||
+            verb.future.toLowerCase().includes(s);
+
+        // Type Filter logic
+        let matchesType = true;
+        if (typeFilter === 'irregulares') matchesType = verb.irregular;
+        else if (typeFilter === 'regulares') matchesType = !verb.irregular;
+
+        // Level Filter logic
+        let matchesLevel = true;
+        if (levelFilter !== 'todos-niveles') matchesLevel = verb.level === levelFilter;
+
+        return matchesSearch && matchesType && matchesLevel;
+    });
+
+    document.getElementById('resultsCount').textContent = `${filteredVerbs.length} verbos encontrados`;
+
+    // Pagination Logic
+    const totalPages = Math.ceil(filteredVerbs.length / itemsPerPage);
+
+    // Ensure currentPage is valid
+    if (currentPage > totalPages) currentPage = 1;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIndex = (currentPage - 1) * itemsPerPage;
+    const endIndex = startIndex + itemsPerPage;
+    const paginatedVerbs = filteredVerbs.slice(startIndex, endIndex);
+
+    // Render Grid
+    grid.innerHTML = paginatedVerbs.map((verb, index) => `
+                <div class="verb-card animate-in delay-${(index % 5) + 1}" onclick="openVerbDetail(${verb.id})">
+                    <div class="verb-header">
+                        <div class="verb-icon" style="background: ${verb.color}">
+                            ${verb.verb[0].toUpperCase()}
+                        </div>
+                        <div class="verb-info">
+                            <div class="verb-title">${verb.verb}</div>
+                            <div class="verb-translation">${verb.translation}</div>
+                        </div>
+                        <div class="verb-tags">
+                            ${learnedVerbIds.has(verb.id) ? `<span class="badge-learned"><i class="fa-solid fa-circle-check"></i> Aprendido</span>` : ''}
+                            <span class="tag ${verb.irregular ? 'tag-irregular' : 'tag-regular'}">
+                                ${verb.irregular ? t('filter-irregular') : t('filter-regular')}
+                            </span>
+                            <span class="tag ${verb.level === 'comun' ? 'tag-common' : verb.level === 'intermedio' ? 'tag-intermediate' : 'tag-advanced'}">
+                                ${verb.level === 'comun' ? t('filter-common') : verb.level === 'intermedio' ? t('filter-intermediate') : t('filter-advanced')}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="verb-forms">
+                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
+                            <div class="form-label">${t('form-present')}</div>
+                            <div class="form-value">
+                                ${verb.present}
+                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${verb.present}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                            </div>
+                        </div>
+                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
+                            <div class="form-label">${t('form-past')}</div>
+                            <div class="form-value">
+                                ${verb.past}
+                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${verb.past}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                            </div>
+                        </div>
+                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
+                            <div class="form-label">${t('form-participle')}</div>
+                            <div class="form-value past-participle">
+                                ${verb.participle}
+                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${verb.participle}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                            </div>
+                        </div>
+                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'futuro' ? '' : 'hidden-tense'}" style="${tenseFilter === 'pasado' ? 'display:none' : ''}">
+                            <div class="form-label">${t('form-future')}</div>
+                            <div class="form-value">
+                                ${verb.future}
+                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${verb.future}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="verb-card-footer-hint">
+                        <span><i class="fa-solid fa-quote-left"></i> Ver detalle y oraciones</span>
+                        <i class="fa-solid fa-chevron-right"></i>
+                    </div>
+                </div>
+            `).join('');
+
+    renderPagination(totalPages);
+}
+
+// Scroll-based Header Logic
+window.addEventListener('scroll', () => {
+    const header = document.querySelector('.header');
+    if (header) {
+        if (window.scrollY > 100) {
+            header.classList.add('scrolled');
+        } else {
+            header.classList.remove('scrolled');
+        }
+    }
+});
+
+function renderPagination(totalPages) {
+    const paginationContainer = document.getElementById('pagination');
+
+    if (totalPages <= 1) {
+        paginationContainer.innerHTML = '';
+        return;
+    }
+
+    let buttons = '';
+
+    // Previous Button
+    buttons += `<button class="pagination-btn" onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>${t('page-prev')}</button>`;
+
+    // Page Numbers
+    for (let i = 1; i <= totalPages; i++) {
+        // Show limited range of pages to avoid overcrowding
+        if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+            buttons += `<button class="pagination-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+        } else if (i === currentPage - 3 || i === currentPage + 3) {
+            buttons += `<span style="padding: 10px;">...</span>`;
+        }
+    }
+
+    // Next Button
+    buttons += `<button class="pagination-btn" onclick="changePage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>${t('page-next')}</button>`;
+
+    paginationContainer.innerHTML = buttons;
+}
+
+function changePage(newPage) {
+    currentPage = newPage;
+    renderVerbs();
+    // Scroll to top of grid
+    document.getElementById('searchInput').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Robust English Voice Selection for Brave/Chrome
+let englishVoice = null;
+
+function loadVoices() {
+    const voices = speechSynthesis.getVoices();
+    if (voices.length === 0) return;
+
+    // Preference list for high-quality English voices
+    const preferredVoices = [
+        v => v.lang === 'en-US' && v.name.includes('Google'),
+        v => v.lang === 'en-US' && v.name.includes('Microsoft'),
+        v => v.lang === 'en-US' && v.name.includes('Edge'),
+        v => v.lang.startsWith('en-US'),
+        v => v.lang.startsWith('en-GB'),
+        v => v.lang.startsWith('en')
+    ];
+
+    for (const predicate of preferredVoices) {
+        const found = voices.find(predicate);
+        if (found) {
+            englishVoice = found;
+            break;
+        }
+    }
+}
+
+// Ensure voices are loaded (browsers load them async)
+if (speechSynthesis.onvoiceschanged !== undefined) {
+    speechSynthesis.onvoiceschanged = loadVoices;
+}
+// Initial load attempt
+loadVoices();
+// Periodically check if voices are loaded (hack for some Brave/Chrome versions)
+const voiceCheckInterval = setInterval(() => {
+    if (speechSynthesis.getVoices().length > 0) {
+        loadVoices();
+        clearInterval(voiceCheckInterval);
+    }
+}, 500);
+
+function playAudio(word) {
+    if (!word) return;
+
+    // Stop any current speech
+    speechSynthesis.cancel();
+
+    // Re-check voices if none found yet
+    if (!englishVoice) loadVoices();
+
+    const utterance = new SpeechSynthesisUtterance(word);
+
+    if (englishVoice) {
+        utterance.voice = englishVoice;
+    }
+
+    // Force English language properties
+    utterance.lang = 'en-US';
+    utterance.pitch = 1.0;
+    utterance.rate = 1.0; // Standard speed sounds better than 0.9
+
+    speechSynthesis.speak(utterance);
+}
+
+function toggleFilterMenu(category) {
+    const typeDropdown = document.getElementById('typeDropdown');
+    const levelDropdown = document.getElementById('levelDropdown');
+
+    if (category === 'type') {
+        typeDropdown.classList.toggle('show');
+        levelDropdown.classList.remove('show');
+        document.getElementById('tenseDropdown').classList.remove('show');
+    } else if (category === 'tense') {
+        document.getElementById('tenseDropdown').classList.toggle('show');
+        typeDropdown.classList.remove('show');
+        levelDropdown.classList.remove('show');
+    } else {
+        levelDropdown.classList.toggle('show');
+        typeDropdown.classList.remove('show');
+        document.getElementById('tenseDropdown').classList.remove('show');
+    }
+}
+
+// Close dropdowns when clicking outside
+window.addEventListener('click', (e) => {
+    if (!e.target.closest('.filter-group')) {
+        document.querySelectorAll('.filter-dropdown').forEach(d => d.classList.remove('show'));
+    }
+});
+
+document.querySelectorAll('#typeDropdown .filter-opt').forEach(opt => {
+    opt.addEventListener('click', (e) => {
+        const type = e.target.dataset.type;
+        typeFilter = type;
+
+        // Update UI
+        document.querySelectorAll('#typeDropdown .filter-opt').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        document.getElementById('typeLabel').textContent = e.target.textContent;
+        document.getElementById('typeLabel').setAttribute('data-i18n', e.target.getAttribute('data-i18n'));
+
+        document.getElementById('typeDropdown').classList.remove('show');
+        currentPage = 1;
+        renderVerbs();
+    });
+});
+
+document.querySelectorAll('#tenseDropdown .filter-opt').forEach(opt => {
+    opt.addEventListener('click', (e) => {
+        const tense = e.target.dataset.tense;
+        tenseFilter = tense;
+
+        // Update UI
+        document.querySelectorAll('#tenseDropdown .filter-opt').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        document.getElementById('tenseLabel').textContent = e.target.textContent;
+        document.getElementById('tenseLabel').setAttribute('data-i18n', e.target.getAttribute('data-i18n'));
+
+        document.getElementById('tenseDropdown').classList.remove('show');
+        currentPage = 1;
+        renderVerbs();
+    });
+});
+
+document.querySelectorAll('#levelDropdown .filter-opt').forEach(opt => {
+    opt.addEventListener('click', (e) => {
+        const level = e.target.dataset.level;
+        levelFilter = level;
+
+        // Update UI
+        document.querySelectorAll('#levelDropdown .filter-opt').forEach(b => b.classList.remove('active'));
+        e.target.classList.add('active');
+        document.getElementById('levelLabel').textContent = e.target.textContent;
+        document.getElementById('levelLabel').setAttribute('data-i18n', e.target.getAttribute('data-i18n'));
+
+        // Update Button Color Class
+        const levelBtn = document.getElementById('levelMainBtn');
+        levelBtn.classList.remove('level-todos-niveles', 'level-comun', 'level-intermedio', 'level-avanzado');
+        levelBtn.classList.add(`level-${level}`);
+
+        document.getElementById('levelDropdown').classList.remove('show');
+        currentPage = 1;
+        renderVerbs();
+    });
+});
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+    searchTerm = e.target.value;
+    currentPage = 1; // Reset to first page
+    renderVerbs();
+});
+
+loadVerbs();
+
+// Listen for language changes to re-render dynamic content
+window.addEventListener('languageChanged', () => {
+    renderVerbs();
+});
+
+// Global Dark Mode Check
+// Global Dark Mode Logic
+document.addEventListener('DOMContentLoaded', () => {
+    initDarkMode();
+});
+
+function initDarkMode() {
+    const toggleBtn = document.getElementById('darkModeToggle');
+    const body = document.body;
+
+    const applyTheme = (isDark) => {
+        if (isDark) {
+            body.classList.add('dark-mode');
+        } else {
+            body.classList.remove('dark-mode');
+        }
+        if (toggleBtn) updateIcon(isDark, toggleBtn);
+    };
+
+    // Initial check
+    applyTheme(localStorage.getItem('darkMode') === 'true');
+
+    // Toggle Button Logic
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+            const isDark = !body.classList.contains('dark-mode');
+            localStorage.setItem('darkMode', isDark);
+            applyTheme(isDark);
+        });
+    }
+
+    // Synchronize across tabs
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'darkMode') {
+            applyTheme(e.newValue === 'true');
+        }
+    });
+}
+
+function updateIcon(isDark, btn) {
+    if (!btn) return;
+    const icon = btn.querySelector('i');
+    if (icon) {
+        if (isDark) {
+            icon.classList.remove('fa-moon');
+            icon.classList.add('fa-sun');
+        } else {
+            icon.classList.remove('fa-sun');
+            icon.classList.add('fa-moon');
+        }
+    }
+}
+
+// Dictionary Logic
+let dictCurrentAudio = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+    const dictForm = document.getElementById('dictForm');
+    if (dictForm) {
+        dictForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const word = document.getElementById('dictInput').value.trim();
+            if (word) {
+                await searchDictionaryAPI(word);
+            }
+        });
+    }
+});
+
+async function searchDictionaryAPI(word) {
+    const loading = document.getElementById('dictLoading');
+    const resultBox = document.getElementById('dictResultContainer');
+    const errorBox = document.getElementById('dictError');
+    const btnPlay = document.getElementById('dictPlayBtn');
+
+    // Reset
+    resultBox.style.display = 'none';
+    errorBox.style.display = 'none';
+    loading.style.display = 'block';
+    if (dictCurrentAudio) { dictCurrentAudio.pause(); }
+
+    try {
+        const data = await window.VERBMASTER_API.fetchDictionaryEntry(word);
+
+        loading.style.display = 'none';
+
+        document.getElementById('dictWord').textContent = data.word;
+        document.getElementById('dictPhonetic').textContent = data.phonetic || 'N/A';
+
+        if (data.audioUrl) {
+            btnPlay.style.display = 'flex';
+            btnPlay.onclick = () => {
+                if (dictCurrentAudio) {
+                    dictCurrentAudio.pause();
+                    dictCurrentAudio.currentTime = 0;
+                }
+                dictCurrentAudio = new Audio(data.audioUrl);
+                dictCurrentAudio.play();
+            };
+        } else {
+            btnPlay.style.display = 'none';
+        }
+
+        resultBox.style.display = 'block';
+    } catch (error) {
+        loading.style.display = 'none';
+        errorBox.textContent = error.message || 'Connection error. Please check if the backend is running.';
+        errorBox.style.display = 'block';
+    }
+}
+
+// =========================================================
+// Verb Detail & Contextual Sentences Modal
+// =========================================================
+let verbDetailAudio = null;
+
+function escapeHtml(text) {
+    if (text == null) return '';
+    return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+async function openVerbDetail(verbId) {
+    const verb = verbs.find(v => v.id === verbId);
+    if (!verb) return;
+
+    const modal = document.getElementById('verbDetailModal');
+    const body = document.getElementById('verbDetailBody');
+    if (!modal || !body) return;
+
+    const levelLabel = verb.level === 'comun' ? t('filter-common')
+        : verb.level === 'intermedio' ? t('filter-intermediate')
+            : t('filter-advanced');
+
+    body.innerHTML = `
+        <div class="verb-detail-hero">
+            <div class="verb-detail-avatar" style="background: ${verb.color};">
+                ${escapeHtml(verb.verb[0].toUpperCase())}
+            </div>
+            <div style="flex: 1;">
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <h2 style="margin:0; font-size:26px; text-transform:capitalize;">${escapeHtml(verb.verb)}</h2>
+                    <span class="tag ${verb.irregular ? 'tag-irregular' : 'tag-regular'}">
+                        ${verb.irregular ? t('filter-irregular') : t('filter-regular')}
+                    </span>
+                    <span class="tag ${verb.level === 'comun' ? 'tag-common' : verb.level === 'intermedio' ? 'tag-intermediate' : 'tag-advanced'}">
+                        ${escapeHtml(levelLabel)}
+                    </span>
+                </div>
+                <div style="font-size:16px; color:#64748b; margin-top:4px; font-weight:500;">${escapeHtml(verb.translation)}</div>
+                <div id="verbDetailPhoneticArea"></div>
+            </div>
+        </div>
+
+        <div class="verb-detail-forms-grid">
+            <div class="verb-detail-form-box">
+                <div>
+                    <div class="verb-detail-form-label">${t('form-present')}</div>
+                    <div class="verb-detail-form-val">${escapeHtml(verb.present)}</div>
+                </div>
+                <button class="audio-btn" onclick="playAudio('${escapeHtml(verb.present)}')" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+            </div>
+            <div class="verb-detail-form-box">
+                <div>
+                    <div class="verb-detail-form-label">${t('form-past')}</div>
+                    <div class="verb-detail-form-val">${escapeHtml(verb.past)}</div>
+                </div>
+                <button class="audio-btn" onclick="playAudio('${escapeHtml(verb.past)}')" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+            </div>
+            <div class="verb-detail-form-box">
+                <div>
+                    <div class="verb-detail-form-label">${t('form-participle')}</div>
+                    <div class="verb-detail-form-val">${escapeHtml(verb.participle)}</div>
+                </div>
+                <button class="audio-btn" onclick="playAudio('${escapeHtml(verb.participle)}')" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+            </div>
+            <div class="verb-detail-form-box">
+                <div>
+                    <div class="verb-detail-form-label">${t('form-future')}</div>
+                    <div class="verb-detail-form-val">${escapeHtml(verb.future)}</div>
+                </div>
+                <button class="audio-btn" onclick="playAudio('${escapeHtml(verb.future)}')" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+            </div>
+        </div>
+
+        <div class="sentences-section-title">
+            <i class="fa-solid fa-comments" style="color:#007AFF;"></i>
+            <span>Ejemplos de oraciones en contexto</span>
+        </div>
+        <div id="verbDetailSentences">
+            <div style="text-align:center; padding:18px; color:#718096;">
+                <i class="fa-solid fa-spinner fa-spin"></i> Cargando oraciones...
+            </div>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:18px;">
+            <button id="verbLearnedBtn" type="button" onclick="toggleVerbLearned(${verb.id})" class="btn-learned-toggle ${learnedVerbIds.has(verb.id) ? 'is-learned' : ''}">
+                <i class="fa-solid ${learnedVerbIds.has(verb.id) ? 'fa-circle-check' : 'fa-bookmark'}"></i>
+                <span>${learnedVerbIds.has(verb.id) ? 'Verbo aprendido' : 'Marcar como aprendido'}</span>
+            </button>
+            <div style="display:flex; gap:10px;">
+                <button onclick="closeVerbDetailModal()" class="btn-secondary-ios">Cerrar</button>
+                <button onclick="handleQuizClick()" class="btn-primary-ios">
+                    <i class="fa-solid fa-bolt"></i> Practicar en Quiz
+                </button>
+            </div>
+        </div>
+    `;
+
+    modal.style.display = 'flex';
+    setTimeout(() => modal.classList.add('show'), 10);
+
+    // Fetch sentences & dictionary IPA in parallel
+    const cfg = window.VERBMASTER_API;
+    const sqlBase = (cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api';
+    const lookupWord = (verb.verb || '').split('/')[0].trim();
+    const [sentencesRes, dictRes] = await Promise.allSettled([
+        (!cfg || cfg.shouldTryBackend) ? fetch(`${sqlBase}/Sentences/verb/${verbId}`) : Promise.resolve(null),
+        cfg ? cfg.fetchDictionaryEntry(lookupWord) : Promise.reject(new Error('Dictionary unavailable'))
+    ]);
+
+    // Render Phonetics
+    const phoneticArea = document.getElementById('verbDetailPhoneticArea');
+    if (phoneticArea && dictRes.status === 'fulfilled' && dictRes.value) {
+        try {
+            const dictData = dictRes.value;
+            const phoneticText = dictData.phonetic || '';
+            const audioUrl = dictData.audioUrl || '';
+            if (phoneticText || audioUrl) {
+                phoneticArea.innerHTML = `
+                    <div class="phonetic-pill">
+                        <span>IPA: ${escapeHtml(phoneticText || '/' + lookupWord + '/')}</span>
+                        ${audioUrl ? `<button type="button" id="verbDetailNativePlay" style="background:none;border:none;color:#007AFF;cursor:pointer;padding:0;font-size:14px;" title="Pronunciación nativa"><i class="fa-solid fa-circle-play"></i></button>` : ''}
+                    </div>
+                `;
+                const playNative = document.getElementById('verbDetailNativePlay');
+                if (playNative && audioUrl) {
+                    playNative.onclick = () => {
+                        if (verbDetailAudio) { verbDetailAudio.pause(); verbDetailAudio.currentTime = 0; }
+                        verbDetailAudio = new Audio(audioUrl);
+                        verbDetailAudio.play();
+                    };
+                }
+            }
+        } catch { }
+    }
+
+    // Render Sentences
+    const sentencesEl = document.getElementById('verbDetailSentences');
+    if (!sentencesEl) return;
+
+    let sentences = [];
+    if (sentencesRes.status === 'fulfilled' && sentencesRes.value && sentencesRes.value.ok) {
+        try {
+            sentences = await sentencesRes.value.json();
+        } catch { }
+    } else if (cfg) {
+        sentences = cfg.getStoredList('verbmaster_demo_sentences', cfg.DEMO_SENTENCES).filter(s => (s.VerbId ?? s.verbId) === verbId);
+    }
+
+    if (Array.isArray(sentences) && sentences.length > 0) {
+        sentencesEl.innerHTML = sentences.map(s => {
+            const rawSentence = s.sentence || s.Sentence || '';
+            const word = s.correctWord || s.CorrectWord || verb.present;
+            const trans = s.translation || s.Translation || '';
+            const fullSentence = rawSentence.replace('[GAP]', word);
+            const highlightedHtml = escapeHtml(rawSentence).replace('[GAP]', `<span class="sentence-highlight">${escapeHtml(word)}</span>`);
+
+            return `
+                <div class="sentence-card">
+                    <div>
+                        <div class="sentence-en">${highlightedHtml}</div>
+                        <div class="sentence-es">${escapeHtml(trans)}</div>
+                    </div>
+                    <button class="audio-btn" onclick="playAudio('${escapeHtml(fullSentence)}')" title="Escuchar oración">
+                        <i class="fa-solid fa-volume-high"></i>
+                    </button>
+                </div>
+            `;
+        }).join('');
+    } else {
+        sentencesEl.innerHTML = `
+            <div style="text-align:center; padding:18px; color:#718096; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1;">
+                No hay oraciones registradas aún en la base de datos para este verbo.
+            </div>
+        `;
+    }
+}
+
+function closeVerbDetailModal() {
+    const modal = document.getElementById('verbDetailModal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    setTimeout(() => { modal.style.display = 'none'; }, 300);
+}
+
+
+async function toggleVerbLearned(verbId) {
+    const user = getMaiAuthUser();
+    if (!user) {
+        window.location.href = 'pages/login.html';
+        return;
+    }
+
+    const isAlreadyLearned = learnedVerbIds.has(verbId);
+    const nextStatus = isAlreadyLearned ? 'EnProgreso' : 'Aprendido';
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+    const sqlBase = (cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api';
+
+    const applyLearnedUi = (totalLearnedCount = null) => {
+        if (nextStatus === 'Aprendido') learnedVerbIds.add(verbId);
+        else learnedVerbIds.delete(verbId);
+
+        localStorage.setItem(`verbmaster_learned_${uid}`, JSON.stringify([...learnedVerbIds]));
+        user.VerbsLearned = typeof totalLearnedCount === 'number' ? totalLearnedCount : learnedVerbIds.size;
+        localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(user))));
+
+        const btn = document.getElementById('verbLearnedBtn');
+        if (btn) {
+            const learnedNow = learnedVerbIds.has(verbId);
+            btn.classList.toggle('is-learned', learnedNow);
+            btn.innerHTML = `<i class="fa-solid ${learnedNow ? 'fa-circle-check' : 'fa-bookmark'}"></i><span>${learnedNow ? 'Verbo aprendido' : 'Marcar como aprendido'}</span>`;
+        }
+        renderVerbs();
+    };
+
+    try {
+        if (cfg && cfg.shouldTryBackend && token && token !== 'demo-jwt-token') {
+            const res = await fetch(`${sqlBase}/UserVerbs`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    UserId: uid,
+                    VerbId: verbId,
+                    Status: nextStatus
+                })
+            });
+            if (!res.ok) throw new Error('Error al guardar progreso');
+            const result = await res.json();
+            applyLearnedUi(typeof result.TotalLearned === 'number' ? result.TotalLearned : null);
+            return;
+        }
+    } catch (err) {
+        console.warn('No se pudo actualizar UserVerb en backend, guardando en almacenamiento local:', err);
+    }
+
+    applyLearnedUi();
+}

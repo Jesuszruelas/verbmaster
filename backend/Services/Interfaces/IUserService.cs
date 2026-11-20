@@ -1,0 +1,14 @@
+using VerbMaster.DTOs;
+using VerbMaster.Models;
+
+namespace VerbMaster.Services.Interfaces
+{
+    public interface IUserService
+    {
+        Task<UserResponseDTO?> LoginAsync(LoginDTO loginDto);
+        Task<UserResponseDTO?> RegisterAsync(UserRegisterDTO registerDto);
+        Task<UserResponseDTO?> UpdateProfileAsync(int userId, UpdateProfileDTO updateDto);
+        Task<UserResponseDTO?> UpdateStatsAsync(int userId, int verbsLearned, int examsTakenIncrement, int streak);
+        Task<User?> GetUserByIdAsync(int id);
+    }
+}

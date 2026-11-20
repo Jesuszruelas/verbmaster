@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Equipo - Verb Master</title>
+  <link rel="stylesheet" href="../src/css/main.css">
+  <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
+  <link rel="icon" type="image/png" href="../assets/Verb.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+</head>
+<body>
+  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
+
+  <div class="nav-header-slim">
+    <a href="../index.html" class="glass-pill" style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
+      <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8; color: white;"></i>
+      <span style="color: white;">Volver</span>
+    </a>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+        style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center; color: white;">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="page-header-blue" style="padding-top: 100px;">
+    <h1 style="color: white; font-size: 36px;">Nuestro Equipo</h1>
+    <p style="color: rgba(255,255,255,0.85); font-size: 17px; margin-top: 8px;">Las personas detrás de Verb Master</p>
+  </div>
+
+  <div class="info-page-content">
+    <div class="info-section">
+      <h2><i class="fa-solid fa-users"></i> Equipo de Desarrollo</h2>
+      <p>Somos un equipo apasionado de desarrolladores comprometidos con crear la mejor herramienta de aprendizaje de verbos en inglés.</p>
+
+      <div class="team-grid">
+        <div class="team-member">
+          <img src="https://github.com/jesuszruelas.png" alt="Jesús Zamora" class="team-avatar" style="width: 70px; height: 70px; border-radius: 50%; object-fit: cover;">
+          <h4>Jesús Zamora</h4>
+          <p>Desarrollador Full Stack</p>
+        </div>
+        <div class="team-member">
+          <img src="https://github.com/everar2-s.png" alt="Everardo Valenzuela" class="team-avatar" style="width: 70px; height: 70px; border-radius: 50%; object-fit: cover;">
+          <h4>Everardo Valenzuela</h4>
+          <p>Desarrollador Full Stack</p>
+        </div>
+        <div class="team-member">
+          <div class="team-avatar">JR</div>
+          <h4>Juan Isidro del Real</h4>
+          <p>Desarrollador Full Stack</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-code"></i> Tecnologías</h2>
+      <p>Verb Master está construido con una arquitectura distribuida en la nube para ofrecer la mejor experiencia posible:</p>
+      <ul>
+        <li><i class="fa-solid fa-server"></i> <strong>Backend:</strong> ASP.NET Core 8 (C#) + Microservicio Node.js (Express &amp; Mongoose)</li>
+        <li><i class="fa-solid fa-palette"></i> <strong>Frontend:</strong> HTML5, CSS3 Responsivo, JavaScript vanilla</li>
+        <li><i class="fa-solid fa-database"></i> <strong>Bases de Datos en la Nube:</strong> PostgreSQL (Relacional) + MongoDB Atlas (No Relacional)</li>
+        <li><i class="fa-solid fa-shield-halved"></i> <strong>Seguridad:</strong> JWT Authentication, BCrypt y triggers PL/pgSQL de auditoría</li>
+      </ul>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-handshake"></i> Únete al Equipo</h2>
+      <p>Estamos siempre buscando personas talentosas y apasionadas por la educación y la tecnología. Si te interesa contribuir al proyecto, no dudes en contactarnos a través de nuestro repositorio en GitHub.</p>
+    </div>
+  </div>
+
+  <footer class="footer-complex">
+    <div class="footer-content">
+      <div class="footer-bottom">
+        <p>© 2026 Verb Master. Todos los derechos reservados.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const btn = document.getElementById('darkModeToggle');
+      const applyTheme = (isDark) => {
+        document.body.classList.toggle('dark-mode', isDark);
+        const icon = btn?.querySelector('i');
+        if (icon) { icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon'; }
+      };
+      applyTheme(localStorage.getItem('darkMode') === 'true');
+      btn?.addEventListener('click', () => {
+        const isDark = !document.body.classList.contains('dark-mode');
+        localStorage.setItem('darkMode', isDark);
+        applyTheme(isDark);
+      });
+    });
+  </script>
+</body>
+</html>

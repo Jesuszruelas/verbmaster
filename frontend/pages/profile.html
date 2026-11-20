@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Perfil - Verb Master</title>
+    <link rel="stylesheet" href="../src/css/main.css">
+    <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
+    <link rel="icon" type="image/png" href="../assets/Verb.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="../src/js/translations.js?v=20261119" charset="utf-8"></script>
+    <script src="../src/js/api-config.js?v=20261119" charset="utf-8"></script>
+</head>
+
+<body class="profile-page">
+    <script>
+        if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
+    </script>
+
+    <!-- Navigation (Blue iOS Style Header) -->
+    <div class="nav-header-slim">
+        <a href="../index.html" class="glass-pill"
+            style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8;"></i>
+            <span data-i18n="profile-back">Volver</span>
+        </a>
+
+        <div class="user-menu-profile-floating" style="display: flex; align-items: center; gap: 8px;">
+
+            <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+                style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+                <i class="fa-solid fa-moon"></i>
+            </button>
+            <button onclick="switchTab('notifications')" class="glass-pill header-notif-btn" title="Notificaciones"
+                style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+                <i class="fa-solid fa-bell"></i>
+                <span id="profileHeaderNotifBadge" class="header-notif-badge" style="display: none;">0</span>
+            </button>
+            <button onclick="switchTab('settings')" class="glass-pill" title="Configuración"
+                style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+                <i class="fa-solid fa-gear"></i>
+            </button>
+        </div>
+    </div>
+    <div class="header-spacer" style="height: 90px;"></div>
+
+    <!-- Ambient glow behind the profile container -->
+    <div class="floating-shape shape-1" style="top: 10%; left: 10%; opacity: 0.4;"></div>
+    <div class="floating-shape shape-2" style="top: 50%; right: 10%; opacity: 0.3;"></div>
+
+    <div class="profile-container">
+        <!-- Sidebar -->
+        <aside class="profile-sidebar">
+            <div class="user-summary">
+                <div class="avatar-large" id="avatarContainer" style="cursor: pointer; position: relative;">
+                    <img id="avatarImage" src=""
+                        style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: none;">
+                    <i class="fa-solid fa-user" id="avatarIcon"></i>
+                    <div class="avatar-edit-overlay">
+                        <i class="fa-solid fa-camera"></i>
+                    </div>
+                </div>
+                <input type="file" id="avatarInput" accept="image/*" style="display: none;">
+                <h3 data-i18n="profile-title">Mi Perfil</h3>
+                <div class="pill-badge" id="userRoleBadge" data-i18n="profile-role-student">Estudiante</div>
+            </div>
+
+            <ul class="sidebar-menu">
+                <li class="menu-item active" data-tab="overview">
+                    <i class="fa-solid fa-user"></i> <span data-i18n="profile-tab-overview">Perfil General</span>
+                </li>
+                <li class="menu-item" data-tab="history">
+                    <i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="profile-tab-history">Historial de
+                        Exámenes</span>
+                </li>
+                <!-- Teacher Module Link (Hidden by default) -->
+                <li class="menu-item" data-tab="teacher" id="teacherTabItem" style="display:none;">
+                    <i class="fa-solid fa-chalkboard-user"></i> <span data-i18n="profile-tab-teacher">Panel de Profesor</span>
+                </li>
+                <li class="menu-item" data-tab="stats">
+                    <i class="fa-solid fa-chart-line"></i> <span data-i18n="profile-tab-stats">Estadísticas</span>
+                </li>
+                <li class="menu-item" data-tab="notifications" id="notificationsTabItem">
+                    <i class="fa-solid fa-bell"></i> <span>Notificaciones</span>
+                    <span id="notifSidebarBadge" class="notif-count-badge" style="display:none;">0</span>
+                </li>
+                <li class="menu-item" data-tab="edit">
+                    <i class="fa-solid fa-user-pen"></i> <span data-i18n="profile-tab-edit">Editar Perfil</span>
+                </li>
+                <li class="menu-item" data-tab="settings">
+                    <i class="fa-solid fa-gear"></i> <span data-i18n="profile-tab-settings">Configuración</span>
+                </li>
+                <li class="menu-item" id="adminPanelNavItem" style="display:none;" onclick="window.location.href='admin.html'">
+                    <i class="fa-solid fa-shield-halved"></i> <span>Administración</span>
+                </li>
+            </ul>
+
+            <div style="padding: 20px; text-align: center;">
+                <button onclick="logout()" class="btn-logout-sidebar" data-i18n="profile-logout">
+                    <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="profile-content">
+
+            <!-- Overview Tab -->
+            <section id="overview" class="tab-content active">
+                <h2 id="welcomeName" data-i18n="profile-welcome">Bienvenido de nuevo</h2>
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(0, 122, 255, 0.1);"><i class="fa-solid fa-circle-check" style="color: #007aff;"></i></div>
+                        <div class="stat-info">
+                            <h4 data-i18n="profile-verbs-learned">Verbos Aprendidos</h4>
+                            <div class="stat-value" id="statsVerbs">0</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(255, 204, 0, 0.15);"><i class="fa-solid fa-medal" style="color: #ffcc00;"></i></div>
+                        <div class="stat-info">
+                            <h4 data-i18n="profile-best-score">Mejor Puntuación</h4>
+                            <div class="stat-value" id="statsBestScore">0</div>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background: rgba(255, 149, 0, 0.15);"><i class="fa-solid fa-fire-flame-curved streak-flame" style="color: #ff9500;"></i></div>
+                        <div class="stat-info">
+                            <h4 data-i18n="profile-streak">Racha Actual</h4>
+                            <div class="stat-value"><span id="statsStreak">0</span> <small
+                                    style="font-size: 14px; color: #718096;" data-i18n="profile-days">días</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="activity-section">
+                    <h3 data-i18n="profile-recent-activity">Actividad Reciente</h3>
+                    <div class="activity-list" id="activityList">
+                        <div class="empty-state" data-i18n="profile-no-activity">
+                            No hay actividad reciente.
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Exam History Tab -->
+            <section id="history" class="tab-content">
+                <h2 data-i18n="profile-tab-history">Historial de Exámenes</h2>
+                <div class="table-container">
+                    <table class="history-table">
+                        <thead>
+                            <tr>
+                                <th data-i18n="profile-history-table-date">Fecha</th>
+                                <th data-i18n="profile-history-table-type">Tipo de Examen</th>
+                                <th data-i18n="profile-history-table-score">Puntuación</th>
+                                <th data-i18n="profile-history-table-status">Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableBody">
+                            <tr>
+                                <td colspan="4" style="text-align: center; padding: 40px; color: #718096;"
+                                    data-i18n="profile-no-exams">
+                                    No hay exámenes registrados
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Statistics Tab -->
+            <section id="stats" class="tab-content">
+                <h2 data-i18n="profile-tab-stats">Estadísticas</h2>
+                
+                <!-- Chart.js Graph -->
+                <div class="stat-card" style="margin-bottom: 20px;">
+                    <h3 style="margin-bottom: 15px; font-size: 16px; color: #4a5568;" data-i18n="profile-chart-title">Progreso Histórico (Últimos Exámenes)</h3>
+                    <div style="position: relative; height: 250px; width: 100%;">
+                        <canvas id="historyChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Visual Level Card -->
+                <div class="level-card" id="levelCard">
+                    <div class="level-title" data-i18n="profile-current-level">Nivel de Competencia</div>
+                    <div class="level-value" id="currentLevelValue">--</div>
+                    <div class="level-subtitle" id="currentLevelName">Calculando nivel...</div>
+                    <div class="level-badge-dynamic" id="levelBadge" data-i18n="profile-stats-based">Basado en tu
+                        historial</div>
+                </div>
+
+                <div class="stat-card" style="margin-bottom: 30px;">
+                    <h3 style="margin-bottom: 20px;" data-i18n="profile-stats-level">Progreso por Nivel</h3>
+                    <div class="progress-item">
+                        <div class="progress-labels">
+                            <span data-i18n="profile-level-basic">Básico (A1-A2)</span>
+                            <span id="progressBasicLabel">0/45</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressBasic" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="progress-item">
+                        <div class="progress-labels">
+                            <span data-i18n="profile-level-inter">Intermedio (B1-B2)</span>
+                            <span id="progressInterLabel">0/24</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressInter" style="width: 0%; background: #48bb78;">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="progress-item">
+                        <div class="progress-labels">
+                            <span data-i18n="profile-level-adv">Avanzado (C1-C2)</span>
+                            <span id="progressAdvLabel">0/22</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="progressAdv" style="width: 0%; background: #ed8936;"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Edit Profile Tab -->
+            <section id="edit" class="tab-content">
+                <h2 data-i18n="profile-tab-edit">Editar Perfil</h2>
+                <form class="edit-profile-form" id="editProfileForm">
+                    <div class="form-group">
+                        <label data-i18n="profile-edit-username">Nombre de Usuario</label>
+                        <input type="text" id="editUsername" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label data-i18n="profile-edit-email">Correo Electrónico</label>
+                        <input type="email" id="editEmail" class="form-input">
+                    </div>
+                    <button type="submit" class="stat-card btn-save"
+                        style="width: 100%; border: none; cursor: pointer; background: #007AFF; color: white; display: block; text-align: center; font-weight: 600;"
+                        data-i18n="profile-edit-save">
+                        Guardar Cambios
+                    </button>
+                </form>
+            </section>
+
+            <!-- Settings Tab -->
+            <section id="settings" class="tab-content">
+                <h2 data-i18n="profile-tab-settings">Configuración</h2>
+                <div class="settings-group">
+                    <h3 data-i18n="profile-settings-appearance">Apariencia</h3>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4 data-i18n="profile-settings-dark">Modo Oscuro</h4>
+                            <p data-i18n="profile-settings-dark-desc">Cambiar entre tema claro y oscuro</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="darkModeCheckbox">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="settings-group">
+                    <h3 data-i18n="profile-settings-quiz">Preferencias de Quiz</h3>
+                    <div class="setting-item">
+                        <div class="setting-info">
+                            <h4 data-i18n="profile-settings-sound">Sonido</h4>
+                            <p data-i18n="profile-settings-sound-desc">Reproducir sonidos al acertar/fallar</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Notifications Tab -->
+            <section id="notifications" class="tab-content">
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
+                    <div style="background:linear-gradient(135deg,#007AFF,#5856D6); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
+                        <i class="fa-solid fa-bell" style="color:white; font-size:19px;"></i>
+                    </div>
+                    <div>
+                        <h2 style="margin:0; font-size:22px;">Notificaciones</h2>
+                        <p style="margin:0; font-size:13px; color:#718096;">Alertas de racha diaria, exámenes y novedades de VerbMaster</p>
+                    </div>
+                </div>
+
+                <div class="notif-toolbar">
+                    <div class="notif-filters">
+                        <button type="button" class="notif-filter-btn active" onclick="setNotifFilter('all', this)">Todas</button>
+                        <button type="button" class="notif-filter-btn" onclick="setNotifFilter('unread', this)">No leídas</button>
+                    </div>
+                    <button type="button" class="btn-secondary-ios" onclick="markAllNotificationsRead()">
+                        <i class="fa-solid fa-check-double"></i> Marcar todas como leídas
+                    </button>
+                </div>
+
+                <div id="notificationsList">
+                    <div style="text-align:center; padding:40px; color:#718096;">
+                        <i class="fa-solid fa-spinner fa-spin"></i> Cargando notificaciones...
+                    </div>
+                </div>
+            </section>
+
+            <!-- Teacher Dashboard Tab -->
+            <section id="teacher" class="tab-content">
+                <div style="display:flex; align-items:center; gap:12px; margin-bottom:24px;">
+                    <div style="background:linear-gradient(135deg,#0d3a67,#007AFF); width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
+                        <i class="fa-solid fa-chalkboard-user" style="color:white; font-size:20px;"></i>
+                    </div>
+                    <div>
+                        <h2 style="margin:0; font-size:22px;">Panel de Profesor</h2>
+                        <p style="margin:0; font-size:13px; color:#718096;">Verb Master for Schools — Gestión de grupos</p>
+                    </div>
+                </div>
+
+                <!-- Quick stats -->
+                <div class="stat-grid" style="margin-bottom:24px;">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-users" style="color:#007AFF;"></i></div>
+                        <div class="stat-info"><h4>Estudiantes</h4><div class="stat-value" id="tchStatStudents">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(52,199,89,0.1);"><i class="fa-solid fa-clipboard-check" style="color:#34C759;"></i></div>
+                        <div class="stat-info"><h4>Ejercicios Activos</h4><div class="stat-value" id="tchStatTasks">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(255,149,0,0.1);"><i class="fa-solid fa-chart-bar" style="color:#FF9500;"></i></div>
+                        <div class="stat-info"><h4>Niveles Activos</h4><div class="stat-value" id="tchStatLevels">0</div></div>
+                    </div>
+                </div>
+
+                <!-- Module Cards -->
+                <div class="teacher-modules-grid">
+
+                    <!-- 1. Gestión de Alumnos -->
+                    <div class="stat-card teacher-module-card" onclick="openTeacherModule('students')" style="cursor:pointer;">
+                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+                            <div style="background:linear-gradient(135deg,#0d3a67,#007AFF); min-width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
+                                <i class="fa-solid fa-users" style="color:white;"></i>
+                            </div>
+                            <strong style="font-size:15px;">Gestión de Alumnos</strong>
+                        </div>
+                        <p style="font-size:13px; color:#718096; margin:0 0 12px; line-height:1.5;">Agrega y organiza tus estudiantes por grupo o nivel.</p>
+                        <div id="studentListPreview" style="font-size:12px; color:#4a5568;">Sin estudiantes aún.</div>
+                        <button class="btn-teacher-open" style="margin-top:12px;"><i class="fa-solid fa-arrow-right"></i> Abrir módulo</button>
+                    </div>
+
+                    <!-- 2. Asignar Ejercicios -->
+                    <div class="stat-card teacher-module-card" onclick="openTeacherModule('tasks')" style="cursor:pointer;">
+                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+                            <div style="background:linear-gradient(135deg,#34C759,#00C7BE); min-width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
+                                <i class="fa-solid fa-file-circle-plus" style="color:white;"></i>
+                            </div>
+                            <strong style="font-size:15px;">Asignar Ejercicios</strong>
+                        </div>
+                        <p style="font-size:13px; color:#718096; margin:0 0 12px; line-height:1.5;">Crea asignaciones con tipo de quiz, nivel y fecha límite.</p>
+                        <div id="taskListPreview" style="font-size:12px; color:#4a5568;">Sin ejercicios asignados.</div>
+                        <button class="btn-teacher-open" style="margin-top:12px;"><i class="fa-solid fa-arrow-right"></i> Abrir módulo</button>
+                    </div>
+
+                    <!-- 3. Reportes de Progreso -->
+                    <div class="stat-card teacher-module-card" onclick="openTeacherModule('reports')" style="cursor:pointer;">
+                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+                            <div style="background:linear-gradient(135deg,#FF9500,#FFCC00); min-width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
+                                <i class="fa-solid fa-chart-line" style="color:white;"></i>
+                            </div>
+                            <strong style="font-size:15px;">Reportes de Progreso</strong>
+                        </div>
+                        <p style="font-size:13px; color:#718096; margin:0 0 12px; line-height:1.5;">Ver el avance individual de cada alumno registrado.</p>
+                        <div id="reportsPreview" style="font-size:12px; color:#4a5568;">Sin datos disponibles.</div>
+                        <button class="btn-teacher-open" style="margin-top:12px;"><i class="fa-solid fa-arrow-right"></i> Ver reportes</button>
+                    </div>
+
+                    <!-- 4. Contenido por Nivel -->
+                    <div class="stat-card teacher-module-card" onclick="openTeacherModule('levels')" style="cursor:pointer;">
+                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+                            <div style="background:linear-gradient(135deg,#AF52DE,#FF2D55); min-width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
+                                <i class="fa-solid fa-sliders" style="color:white;"></i>
+                            </div>
+                            <strong style="font-size:15px;">Contenido por Nivel</strong>
+                        </div>
+                        <p style="font-size:13px; color:#718096; margin:0 0 12px; line-height:1.5;">Activa o desactiva niveles (A1–C2) disponibles para el grupo.</p>
+                        <div id="levelsPreview" style="font-size:12px; color:#4a5568;">Cargando configuración...</div>
+                        <button class="btn-teacher-open" style="margin-top:12px;"><i class="fa-solid fa-arrow-right"></i> Configurar</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ===== TEACHER MODALS ===== -->
+            <div id="teacherModalOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9000; align-items:center; justify-content:center;" onclick="closeTeacherModal(event)">
+                <div id="teacherModalBox" style="background:#fff; border-radius:20px; padding:30px; max-width:560px; width:90%; max-height:85vh; overflow-y:auto; position:relative;" onclick="event.stopPropagation()">
+                    <button onclick="closeTeacherModal()" style="position:absolute; top:14px; right:14px; background:none; border:none; font-size:20px; cursor:pointer; color:#718096;">&times;</button>
+                    <div id="teacherModalContent"></div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <footer class="footer-complex">
+        <div class="footer-content">
+            <div class="footer-columns">
+                <div class="footer-col">
+                    <h4 data-i18n="footer-about">Sobre nosotros</h4>
+                    <a href="cursos.html" data-i18n="footer-courses">Cursos</a>
+                    <a href="mision.html" data-i18n="footer-mission">Misión</a>
+                    <a href="metodologia.html" data-i18n="footer-method">Metodología</a>
+                    <a href="equipo.html" data-i18n="footer-team">Equipo</a>
+                </div>
+                <div class="footer-col">
+                    <h4 data-i18n="footer-products">Productos</h4>
+                    <a href="../index.html">Verb Master</a>
+                    <a href="cursos.html">Verb Master for Schools</a>
+                    <a href="quizz.html" data-i18n="quiz-mode-trans">Test de inglés</a>
+                    <a href="#">Podcast</a>
+                </div>
+                <div class="footer-col">
+                    <h4 data-i18n="footer-help">Ayuda y Soporte</h4>
+                    <a href="faq.html" data-i18n="footer-faq">Preguntas frecuentes</a>
+                    <a href="terminos.html" data-i18n="footer-terms">Términos y condiciones</a>
+                    <a href="privacidad.html" data-i18n="footer-privacy">Privacidad</a>
+                    <a href="contacto.html" data-i18n="footer-contact">Contacto</a>
+                </div>
+                <div class="footer-col social-col">
+                    <h4 data-i18n="footer-follow">Síguenos</h4>
+                    <div class="social-icons">
+                        <a href="#"><i class="fa-brands fa-instagram"></i></a>
+                        <a href="#"><i class="fa-brands fa-x-twitter"></i></a>
+                        <a href="#"><i class="fa-brands fa-facebook"></i></a>
+                        <a href="#"><i class="fa-brands fa-youtube"></i></a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="footer-divider"></div>
+
+            <div class="footer-bottom">
+                <p>© 2026 Verb Master. <span data-i18n="footer-rights">Todos los derechos reservados.</span></p>
+            </div>
+        </div>
+    </footer>
+    <script src="../src/js/profile.js?v=20261119" charset="utf-8"></script>
+
+    <style>
+        /* Teacher module card grid — prevent overflow */
+        #teacher .tab-content,
+        #teacher { overflow: hidden; }
+        #teacher > div[style*="grid"] { min-width: 0; overflow: hidden; }
+        .teacher-module-card {
+            transition: transform .18s, box-shadow .18s;
+            min-width: 0; overflow: hidden;
+            display: flex; flex-direction: column;
+        }
+        .teacher-module-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.12); }
+        .teacher-module-card strong,
+        .teacher-module-card p { overflow-wrap: break-word; word-break: break-word; }
+
+        /* Open module button */
+        .btn-teacher-open {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 8px 16px; background: #007AFF; color: white;
+            border: none; border-radius: 10px; font-size: 13px; font-weight: 600;
+            cursor: pointer; margin-top: auto; align-self: flex-start;
+        }
+        .btn-teacher-open:hover { background: #0062cc; }
+
+        /* Modal shared styles */
+        .tch-modal-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+        .tch-modal-sub   { font-size: 13px; color: #718096; margin-bottom: 20px; }
+        .tch-input {
+            width: 100%; padding: 10px 14px; border: 1.5px solid #e2e8f0;
+            border-radius: 10px; font-size: 14px; margin-bottom: 10px;
+            outline: none; box-sizing: border-box; color: #1a202c; background: #fff;
+        }
+        .tch-input:focus { border-color: #007AFF; }
+        .tch-btn-primary { padding: 10px 20px; background: #007AFF; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: cursor; }
+        .tch-btn-primary:hover { background: #0062cc; }
+        .tch-btn-danger  { padding: 6px 12px; background: #FFF5F5; color: #C53030; border: 1.5px solid #FED7D7; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .tch-list-item   { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: #f8fafc; margin-bottom: 8px; font-size: 14px; color: #1a202c; }
+        .tch-empty       { text-align: center; color: #a0aec0; padding: 30px 0; font-size: 14px; }
+        .tch-level-row   { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f4f8; }
+
+        /* ─── Dark mode: teacher module cards on the profile page ─── */
+        body.dark-mode .teacher-module-card strong { color: #f2f2f7; }
+        body.dark-mode .teacher-module-card p      { color: #8e8e93; }
+        body.dark-mode #studentListPreview,
+        body.dark-mode #taskListPreview,
+        body.dark-mode #reportsPreview,
+        body.dark-mode #levelsPreview              { color: #a0aec0; }
+        body.dark-mode .teacher-module-card[style*="background"] {
+            background: #1c1c1e !important;
+            border: 1px solid #2c2c2e;
+        }
+
+        /* ─── Dark mode: modal box ─── */
+        body.dark-mode #teacherModalBox {
+            background: #1c1c1e !important;
+            color: #f2f2f7 !important;
+        }
+        body.dark-mode .tch-modal-title { color: #f2f2f7 !important; }
+        body.dark-mode .tch-modal-sub   { color: #8e8e93; }
+        body.dark-mode .tch-input {
+            background: #2c2c2e !important;
+            border-color: #3a3a3c !important;
+            color: #f2f2f7 !important;
+        }
+        body.dark-mode .tch-input::placeholder { color: #636366 !important; }
+        body.dark-mode .tch-list-item {
+            background: #2c2c2e !important;
+            color: #f2f2f7 !important;
+        }
+        body.dark-mode .tch-level-row {
+            border-bottom-color: #3a3a3c !important;
+        }
+        body.dark-mode .tch-level-row span,
+        body.dark-mode .tch-level-row strong,
+        body.dark-mode .tch-level-row div,
+        body.dark-mode .tch-level-row .level-label { color: #f2f2f7 !important; }
+        body.dark-mode .tch-empty { color: #636366 !important; }
+        body.dark-mode .tch-btn-danger {
+            background: #3a1a1a !important;
+            color: #ff6b6b !important;
+            border-color: #5c2c2c !important;
+        }
+        body.dark-mode #teacherModalBox table th { color: #a0aec0 !important; border-bottom-color: #3a3a3c !important; }
+        body.dark-mode #teacherModalBox table td { color: #f2f2f7 !important; border-bottom-color: #2c2c2e !important; }
+        body.dark-mode #teacherModalBox table tr:hover td { background: #2c2c2e !important; }
+        body.dark-mode #teacherModalBox div[style*="background:#f8fafc"] { background: #2c2c2e !important; }
+    </style>
+    <script src="../src/js/teacher-modules.js" charset="utf-8"></script>
+</body>
+</html>

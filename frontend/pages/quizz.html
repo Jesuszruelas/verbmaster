@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quizzes</title>
+  <link rel="stylesheet" href="../src/css/main.css">
+  <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
+  <link rel="icon" type="image/png" href="../assets/Verb.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <script src="../src/js/translations.js" charset="utf-8"></script>
+  <script src="../src/js/api-config.js" charset="utf-8"></script>
+</head>
+
+<body>
+  <script>
+    if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
+  </script>
+  <!-- Navigation (Blue iOS Style Header) -->
+  <div class="nav-header-slim">
+    <a href="../index.html" class="glass-pill"
+      style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
+      <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8; color: white;"></i> <span
+        data-i18n="quiz-back">Volver</span>
+    </a>
+
+    <div id="userMenu" class="user-menu-profile-floating" style="display: flex; align-items: center; gap: 8px;">
+
+      <!-- Dark Mode Toggle -->
+      <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+        style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+      <!-- Settings -->
+      <a href="profile.html?tab=settings" class="glass-pill" title="Configuración"
+        style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; text-decoration: none;">
+        <i class="fa-solid fa-gear"></i>
+      </a>
+      <!-- User Profile Link -->
+      <a href="profile.html" class="glass-pill"
+        style="text-decoration: none; padding: 5px 12px; display: flex; align-items: center; gap: 7px;">
+        <div id="userAvatarContainer" style="display: flex; align-items: center;">
+          <!-- Avatar inserted via JS -->
+        </div>
+        <span id="userNameDisplay" style="color: white; font-weight: 600; font-size: 14px;"></span>
+      </a>
+      <!-- Logout -->
+      <button onclick="logout()" class="glass-pill" title="Salir"
+        style="background: rgba(255, 59, 48, 0.18); border: 1px solid rgba(255, 59, 48, 0.35); color: #ff6b6b; padding: 5px 12px; cursor: pointer; gap: 6px;">
+        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+        <span data-i18n="quiz-logout">Salir</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="page-header-blue">
+    <div class="pill-badge">
+      <span data-i18n="quiz-test-knowledge">Pon a prueba
+        tus conocimientos</span>
+    </div>
+    <h1 data-i18n="nav-quizzes">Quizzes</h1>
+    <p class="subtitle" style="color: rgba(255,255,255,0.9);" data-i18n="quiz-subtitle">Practica y mejora tu dominio de
+      los verbos en inglés</p>
+  </div>
+  <div class="container">
+
+
+
+    <!-- MAIN MENU: Select Quiz Type -->
+    <div id="quizMenu" class="quiz-menu-grid" style="margin-top: -45px; padding-top: 20px;">
+      <!-- Card 1: Formas Verbales -->
+      <div class="quiz-option-card theme-formas animate-in delay-1" onclick="selectQuizMode('formas')">
+        <div class="quiz-icon-wrapper">
+          <i class="fa-solid fa-pen-nib"></i>
+        </div>
+        <h3 class="quiz-card-title" data-i18n="quiz-mode-forms">Formas Verbales</h3>
+        <p class="quiz-card-desc" data-i18n="quiz-mode-forms-desc">
+          Escribe la forma correcta del verbo (presente, pasado o participio)
+        </p>
+      </div>
+
+      <!-- Card 2: Completar el texto -->
+      <div class="quiz-option-card theme-translation animate-in delay-2" onclick="selectQuizMode('completar')">
+        <div class="quiz-icon-wrapper">
+          <i class="fa-solid fa-file-lines"></i>
+        </div>
+        <h3 class="quiz-card-title" data-i18n="quiz-mode-completar">Completar el texto</h3>
+        <p class="quiz-card-desc" data-i18n="quiz-mode-completar-desc">
+          Rellena los huecos con la forma correcta del verbo según el contexto
+        </p>
+      </div>
+
+      <!-- Card 3: Arrastrar para aprender -->
+      <div class="quiz-option-card theme-matching animate-in delay-3" onclick="selectQuizMode('arrastrar')">
+        <div class="quiz-icon-wrapper">
+          <i class="fa-solid fa-hand-pointer"></i>
+        </div>
+        <h3 class="quiz-card-title" data-i18n="quiz-mode-arrastrar">Arrastrar para aprender</h3>
+        <p class="quiz-card-desc" data-i18n="quiz-mode-arrastrar-desc">
+          Arrastra y suelta el verbo correcto sobre su traducción
+        </p>
+      </div>
+
+      <!-- Card 4: Supervivencia -->
+      <div class="quiz-option-card theme-survival animate-in delay-4" onclick="selectQuizMode('supervivencia')">
+        <div class="quiz-icon-wrapper">
+          <i class="fa-solid fa-heartbeat"></i>
+        </div>
+        <h3 class="quiz-card-title">Supervivencia</h3>
+        <p class="quiz-card-desc">
+          Tienes 3 vidas. El juego termina si cometes 3 errores.
+        </p>
+      </div>
+
+      <!-- Card 5: Time Attack -->
+      <div class="quiz-option-card theme-timeattack animate-in delay-5" onclick="selectQuizMode('timeattack')">
+        <div class="quiz-icon-wrapper">
+          <i class="fa-solid fa-stopwatch"></i>
+        </div>
+        <h3 class="quiz-card-title">Time Attack</h3>
+        <p class="quiz-card-desc">
+          Responde tantos como puedas antes de que se agote el tiempo.
+        </p>
+      </div>
+
+      <!-- Card 6: Flashcards -->
+      <div class="quiz-option-card theme-flashcards animate-in delay-6" onclick="selectQuizMode('flashcards')">
+        <div class="quiz-icon-wrapper">
+          <i class="fa-solid fa-layer-group"></i>
+        </div>
+        <h3 class="quiz-card-title">Flashcards</h3>
+        <p class="quiz-card-desc">
+          Memoriza y repasa los verbos volteando las tarjetas interactivas.
+        </p>
+      </div>
+    </div>
+
+    <!-- QUIZ INTERFACE (shown when quiz starts) -->
+    <div id="quizInterface" class="hidden" style="max-width: 560px; margin: 0 auto; padding: 20px 20px 40px;">
+
+      <!-- Monkeytype Style Time Config Bar (Hidden by default, shown in Time Attack) -->
+      <style>
+        .mk-time-bar {
+          display: flex !important;
+          flex-direction: row !important;
+          align-items: center;
+          justify-content: center;
+          background: #f8fafc;
+          /* Light Theme Background */
+          border: 1px solid #e2e8f0;
+          border-radius: 999px;
+          padding: 6px 20px;
+          width: max-content;
+          margin: 0 auto 25px auto;
+          gap: 15px;
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        body.dark-mode .mk-time-bar {
+          background: rgba(26, 32, 44, 0.85);
+          /* Dark Theme Background */
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          border: 1px solid rgba(255, 255, 255, 0.08);
+          box-shadow: 0 8px 20px -5px rgba(0, 0, 0, 0.5);
+        }
+
+        .mk-label {
+          color: #64748b;
+          font-size: 13px;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          font-weight: 600;
+        }
+
+        body.dark-mode .mk-label {
+          color: #718096;
+        }
+
+        .mk-divider {
+          width: 1px;
+          height: 16px;
+          background: #cbd5e1;
+        }
+
+        body.dark-mode .mk-divider {
+          background: rgba(255, 255, 255, 0.1);
+        }
+
+        .mk-btn-group {
+          display: flex !important;
+          flex-direction: row !important;
+          align-items: center;
+          gap: 4px;
+        }
+
+        .mk-btn {
+          background: transparent !important;
+          border: none;
+          color: #64748b;
+          font-size: 14px;
+          font-weight: 500;
+          padding: 4px 8px;
+          border-radius: 6px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          box-shadow: none !important;
+        }
+
+        body.dark-mode .mk-btn {
+          color: #4a5568;
+        }
+
+        .mk-btn:hover {
+          color: #0f172a;
+        }
+
+        body.dark-mode .mk-btn:hover {
+          color: #cbd5e0;
+        }
+
+        .mk-btn.active {
+          color: #b45309;
+          font-weight: 600;
+        }
+
+        body.dark-mode .mk-btn.active {
+          color: #ecc94b;
+        }
+
+        .timer-badge {
+          background: rgba(236, 201, 75, 0.15);
+          color: #ecc94b;
+          border: 1.5px solid rgba(236, 201, 75, 0.4);
+          padding: 6px 14px;
+          border-radius: 20px;
+          font-weight: 600;
+          font-size: 15px;
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        /* Ensure ONLY the Comprobar button is Blue in Light and Dark Mode */
+        #checkBtn {
+          background: #1a73e8 !important;
+          color: white !important;
+        }
+        
+        #checkBtn:hover {
+          background: #1557b0 !important;
+        }
+        
+        body.dark-mode #checkBtn {
+          background: #1a73e8 !important;
+          color: white !important;
+        }
+      </style>
+      <div id="timeAttackConfigBar" style="display: none; justify-content: center; width: 100%;">
+        <div class="mk-time-bar">
+          <div class="mk-label">
+            <span>tiempo</span>
+          </div>
+          <div class="mk-divider"></div>
+          <div class="mk-btn-group">
+            <button class="mk-btn " data-time="15" onclick="changeTimeAttackDuration(15, this)">15</button>
+            <button class="mk-btn " data-time="60" onclick="changeTimeAttackDuration(60, this)">60</button>
+            <button class="mk-btn " data-time="120" onclick="changeTimeAttackDuration(120, this)">120</button>
+            <button class="mk-btn " data-time="180" onclick="changeTimeAttackDuration(180, this)">180</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Config Bar for Survival Mode -->
+      <div id="survivalConfigBar" style="display: none; justify-content: center; width: 100%;">
+        <div class="mk-time-bar">
+          <div class="mk-label">
+            <i class="fa-solid fa-list-ol"></i> <span style="text-transform: lowercase;">dificultad</span>
+          </div>
+          <div class="mk-divider"></div>
+          <div class="mk-btn-group" style="gap: 15px;">
+            <button class="mk-btn active" onclick="changeSurvivalDifficulty('comun', this)">Fácil</button>
+            <button class="mk-btn" onclick="changeSurvivalDifficulty('intermedio', this)">Medio</button>
+            <button class="mk-btn" onclick="changeSurvivalDifficulty('avanzado', this)">Difícil</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Navigation Exit Menu within Quiz -->
+      <div style="text-align: left; margin-bottom: 20px; padding-left: 2px;">
+        <button onclick="showMainMenu()" class="glass-pill"
+          style="color: #4a5568; background: rgba(226, 232, 240, 0.8); border: 1px solid rgba(0,0,0,0.05); padding: 8px 16px; cursor: pointer;">
+          <i class="fa-solid fa-arrow-left"></i> Volver al Menú
+        </button>
+      </div>
+      <div class="quiz-progress-container">
+        <div id="quizProgress" class="quiz-progress-bar"></div>
+        <div id="questionCount" class="quiz-q-count">1/10</div>
+      </div>
+      <div id="quizHeader"
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <div id="scoreDisplay" class="quiz-score" style="margin-bottom: 0;">Puntaje: 0 / 10</div>
+
+        <div id="survivalHearts" class="survival-hearts" style="display: none; gap: 5px; font-size: 20px;">
+          <i class="fa-solid fa-heart"></i>
+          <i class="fa-solid fa-heart"></i>
+          <i class="fa-solid fa-heart"></i>
+        </div>
+
+        <div id="timeAttackTimer"
+          style="display: none; align-items: center; gap: 6px; font-weight: 600; color: #cbd5e0; font-size: 18px;">
+          <i class="fa-solid fa-stopwatch"></i> <span id="timerValue">60s</span>
+        </div>
+      </div>
+      <div id="questionContainer" class="quiz-question-card animate-in">
+        <!-- Question inserted here -->
+      </div>
+      <div class="quiz-input-section">
+        <input type="text" id="answerInput" class="quiz-input-premium" placeholder="Tu respuesta..." autocomplete="off"
+          data-i18n="quiz-input-placeholder">
+        <button id="checkBtn" class="btn-check-premium" data-i18n="quiz-check">Comprobar</button>
+      </div>
+      <div id="feedback" class="quiz-feedback"></div>
+    </div>
+    <script>
+      // Auth Protection
+      function getAuthUser() {
+        const userStr = localStorage.getItem('verbmaster_user');
+        if (!userStr) return null;
+        try { return JSON.parse(decodeURIComponent(atob(userStr))); }
+        catch (e) { try { return JSON.parse(userStr); } catch (err) { return null; } }
+      }
+
+      const user = getAuthUser();
+      if (!user) {
+        window.location.href = 'login.html';
+      } else {
+        try {
+          // Map role to display name
+          let roleDisplay = 'Usuario';
+
+          // Name Resolution Logic (Same as profile.js)
+          let displayName = user.Name || user.name || user.username;
+          if (!displayName || displayName.trim() === '') {
+            const displayEmail = user.Email || user.email;
+            if (displayEmail && displayEmail.includes('@')) {
+              let namePart = displayEmail.split('@')[0];
+              displayName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
+            }
+          }
+          if (!displayName) displayName = 'Usuario';
+
+          document.getElementById('userNameDisplay').textContent = displayName;
+
+          // Handle Avatar display
+          const avatarContainer = document.getElementById('userAvatarContainer');
+          if (avatarContainer) {
+            const avatarImg = user.ProfilePicture || user.profilePicture;
+            if (avatarImg) {
+              avatarContainer.innerHTML = `<img src="${avatarImg}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover;">`;
+            } else {
+              avatarContainer.innerHTML = `<i class="fa-solid fa-user-circle" style="color: white; font-size: 20px;"></i>`;
+            }
+          }
+        } catch (e) {
+          console.error('Error parsing user data');
+        }
+      }
+
+      window.selectedTense = 'pasado';
+
+      function toggleFilterMenu(category) {
+        if (category === 'tense') {
+          const dd = document.getElementById('tenseDropdown');
+          if (dd) {
+            dd.classList.toggle('show');
+            // If opening to the right, we might need to adjust transition
+          }
+        }
+      }
+
+      function setQuizTense(tense, targetElement) {
+        selectedTense = tense;
+        // Update main button label
+        const label = document.getElementById('tenseLabel');
+        if (label && targetElement) {
+          label.textContent = targetElement.textContent;
+          label.setAttribute('data-i18n', targetElement.getAttribute('data-i18n'));
+        }
+        // Update active state in dropdown
+        document.querySelectorAll('#tenseDropdown .filter-opt').forEach(opt => {
+          opt.classList.remove('active');
+        });
+        if (targetElement) targetElement.classList.add('active');
+        // Close dropdown
+        const dropdown = document.getElementById('tenseDropdown');
+        if (dropdown) dropdown.classList.remove('show');
+
+        // selectedTense in quiz.js will be updated by syncQuizTense if needed,
+        // but since they share the global scope now (after fixing the error), 
+        // we can just set it.
+        if (typeof selectedTense !== 'undefined') {
+          selectedTense = tense;
+        }
+      }
+
+      // Close dropdowns when clicking outside
+      window.addEventListener('click', (e) => {
+        if (!e.target.closest('.filter-group')) {
+          const dd = document.getElementById('tenseDropdown');
+          if (dd) dd.classList.remove('show');
+        }
+      });
+
+      // Initialize listeners for the dropdown options
+      document.addEventListener('DOMContentLoaded', () => {
+        const opts = document.querySelectorAll('#tenseDropdown .filter-opt');
+        opts.forEach(opt => {
+          opt.addEventListener('click', (e) => {
+            const tense = e.currentTarget.dataset.tense;
+            setQuizTense(tense, e.currentTarget);
+          });
+        });
+      });
+
+      function logout() {
+        localStorage.removeItem('verbmaster_user');
+        window.location.href = '../index.html';
+      }
+    </script>
+    <script src="../src/js/quiz.js" charset="utf-8"></script>
+    <script>
+      // Load verbs immediately (uses fallback if API unavailable)
+      loadQuizVerbs();
+    </script>
+  </div> <!-- End of .container -->
+
+  <footer class="footer-complex">
+    <div class="footer-content">
+      <div class="footer-columns">
+        <div class="footer-col">
+          <h4 data-i18n="footer-about">Sobre nosotros</h4>
+          <a href="cursos.html" data-i18n="footer-courses">Cursos</a>
+          <a href="mision.html" data-i18n="footer-mission">Misión</a>
+          <a href="metodologia.html" data-i18n="footer-method">Metodología</a>
+          <a href="equipo.html" data-i18n="footer-team">Equipo</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer-products">Productos</h4>
+          <a href="cursos.html">Verb Master</a>
+          <a href="cursos.html">Verb Master for Schools</a>
+          <a href="cursos.html" data-i18n="quiz-mode-trans">Test de inglés</a>
+          <a href="cursos.html">Podcast</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer-help">Ayuda y Soporte</h4>
+          <a href="faq.html" data-i18n="footer-faq">Preguntas frecuentes</a>
+          <a href="terminos.html" data-i18n="footer-terms">Términos y condiciones</a>
+          <a href="privacidad.html" data-i18n="footer-privacy">Privacidad</a>
+          <a href="contacto.html" data-i18n="footer-contact">Contacto</a>
+        </div>
+        <div class="footer-col social-col">
+          <h4 data-i18n="footer-follow">Síguenos</h4>
+          <div class="social-icons">
+            <a href="#"><i class="fa-brands fa-instagram"></i></a>
+            <a href="#"><i class="fa-brands fa-x-twitter"></i></a>
+            <a href="#"><i class="fa-brands fa-facebook"></i></a>
+            <a href="#"><i class="fa-brands fa-youtube"></i></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-divider"></div>
+
+      <div class="footer-bottom">
+        <p>© 2026 Verb Master. <span data-i18n="footer-rights">Todos los derechos reservados.</span></p>
+      </div>
+    </div>
+  </footer>
+</body>
+
+</html>

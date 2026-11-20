@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cursos - Verb Master</title>
+  <link rel="stylesheet" href="../src/css/main.css">
+  <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
+  <link rel="icon" type="image/png" href="../assets/Verb.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+</head>
+<body>
+  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
+
+  <!-- Header -->
+  <div class="nav-header-slim">
+    <a href="../index.html" class="glass-pill" style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
+      <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8; color: white;"></i>
+      <span style="color: white;">Volver</span>
+    </a>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+        style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center; color: white;">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Hero -->
+  <div class="page-header-blue" style="padding-top: 100px;">
+    <h1 style="color: white; font-size: 36px;">Nuestros Cursos</h1>
+    <p style="color: rgba(255,255,255,0.85); font-size: 17px; margin-top: 8px;">Aprende inglés de forma efectiva con nuestros programas</p>
+  </div>
+
+  <!-- Content -->
+  <div class="info-page-content">
+    <div class="info-section">
+      <h2><i class="fa-solid fa-graduation-cap"></i> Verb Master - Curso Principal</h2>
+      <p>Nuestro curso insignia está diseñado para ayudarte a dominar los verbos en inglés de manera integral. Desde los verbos regulares más comunes hasta los irregulares más desafiantes, te guiamos paso a paso.</p>
+      <ul>
+        <li><i class="fa-solid fa-check-circle"></i> Más de 145 verbos con todas sus conjugaciones</li>
+        <li><i class="fa-solid fa-check-circle"></i> Pronunciación con audio nativo integrado</li>
+        <li><i class="fa-solid fa-check-circle"></i> Quizzes interactivos con 6 modalidades</li>
+        <li><i class="fa-solid fa-check-circle"></i> Seguimiento de progreso personalizado</li>
+      </ul>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-school"></i> Verb Master for Schools</h2>
+      <p>Una versión diseñada para instituciones educativas. Los profesores pueden asignar ejercicios, monitorear el avance de sus estudiantes y personalizar el contenido según el nivel del grupo.</p>
+      <ul>
+        <li><i class="fa-solid fa-check-circle"></i> Panel de administración para profesores</li>
+        <li><i class="fa-solid fa-check-circle"></i> Reportes de progreso por alumno</li>
+        <li><i class="fa-solid fa-check-circle"></i> Contenido personalizable por nivel</li>
+        <li><i class="fa-solid fa-check-circle"></i> Integración con plataformas educativas</li>
+      </ul>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-headphones"></i> Podcast de Inglés</h2>
+      <p>Complementa tu aprendizaje con nuestro podcast semanal donde exploramos verbos, expresiones idiomáticas y conversaciones reales en inglés. Disponible en todas las plataformas de streaming.</p>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-clipboard-check"></i> Test de Inglés</h2>
+      <p>Evalúa tu nivel actual de inglés con nuestro test diagnóstico gratuito. Recibe recomendaciones personalizadas sobre qué áreas mejorar y qué curso se adapta mejor a tus necesidades.</p>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer-complex">
+    <div class="footer-content">
+      <div class="footer-bottom">
+        <p>© 2026 Verb Master. Todos los derechos reservados.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const btn = document.getElementById('darkModeToggle');
+      const applyTheme = (isDark) => {
+        document.body.classList.toggle('dark-mode', isDark);
+        const icon = btn?.querySelector('i');
+        if (icon) { icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon'; }
+      };
+      applyTheme(localStorage.getItem('darkMode') === 'true');
+      btn?.addEventListener('click', () => {
+        const isDark = !document.body.classList.contains('dark-mode');
+        localStorage.setItem('darkMode', isDark);
+        applyTheme(isDark);
+      });
+    });
+  </script>
+</body>
+</html>

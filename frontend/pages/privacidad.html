@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidad - Verb Master</title>
+  <link rel="stylesheet" href="../src/css/main.css">
+  <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
+  <link rel="icon" type="image/png" href="../assets/Verb.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+</head>
+<body>
+  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
+
+  <div class="nav-header-slim">
+    <a href="../index.html" class="glass-pill" style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
+      <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8; color: white;"></i>
+      <span style="color: white;">Volver</span>
+    </a>
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+        style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center; color: white;">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="page-header-blue" style="padding-top: 100px;">
+    <h1 style="color: white; font-size: 36px;">Política de Privacidad</h1>
+    <p style="color: rgba(255,255,255,0.85); font-size: 17px; margin-top: 8px;">Tu privacidad es nuestra prioridad</p>
+  </div>
+
+  <div class="info-page-content">
+    <div class="info-section">
+      <h2><i class="fa-solid fa-database"></i> 1. Información que Recopilamos</h2>
+      <p>Cuando te registras en Verb Master, recopilamos la siguiente información:</p>
+      <ul>
+        <li><i class="fa-solid fa-circle-info"></i> <strong>Datos de cuenta:</strong> Nombre, correo electrónico y contraseña (encriptada)</li>
+        <li><i class="fa-solid fa-circle-info"></i> <strong>Datos de uso:</strong> Progreso en quizzes, puntuaciones y actividad de aprendizaje</li>
+        <li><i class="fa-solid fa-circle-info"></i> <strong>Datos técnicos:</strong> Tipo de navegador, dispositivo y preferencias de configuración</li>
+      </ul>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-gear"></i> 2. Cómo Usamos tu Información</h2>
+      <ul>
+        <li><i class="fa-solid fa-check"></i> Proporcionar y mejorar nuestros servicios educativos</li>
+        <li><i class="fa-solid fa-check"></i> Personalizar tu experiencia de aprendizaje</li>
+        <li><i class="fa-solid fa-check"></i> Guardar y mostrar tu progreso y estadísticas</li>
+        <li><i class="fa-solid fa-check"></i> Comunicarnos contigo sobre actualizaciones importantes</li>
+      </ul>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-shield-halved"></i> 3. Protección de Datos</h2>
+      <p>Implementamos medidas de seguridad técnicas y organizativas para proteger tu información personal. Las contraseñas se almacenan con hash criptográfico y utilizamos tokens JWT para la autenticación.</p>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-share-nodes"></i> 4. Compartir Información</h2>
+      <p>No vendemos, intercambiamos ni transferimos tu información personal a terceros. Tu información solo se comparte cuando es necesario para proporcionar el servicio o cuando la ley lo requiera.</p>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-cookie-bite"></i> 5. Almacenamiento Local</h2>
+      <p>Verb Master utiliza localStorage del navegador para guardar tus preferencias (como modo oscuro e idioma) y datos de sesión. Esta información se almacena localmente en tu dispositivo.</p>
+    </div>
+
+    <div class="info-section">
+      <h2><i class="fa-solid fa-user-gear"></i> 6. Tus Derechos</h2>
+      <ul>
+        <li><i class="fa-solid fa-eye"></i> Acceder a tus datos personales</li>
+        <li><i class="fa-solid fa-pen"></i> Rectificar información incorrecta</li>
+        <li><i class="fa-solid fa-trash-can"></i> Solicitar la eliminación de tu cuenta y datos</li>
+        <li><i class="fa-solid fa-download"></i> Exportar tus datos de aprendizaje</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer class="footer-complex">
+    <div class="footer-content">
+      <div class="footer-bottom">
+        <p>© 2026 Verb Master. Todos los derechos reservados.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const btn = document.getElementById('darkModeToggle');
+      const applyTheme = (isDark) => {
+        document.body.classList.toggle('dark-mode', isDark);
+        const icon = btn?.querySelector('i');
+        if (icon) { icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon'; }
+      };
+      applyTheme(localStorage.getItem('darkMode') === 'true');
+      btn?.addEventListener('click', () => {
+        const isDark = !document.body.classList.contains('dark-mode');
+        localStorage.setItem('darkMode', isDark);
+        applyTheme(isDark);
+      });
+    });
+  </script>
+</body>
+</html>

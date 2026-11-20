@@ -1,0 +1,176 @@
+[
+  {
+    "NameVerb": "be",
+    "Sentence": "I [GAP] a student.",
+    "CorrectWord": "am",
+    "Translation": "Yo soy un estudiante."
+  },
+  {
+    "NameVerb": "have",
+    "Sentence": "They [GAP] a big house.",
+    "CorrectWord": "have",
+    "Translation": "Ellos tienen una casa grande."
+  },
+  {
+    "NameVerb": "do",
+    "Sentence": "I [GAP] my homework every day.",
+    "CorrectWord": "do",
+    "Translation": "Hago mi tarea todos los días."
+  },
+  {
+    "NameVerb": "go",
+    "Sentence": "We [GAP] to the park now.",
+    "CorrectWord": "go",
+    "Translation": "Vamos al parque ahora."
+  },
+  {
+    "NameVerb": "say",
+    "Sentence": "What did you [GAP]?",
+    "CorrectWord": "say",
+    "Translation": "¿Qué dijiste?"
+  },
+  {
+    "NameVerb": "get",
+    "Sentence": "I [GAP] up at 7 AM.",
+    "CorrectWord": "get",
+    "Translation": "Me levanto a las 7 AM."
+  },
+  {
+    "NameVerb": "make",
+    "Sentence": "She [GAP] delicious cakes.",
+    "CorrectWord": "makes",
+    "Translation": "Ella hace pasteles deliciosos."
+  },
+  {
+    "NameVerb": "know",
+    "Sentence": "I [GAP] the answer.",
+    "CorrectWord": "know",
+    "Translation": "Sé la respuesta."
+  },
+  {
+    "NameVerb": "be",
+    "Sentence": "Yesterday [GAP] a sunny day.",
+    "CorrectWord": "was",
+    "Translation": "Ayer fue un día soleado."
+  },
+  {
+    "NameVerb": "go",
+    "Sentence": "She [GAP] to Paris last summer.",
+    "CorrectWord": "went",
+    "Translation": "Ella fue a París el verano pasado."
+  },
+  {
+    "NameVerb": "have",
+    "Sentence": "I [GAP] a dog when I was a child.",
+    "CorrectWord": "had",
+    "Translation": "Tenía un perro cuando era niño."
+  },
+  {
+    "NameVerb": "say",
+    "Sentence": "He [GAP] hello to me this morning.",
+    "CorrectWord": "said",
+    "Translation": "Él me saludó esta mañana."
+  },
+  {
+    "NameVerb": "do",
+    "Sentence": "We [GAP] the dishes after dinner.",
+    "CorrectWord": "did",
+    "Translation": "Lavamos los platos después de la cena."
+  },
+  {
+    "NameVerb": "get",
+    "Sentence": "They [GAP] lost in the city.",
+    "CorrectWord": "got",
+    "Translation": "Se perdieron en la ciudad."
+  },
+  {
+    "NameVerb": "make",
+    "Sentence": "We [GAP] a lot of progress.",
+    "CorrectWord": "made",
+    "Translation": "Hicimos mucho progreso."
+  },
+  {
+    "NameVerb": "see",
+    "Sentence": "I [GAP] a ghost last night.",
+    "CorrectWord": "saw",
+    "Translation": "Vi un fantasma anoche."
+  },
+  {
+    "NameVerb": "go",
+    "Sentence": "I [GAP] home soon.",
+    "CorrectWord": "will go",
+    "Translation": "Iré a casa pronto."
+  },
+  {
+    "NameVerb": "be",
+    "Sentence": "It [GAP] cold tomorrow.",
+    "CorrectWord": "will be",
+    "Translation": "Mañana hará frío."
+  },
+  {
+    "NameVerb": "eat",
+    "Sentence": "We [GAP] pizza for dinner.",
+    "CorrectWord": "will eat",
+    "Translation": "Comeremos pizza para la cena."
+  },
+  {
+    "NameVerb": "have",
+    "Sentence": "You [GAP] a lot of fun.",
+    "CorrectWord": "will have",
+    "Translation": "Te divertirás mucho."
+  },
+  {
+    "NameVerb": "do",
+    "Sentence": "I [GAP] it later.",
+    "CorrectWord": "will do",
+    "Translation": "Lo haré más tarde."
+  },
+  {
+    "NameVerb": "want",
+    "Sentence": "I [GAP] to learn English fluently.",
+    "CorrectWord": "want",
+    "Translation": "Quiero aprender inglés con fluidez."
+  },
+  {
+    "NameVerb": "want",
+    "Sentence": "She [GAP] a new laptop last week.",
+    "CorrectWord": "wanted",
+    "Translation": "Ella quiso una laptop nueva la semana pasada."
+  },
+  {
+    "NameVerb": "look",
+    "Sentence": "They [GAP] at the stars every night.",
+    "CorrectWord": "look",
+    "Translation": "Ellos miran las estrellas cada noche."
+  },
+  {
+    "NameVerb": "look",
+    "Sentence": "We [GAP] for the keys yesterday.",
+    "CorrectWord": "looked",
+    "Translation": "Buscamos las llaves ayer."
+  },
+  {
+    "NameVerb": "work",
+    "Sentence": "He [GAP] on the cloud database project.",
+    "CorrectWord": "worked",
+    "Translation": "Él trabajó en el proyecto de base de datos en la nube."
+  },
+  {
+    "NameVerb": "work",
+    "Sentence": "We have [GAP] together since Monday.",
+    "CorrectWord": "worked",
+    "Translation": "Hemos trabajado juntos desde el lunes."
+  },
+  {
+    "NameVerb": "help",
+    "Sentence": "VerbMaster [GAP] students practice faster.",
+    "CorrectWord": "helps",
+    "Translation": "VerbMaster ayuda a los estudiantes a practicar más rápido."
+  },
+  {
+    "NameVerb": "help",
+    "Sentence": "She [GAP] her classmate with the quiz.",
+    "CorrectWord": "helped",
+    "Translation": "Ella ayudó a su compañero con el cuestionario."
+  }
+]

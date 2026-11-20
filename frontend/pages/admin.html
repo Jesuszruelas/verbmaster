@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Panel de Administración - Verb Master</title>
+    <link rel="stylesheet" href="../src/css/main.css">
+    <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
+    <link rel="icon" type="image/png" href="../assets/Verb.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <script src="../src/js/translations.js" charset="utf-8"></script>
+    <script src="../src/js/api-config.js" charset="utf-8"></script>
+</head>
+
+<body class="profile-page">
+    <script>
+        if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
+    </script>
+
+    <!-- Navigation Header -->
+    <div class="nav-header-slim">
+        <a href="../index.html" class="glass-pill"
+            style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
+            <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8;"></i>
+            <span>Volver al Catálogo</span>
+        </a>
+
+        <div class="user-menu-profile-floating" style="display: flex; align-items: center; gap: 8px;">
+            <a href="admin-simulator.html" class="glass-pill" title="Consola BD Nube (PostgreSQL / MongoDB Atlas)"
+                style="text-decoration: none; padding: 6px 14px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;">
+                <i class="fa-solid fa-database"></i> <span class="hide-on-xs">Simulador BD</span>
+            </a>
+            <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+                style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+                <i class="fa-solid fa-moon"></i>
+            </button>
+            <a href="profile.html" class="glass-pill" title="Mi Perfil"
+                style="text-decoration: none; padding: 6px 14px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;">
+                <i class="fa-solid fa-user"></i> <span id="adminHeaderName">Admin</span>
+            </a>
+        </div>
+    </div>
+    <div class="header-spacer" style="height: 90px;"></div>
+
+    <!-- Ambient glow -->
+    <div class="floating-shape shape-1" style="top: 10%; left: 10%; opacity: 0.4;"></div>
+    <div class="floating-shape shape-2" style="top: 50%; right: 10%; opacity: 0.3;"></div>
+
+    <div class="profile-container" style="max-width: 1220px;">
+        <!-- Sidebar -->
+        <aside class="profile-sidebar">
+            <div class="user-summary">
+                <div class="avatar-large" style="background: linear-gradient(135deg, #0d3a67, #007AFF); color: white;">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <h3 id="adminSidebarName">Administrador</h3>
+                <div class="pill-badge" style="background: linear-gradient(135deg,#0d3a67,#007AFF); color:white;">
+                    Admin PostgreSQL
+                </div>
+            </div>
+
+            <ul class="sidebar-menu">
+                <li class="menu-item active" data-tab="verbs" onclick="switchAdminTab('verbs')">
+                    <i class="fa-solid fa-book"></i> <span>Catálogo: Verbos</span>
+                </li>
+                <li class="menu-item" data-tab="sentences" onclick="switchAdminTab('sentences')">
+                    <i class="fa-solid fa-comments"></i> <span>Catálogo: Oraciones</span>
+                </li>
+                <li class="menu-item" data-tab="users" onclick="switchAdminTab('users')">
+                    <i class="fa-solid fa-users-gear"></i> <span>Gestionar Usuarios</span>
+                </li>
+                <li class="menu-item" data-tab="audit" onclick="switchAdminTab('audit')">
+                    <i class="fa-solid fa-clipboard-list"></i> <span>Auditoría</span>
+                </li>
+                <li class="menu-item" onclick="window.location.href='profile.html'">
+                    <i class="fa-solid fa-user"></i> <span>Mi Perfil</span>
+                </li>
+            </ul>
+
+            <div style="padding: 20px; text-align: center;">
+                <button onclick="adminLogout()" class="btn-logout-sidebar">
+                    <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="profile-content">
+
+            <!-- TAB 1: CATALOGO 1 - VERBOS -->
+            <section id="tab-verbs" class="tab-content active">
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                    <div>
+                        <h2 style="margin:0; font-size:22px;">Administración de Verbos (Catálogo 1)</h2>
+                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">CRUD conectado a la tabla <code>verb</code> en PostgreSQL (Nube) con auditoría automática.</p>
+                    </div>
+                </div>
+
+                <div class="stat-grid stat-grid-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-book" style="color:#007AFF;"></i></div>
+                        <div class="stat-info"><h4>Total Verbos</h4><div class="stat-value" id="kpiTotalVerbs">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(52,199,89,0.1);"><i class="fa-solid fa-check-double" style="color:#34C759;"></i></div>
+                        <div class="stat-info"><h4>Regulares</h4><div class="stat-value" id="kpiRegularVerbs">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(255,149,0,0.12);"><i class="fa-solid fa-bolt" style="color:#FF9500;"></i></div>
+                        <div class="stat-info"><h4>Irregulares</h4><div class="stat-value" id="kpiIrregularVerbs">0</div></div>
+                    </div>
+                </div>
+
+                <div class="admin-toolbar">
+                    <div class="admin-filters-left">
+                        <input type="text" id="verbSearchInput" class="admin-search-input" placeholder="Buscar verbo, pasado o traducción..." oninput="renderAdminVerbs()">
+                        <select id="verbTypeFilter" class="admin-select" onchange="renderAdminVerbs()">
+                            <option value="all">Todos los tipos</option>
+                            <option value="regular">Regulares</option>
+                            <option value="irregular">Irregulares</option>
+                        </select>
+                        <select id="verbLevelFilter" class="admin-select" onchange="renderAdminVerbs()">
+                            <option value="all">Todos los niveles</option>
+                            <option value="comun">Común</option>
+                            <option value="intermedio">Intermedio</option>
+                            <option value="avanzado">Avanzado</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn-primary-ios" onclick="openVerbModal()">
+                        <i class="fa-solid fa-plus"></i> Nuevo Verbo
+                    </button>
+                </div>
+
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Verbo</th>
+                                <th>Presente</th>
+                                <th>Pasado</th>
+                                <th>Participio</th>
+                                <th>Traducción</th>
+                                <th>Tipo</th>
+                                <th>Nivel</th>
+                                <th style="text-align:center;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminVerbsTableBody">
+                            <tr><td colspan="9" style="text-align:center; padding:30px;">Cargando verbos...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB 2: CATALOGO 2 - ORACIONES EN CONTEXTO -->
+            <section id="tab-sentences" class="tab-content">
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                    <div>
+                        <h2 style="margin:0; font-size:22px;">Administración de Oraciones (Catálogo 2)</h2>
+                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">CRUD conectado a la tabla <code>VerbSentences</code> en PostgreSQL vinculada por llave foránea a <code>verb</code>.</p>
+                    </div>
+                </div>
+
+                <div class="stat-grid stat-grid-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-comments" style="color:#007AFF;"></i></div>
+                        <div class="stat-info"><h4>Total Oraciones</h4><div class="stat-value" id="kpiTotalSentences">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-link" style="color:#34C759;"></i></div>
+                        <div class="stat-info"><h4>Verbos Cubiertos</h4><div class="stat-value" id="kpiCoveredVerbs">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(175,82,222,0.12);"><i class="fa-solid fa-spell-check" style="color:#AF52DE;"></i></div>
+                        <div class="stat-info"><h4>Modo Completar</h4><div class="stat-value" id="kpiSentenceGaps">0</div></div>
+                    </div>
+                </div>
+
+                <div class="admin-toolbar">
+                    <div class="admin-filters-left">
+                        <input type="text" id="sentenceSearchInput" class="admin-search-input" placeholder="Buscar oración, verbo o traducción..." oninput="renderAdminSentences()">
+                        <select id="sentenceVerbFilter" class="admin-select" onchange="renderAdminSentences()">
+                            <option value="all">Todos los verbos</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn-primary-ios" onclick="openSentenceModal()">
+                        <i class="fa-solid fa-plus"></i> Nueva Oración
+                    </button>
+                </div>
+
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Verbo</th>
+                                <th>Oración en Inglés</th>
+                                <th>Palabra [GAP]</th>
+                                <th>Traducción</th>
+                                <th style="text-align:center;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminSentencesTableBody">
+                            <tr><td colspan="6" style="text-align:center; padding:30px;">Cargando oraciones...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB 3: GESTIONAR USUARIOS -->
+            <section id="tab-users" class="tab-content">
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                    <div>
+                        <h2 style="margin:0; font-size:22px;">Administración de Usuarios</h2>
+                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">Gestión de cuentas, roles (Admin / User) y perfiles académicos en la tabla <code>Users</code> (PostgreSQL).</p>
+                    </div>
+                </div>
+
+                <div class="stat-grid stat-grid-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-users" style="color:#007AFF;"></i></div>
+                        <div class="stat-info"><h4>Total Usuarios</h4><div class="stat-value" id="kpiTotalUsers">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(175,82,222,0.12);"><i class="fa-solid fa-shield-halved" style="color:#AF52DE;"></i></div>
+                        <div class="stat-info"><h4>Administradores</h4><div class="stat-value" id="kpiAdminUsers">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-chalkboard-user" style="color:#34C759;"></i></div>
+                        <div class="stat-info"><h4>Profesores</h4><div class="stat-value" id="kpiTeacherUsers">0</div></div>
+                    </div>
+                </div>
+
+                <div class="admin-toolbar">
+                    <div class="admin-filters-left">
+                        <input type="text" id="userSearchInput" class="admin-search-input" placeholder="Buscar por nombre o correo..." oninput="renderAdminUsers()">
+                        <select id="userRoleFilter" class="admin-select" onchange="renderAdminUsers()">
+                            <option value="all">Todos los roles</option>
+                            <option value="Admin">Admin</option>
+                            <option value="User">User</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn-primary-ios" onclick="openUserModal()">
+                        <i class="fa-solid fa-user-plus"></i> Nuevo Usuario
+                    </button>
+                </div>
+
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nombre</th>
+                                <th>Correo</th>
+                                <th>Rol</th>
+                                <th>Perfil Escolar</th>
+                                <th>Racha</th>
+                                <th>Exámenes</th>
+                                <th style="text-align:center;">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminUsersTableBody">
+                            <tr><td colspan="8" style="text-align:center; padding:30px;">Cargando usuarios...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- TAB 4: AUDITORIA -->
+            <section id="tab-audit" class="tab-content">
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                    <div>
+                        <h2 style="margin:0; font-size:22px;">Bitácora de Auditoría</h2>
+                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">Eventos registrados en <code>AuditLogs</code> (PostgreSQL) mediante triggers PL/pgSQL y Entity Framework Core.</p>
+                    </div>
+                </div>
+
+                <div class="stat-grid stat-grid-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-clipboard-list" style="color:#007AFF;"></i></div>
+                        <div class="stat-info"><h4>Eventos Totales</h4><div class="stat-value" id="kpiAuditTotal">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-circle-plus" style="color:#34C759;"></i></div>
+                        <div class="stat-info"><h4>Inserciones</h4><div class="stat-value" id="kpiAuditInserts">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(255,149,0,0.12);"><i class="fa-solid fa-pen-to-square" style="color:#FF9500;"></i></div>
+                        <div class="stat-info"><h4>Modificaciones</h4><div class="stat-value" id="kpiAuditUpdates">0</div></div>
+                    </div>
+                </div>
+
+                <div class="admin-toolbar">
+                    <div class="admin-filters-left">
+                        <input type="text" id="auditSearchInput" class="admin-search-input" placeholder="Buscar en detalles, usuario o tabla..." oninput="renderAuditLogs()">
+                        <select id="auditTableFilter" class="admin-select" onchange="renderAuditLogs()">
+                            <option value="all">Todas las tablas</option>
+                            <option value="Users">Users</option>
+                            <option value="verb">verb</option>
+                            <option value="VerbSentences">VerbSentences</option>
+                        </select>
+                        <select id="auditActionFilter" class="admin-select" onchange="renderAuditLogs()">
+                            <option value="all">Todas las acciones</option>
+                            <option value="INSERT">INSERT / Added</option>
+                            <option value="UPDATE">UPDATE / Modified</option>
+                            <option value="DELETE">DELETE / Deleted</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn-secondary-ios" onclick="loadAuditLogs()">
+                        <i class="fa-solid fa-rotate"></i> Actualizar
+                    </button>
+                </div>
+
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Fecha / Hora</th>
+                                <th>Usuario</th>
+                                <th>Acción</th>
+                                <th>Tabla</th>
+                                <th>Detalles</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminAuditTableBody">
+                            <tr><td colspan="6" style="text-align:center; padding:30px;">Cargando auditoría...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Modal Crear / Editar Verbo -->
+    <div id="verbCrudModal" class="dict-modal-overlay" style="display:none;" onclick="if(event.target===this) closeVerbModal()">
+        <div class="dict-modal-content" style="max-width:560px;">
+            <div class="dict-modal-header">
+                <h2 id="verbModalTitle" style="margin:0;">Nuevo Verbo</h2>
+                <button onclick="closeVerbModal()" class="dict-close-btn">&times;</button>
+            </div>
+            <form id="verbCrudForm" onsubmit="submitVerbForm(event)">
+                <input type="hidden" id="verbEditId">
+                <div class="admin-form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Verbo (Infinitivo)</label>
+                        <input type="text" id="vName" class="form-input" placeholder="Ej: speak" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Traducción (Español)</label>
+                        <input type="text" id="vTranslation" class="form-input" placeholder="Ej: hablar" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Presente</label>
+                        <input type="text" id="vPresent" class="form-input" placeholder="Ej: speak" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Pasado Simple</label>
+                        <input type="text" id="vPast" class="form-input" placeholder="Ej: spoke" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Participio Pasado</label>
+                        <input type="text" id="vParticiple" class="form-input" placeholder="Ej: spoken" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Futuro</label>
+                        <input type="text" id="vFuture" class="form-input" placeholder="Ej: will speak">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Tipo</label>
+                        <select id="vIrregular" class="form-input">
+                            <option value="false">Regular</option>
+                            <option value="true">Irregular</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Nivel</label>
+                        <select id="vLevel" class="form-input">
+                            <option value="comun">Común</option>
+                            <option value="intermedio">Intermedio</option>
+                            <option value="avanzado">Avanzado</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                    <button type="button" class="btn-secondary-ios" onclick="closeVerbModal()">Cancelar</button>
+                    <button type="submit" class="btn-primary-ios">Guardar Verbo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Crear / Editar Oración -->
+    <div id="sentenceCrudModal" class="dict-modal-overlay" style="display:none;" onclick="if(event.target===this) closeSentenceModal()">
+        <div class="dict-modal-content" style="max-width:560px;">
+            <div class="dict-modal-header">
+                <h2 id="sentenceModalTitle" style="margin:0;">Nueva Oración</h2>
+                <button onclick="closeSentenceModal()" class="dict-close-btn">&times;</button>
+            </div>
+            <form id="sentenceCrudForm" onsubmit="submitSentenceForm(event)">
+                <input type="hidden" id="sentenceEditId">
+                <div class="form-group">
+                    <label class="form-label">Verbo asociado</label>
+                    <select id="sVerbId" class="form-input" required></select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Oración en Inglés (usa <code>[GAP]</code> para el espacio)</label>
+                    <input type="text" id="sSentence" class="form-input" placeholder="Ej: She [GAP] to Paris last summer." required>
+                </div>
+                <div class="admin-form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Palabra Correcta</label>
+                        <input type="text" id="sCorrectWord" class="form-input" placeholder="Ej: went" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Traducción (Español)</label>
+                        <input type="text" id="sTranslation" class="form-input" placeholder="Ej: Ella fue a París el verano pasado." required>
+                    </div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                    <button type="button" class="btn-secondary-ios" onclick="closeSentenceModal()">Cancelar</button>
+                    <button type="submit" class="btn-primary-ios">Guardar Oración</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Crear / Editar Usuario -->
+    <div id="userCrudModal" class="dict-modal-overlay" style="display:none;" onclick="if(event.target===this) closeUserModal()">
+        <div class="dict-modal-content" style="max-width:520px;">
+            <div class="dict-modal-header">
+                <h2 id="userModalTitle" style="margin:0;">Nuevo Usuario</h2>
+                <button onclick="closeUserModal()" class="dict-close-btn">&times;</button>
+            </div>
+            <form id="userCrudForm" onsubmit="submitUserForm(event)">
+                <input type="hidden" id="userEditId">
+                <div class="form-group">
+                    <label class="form-label">Nombre Completo</label>
+                    <input type="text" id="uName" class="form-input" placeholder="Nombre del usuario" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Correo Electrónico</label>
+                    <input type="email" id="uEmail" class="form-input" placeholder="correo@ejemplo.com" required>
+                </div>
+                <div class="admin-form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Rol del Sistema</label>
+                        <select id="uRole" class="form-input">
+                            <option value="User">User</option>
+                            <option value="Admin">Admin</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Perfil Escolar</label>
+                        <select id="uSchoolRole" class="form-input">
+                            <option value="Student">Estudiante</option>
+                            <option value="Teacher">Profesor</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" id="uPasswordLabel">Contraseña</label>
+                    <input type="password" id="uPassword" class="form-input" placeholder="••••••••">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                    <button type="button" class="btn-secondary-ios" onclick="closeUserModal()">Cancelar</button>
+                    <button type="submit" class="btn-primary-ios">Guardar Usuario</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../src/js/admin.js" charset="utf-8"></script>
+</body>
+</html>

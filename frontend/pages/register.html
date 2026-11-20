@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crear Cuenta - Verb Master</title>
+    <link rel="stylesheet" href="../src/css/main.css">
+    <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
+    <link rel="icon" type="image/png" href="../assets/Verb.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+</head>
+
+<body>
+    <script>
+        if (localStorage.getItem('darkMode') === 'true') {
+            document.body.classList.add('dark-mode');
+        }
+    </script>
+    <div
+        style="background: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%); min-height: 100vh; display: flex; flex-direction: column;">
+        <div style="padding: 24px; flex: 1;">
+            <a href="../index.html" class="glass-pill" style="display: inline-flex; align-items: center; gap: 8px;">
+                <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8;"></i>
+                <span data-i18n="profile-back">Volver</span>
+            </a>
+
+            <div class="auth-container">
+                <div class="auth-card">
+                    <h2 class="auth-title">Crear Cuenta</h2>
+                    <p class="auth-subtitle">Únete a Verb Master y domina el inglés</p>
+
+                    <form class="auth-form-register">
+                        <div class="form-group">
+                            <label class="form-label">Nombre Completo</label>
+                            <input type="text" id="name" class="form-input" placeholder="Juan Pérez" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Correo Electrónico</label>
+                            <input type="email" id="email" class="form-input" placeholder="ejemplo@correo.com" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Contraseña</label>
+                            <input type="password" id="password" class="form-input" placeholder="••••••••" required>
+                            <div id="password-strength" style="font-size: 12px; margin-top: 5px; color: #718096; display: none;">Debe tener al menos 8 caracteres, 1 mayúscula y 1 número.</div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label">Confirmar Contraseña</label>
+                            <input type="password" id="confirm-password" class="form-input" placeholder="••••••••" required>
+                        </div>
+
+                        <!-- School Role Section (Optional) -->
+                        <div class="school-section">
+                            <div class="school-section-label">
+                                <i class="fa-solid fa-graduation-cap"></i>
+                                Verb Master for Schools
+                                <span class="optional-badge">Opcional</span>
+                            </div>
+                            <p style="font-size: 12px; color: #718096; margin-bottom: 12px; line-height: 1.5;">
+                                ¿Eres parte de una institución educativa? Selecciona tu rol para acceder a funciones especiales de monitoreo y gestión de grupos.
+                            </p>
+                            <div class="role-selector">
+                                <button type="button" class="role-card" id="roleStudent" onclick="selectRole('Student')">
+                                    <span class="role-check"><i class="fa-solid fa-check"></i></span>
+                                    <span class="role-icon">🎓</span>
+                                    <span class="role-name">Estudiante</span>
+                                    <span class="role-desc">Accede a ejercicios y sigue tu progreso</span>
+                                </button>
+                                <button type="button" class="role-card" id="roleTeacher" onclick="selectRole('Teacher')">
+                                    <span class="role-check"><i class="fa-solid fa-check"></i></span>
+                                    <span class="role-icon">🏫</span>
+                                    <span class="role-name">Profesor</span>
+                                    <span class="role-desc">Asigna ejercicios y monitorea tu grupo</span>
+                                </button>
+                            </div>
+                            <div id="school-features" style="display:none; margin-top: 12px; background: linear-gradient(135deg, rgba(13,58,103,0.06), rgba(0,122,255,0.08)); border-radius: 10px; padding: 12px; font-size: 12px; color: #4a5568; line-height: 1.7;">
+                                <strong style="color:#007AFF; display:flex; align-items:center; gap:6px; margin-bottom:4px;"><i class="fa-solid fa-star"></i> Funciones para instituciones</strong>
+                                <span id="school-features-text"></span>
+                            </div>
+                        </div>
+
+                        <div id="form-error" style="display: none; background: #FFF5F5; color: #C53030; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; text-align: left; border-left: 4px solid #F56565; margin-top: 12px;"></div>
+
+                        <button type="submit" class="btn-auth">Registrarse</button>
+
+                        <div class="auth-footer">
+                            ¿Ya tienes cuenta? <a href="login.html" class="auth-link">Inicia sesión</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <script src="../src/js/api-config.js" charset="utf-8"></script>
+            <script src="../src/js/auth.js" charset="utf-8"></script>
+            <script>
+                // Track selected school role
+                let selectedSchoolRole = null;
+
+                function selectRole(role) {
+                    if (selectedSchoolRole === role) {
+                        // Deselect if clicking the same
+                        selectedSchoolRole = null;
+                        document.getElementById('roleStudent').classList.remove('selected');
+                        document.getElementById('roleTeacher').classList.remove('selected');
+                        document.getElementById('school-features').style.display = 'none';
+                        return;
+                    }
+                    selectedSchoolRole = role;
+                    document.getElementById('roleStudent').classList.toggle('selected', role === 'Student');
+                    document.getElementById('roleTeacher').classList.toggle('selected', role === 'Teacher');
+
+                    const featuresEl = document.getElementById('school-features');
+                    const featuresTextEl = document.getElementById('school-features-text');
+                    featuresEl.style.display = 'block';
+
+                    if (role === 'Teacher') {
+                        featuresTextEl.innerHTML = '✅ Panel de administración para profesores<br>✅ Reportes de progreso por alumno<br>✅ Contenido personalizable por nivel<br>✅ Integración con plataformas educativas';
+                    } else {
+                        featuresTextEl.innerHTML = '✅ Ejercicios asignados por tu profesor<br>✅ Seguimiento de tu progreso individual<br>✅ Contenido adaptado a tu nivel de grupo<br>✅ Sincronización con Verb Master for Schools';
+                    }
+                }
+
+                // Real-time password strength validation
+                const pwdInput = document.getElementById('password');
+                const strengthTxt = document.getElementById('password-strength');
+                pwdInput.addEventListener('input', () => {
+                    strengthTxt.style.display = 'block';
+                    const val = pwdInput.value;
+                    const isValid = val.length >= 8 && /[A-Z]/.test(val) && /\d/.test(val);
+                    if (isValid) {
+                        strengthTxt.style.color = '#38A169';
+                        strengthTxt.innerHTML = '¡Contraseña fuerte! <i class="fa-solid fa-check"></i>';
+                    } else {
+                        strengthTxt.style.color = '#E53E3E';
+                        strengthTxt.textContent = 'Mínimo 8 caracteres, 1 mayúscula y 1 número.';
+                    }
+                });
+
+                function showError(msg) {
+                    const errBox = document.getElementById('form-error');
+                    errBox.textContent = msg;
+                    errBox.style.display = 'block';
+                }
+
+                function clearError() {
+                    document.getElementById('form-error').style.display = 'none';
+                }
+
+                document.querySelector('.auth-form-register').addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    clearError();
+                    
+                    const name = document.getElementById('name').value.trim();
+                    const email = document.getElementById('email').value.trim();
+                    const password = document.getElementById('password').value;
+                    const confirmPassword = document.getElementById('confirm-password').value;
+                    const btn = document.querySelector('.btn-auth');
+
+                    // Validation Rules
+                    if (!selectedSchoolRole) {
+                        return showError('Por favor, selecciona tu perfil: Estudiante o Profesor.');
+                    }
+                    if (name.length < 3) {
+                        return showError('El nombre debe tener al menos 3 caracteres.');
+                    }
+                    
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                    if (!emailRegex.test(email)) {
+                        return showError('Por favor, ingresa un correo electrónico válido.');
+                    }
+
+                    if (password.length < 8 || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+                        return showError('La contraseña debe tener al menos 8 caracteres, incluir una mayúscula y un número.');
+                    }
+
+                    if (password !== confirmPassword) {
+                        return showError('Las contraseñas no coinciden.');
+                    }
+
+                    try {
+                        const originalText = btn.textContent;
+                        btn.textContent = 'Registrando...';
+                        btn.disabled = true;
+
+                        // Call the auth.register function from auth.js
+                        const user = await auth.register(name, email, password, selectedSchoolRole);
+
+                        // Save school role to localStorage if selected
+                        if (selectedSchoolRole && user) {
+                            const stored = localStorage.getItem('verbmaster_user');
+                            if (stored) {
+                                try {
+                                    const parsed = JSON.parse(decodeURIComponent(atob(stored)));
+                                    parsed.SchoolRole = selectedSchoolRole;
+                                    localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(parsed))));
+                                    // Also store separately for quick access
+                                    localStorage.setItem('verbmaster_school_role', selectedSchoolRole);
+                                } catch(e) {}
+                            }
+                        }
+
+                        // User is now auto-logged in
+                        window.location.href = '../index.html';
+                    } catch (error) {
+                        console.error(error);
+                        showError(error.message || 'Ocurrió un error al registrarse.');
+                        btn.textContent = 'Registrarse';
+                        btn.disabled = false;
+                    }
+                });
+            </script>
+            <script src="../src/js/translations.js" charset="utf-8"></script>
+            <footer class="footer-complex"
+                style="margin-top: 0 !important; background: transparent !important; box-shadow: none !important; border-top: 1px solid rgba(255,255,255,0.1);">
+                <div class="footer-content">
+                    <div class="footer-columns">
+                        <div class="footer-col">
+                            <h4 data-i18n="footer-about">Sobre nosotros</h4>
+                            <a href="cursos.html" data-i18n="footer-courses">Cursos</a>
+                            <a href="mision.html" data-i18n="footer-mission">Misión</a>
+                            <a href="metodologia.html" data-i18n="footer-method">Metodología</a>
+                            <a href="equipo.html" data-i18n="footer-team">Equipo</a>
+                        </div>
+                        <div class="footer-col">
+                            <h4 data-i18n="footer-products">Productos</h4>
+                            <a href="cursos.html">Verb Master</a>
+                            <a href="cursos.html">Verb Master for Schools</a>
+                            <a href="cursos.html" data-i18n="quiz-mode-trans">Test de inglés</a>
+                            <a href="cursos.html">Podcast</a>
+                        </div>
+                        <div class="footer-col">
+                            <h4 data-i18n="footer-help">Ayuda y Soporte</h4>
+                            <a href="faq.html" data-i18n="footer-faq">Preguntas frecuentes</a>
+                            <a href="terminos.html" data-i18n="footer-terms">Términos y condiciones</a>
+                            <a href="privacidad.html" data-i18n="footer-privacy">Privacidad</a>
+                            <a href="contacto.html" data-i18n="footer-contact">Contacto</a>
+                        </div>
+                        <div class="footer-col social-col">
+                            <h4 data-i18n="footer-follow">Síguenos</h4>
+                            <div class="social-icons">
+                                <a href="#"><i class="fa-brands fa-instagram"></i></a>
+                                <a href="#"><i class="fa-brands fa-x-twitter"></i></a>
+                                <a href="#"><i class="fa-brands fa-facebook"></i></a>
+                                <a href="#"><i class="fa-brands fa-youtube"></i></a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="footer-divider"></div>
+
+                    <div class="footer-bottom">
+                        <p>© 2026 Verb Master. <span data-i18n="footer-rights">Todos los derechos reservados.</span></p>
+                    </div>
+                </div>
+            </footer>
+        </div>
+</body>
+
+</html>

@@ -1,0 +1,65 @@
+const jwt = require('jsonwebtoken');
+
+const JWT_SECRET = () => process.env.JWT_SECRET || '';
+const JWT_ISSUER = () => process.env.JWT_ISSUER || 'VerbMasterAPI';
+const JWT_AUDIENCE = () => process.env.JWT_AUDIENCE || 'VerbMasterUsers';
+const INTERNAL_KEY = () => process.env.INTERNAL_API_KEY || '';
+
+function verifyJwt(req, res, next) {
+  const secret = JWT_SECRET();
+  if (!secret) {
+    return res.status(503).json({ message: 'JWT_SECRET no configurado en el servidor.' });
+  }
+
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Token JWT requerido.' });
+  }
+
+  const token = authHeader.slice(7).trim();
+  try {
+    const decoded = jwt.verify(token, secret, {
+      issuer: JWT_ISSUER(),
+      audience: JWT_AUDIENCE(),
+    });
+
+    const roleClaim =
+      decoded.role ||
+      decoded['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ||
+      'User';
+
+    req.user = {
+      id: parseInt(decoded.id, 10),
+      role: roleClaim,
+      raw: decoded,
+    };
+    return next();
+  } catch (err) {
+    return res.status(401).json({ message: 'Token JWT inválido o expirado.' });
+  }
+}
+
+function verifyInternalKey(req, res, next) {
+  const internalKey = INTERNAL_KEY();
+  const provided = req.headers['x-internal-key'];
+  if (internalKey && provided && provided === internalKey) {
+    return next();
+  }
+  return res.status(403).json({ message: 'Llave interna inválida para creación/eliminación de notificaciones.' });
+}
+
+function verifyInternalOrAdmin(req, res, next) {
+  const internalKey = INTERNAL_KEY();
+  const provided = req.headers['x-internal-key'];
+  if (internalKey && provided && provided === internalKey) {
+    return next();
+  }
+  return verifyJwt(req, res, () => {
+    if (req.user && req.user.role === 'Admin') {
+      return next();
+    }
+    return res.status(403).json({ message: 'Permisos insuficientes.' });
+  });
+}
+
+module.exports = { verifyJwt, verifyInternalKey, verifyInternalOrAdmin };

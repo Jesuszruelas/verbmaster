@@ -1,0 +1,1131 @@
+const API_URL = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
+
+function getAuthUser() {
+    const userStr = localStorage.getItem('verbmaster_user');
+    if (!userStr) return null;
+    try { return JSON.parse(decodeURIComponent(atob(userStr))); }
+    catch (e) { try { return JSON.parse(userStr); } catch (err) { return null; } }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+    // Check authentication
+    const user = getAuthUser();
+    if (!user) {
+        window.location.href = 'login.html';
+        return;
+    }
+
+    initProfile(user);
+    initTabs(); // Must be before switchTab
+    initDarkMode();
+    initAvatarUpload();
+    initSaveProfile();
+    await loadExamHistory();
+    await updateLevelStats();
+    await loadNotifications();
+
+    // Auto-switch to teacher panel if user is a teacher (after initTabs)
+    const schoolRole = localStorage.getItem('verbmaster_school_role') || user.SchoolRole;
+    if (schoolRole === 'Teacher' || user.Role === 'Admin' || user.Email === 'admin@verbmaster.com' || user.Email === 'jesus@gmail.com' || user.Email === 'jesus@verbmaster.com') {
+        const urlParams = new URLSearchParams(window.location.search);
+        // Only auto-redirect to teacher panel if no explicit tab is in the URL
+        if (!urlParams.get('tab')) {
+            switchTab('teacher');
+        }
+    }
+
+    // Listen for language changes to re-render dynamic content
+    window.addEventListener('languageChanged', async () => {
+        initProfile(getAuthUser());
+        await loadExamHistory();
+        await updateLevelStats();
+    });
+});
+
+function initProfile(user) {
+    // Safety check
+    if (!user) return;
+
+    // 1. Try to get the name from the user object
+    let displayName = user.Name || user.name || user.username;
+
+    // 2. If name is missing or empty, try to get it from the email
+    if (!displayName || displayName.trim() === '') {
+        const displayEmail = user.Email || user.email;
+        if (displayEmail && displayEmail.includes('@')) {
+            // Capitalize first letter of email user
+            let namePart = displayEmail.split('@')[0];
+            displayName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
+        }
+    }
+
+    // 3. Final fallback
+    if (!displayName || displayName.trim() === '') {
+        displayName = 'Usuario';
+    }
+
+    const displayEmail = user.Email || user.email || 'No disponible';
+
+    const sidebarName = document.getElementById('sidebarName');
+    const welcomeName = document.getElementById('welcomeName');
+
+    if (sidebarName) sidebarName.textContent = displayName;
+    if (welcomeName) welcomeName.textContent = displayName;
+
+    // Populate Edit Form
+    const editUserIn = document.getElementById('editUsername');
+    const editEmailIn = document.getElementById('editEmail');
+    if (editUserIn) editUserIn.value = displayName;
+    if (editEmailIn) editEmailIn.value = displayEmail;
+
+    // Handle Avatar Display
+    updateAvatarUI(user.ProfilePicture || user.profilePicture);
+
+
+    // Populate Stats
+    const statsVerbs = document.getElementById('statsVerbs');
+    const statsStreak = document.getElementById('statsStreak');
+
+    if (statsVerbs) statsVerbs.textContent = user.VerbsLearned || user.verbsLearned || 0;
+
+    // Compute streak from user-specific quizHistory
+    // Algorithm: count consecutive days with quizzes, ending at today OR yesterday
+    // This ensures the streak doesn't reset to 0 just because you haven't done a quiz yet today
+    if (statsStreak) {
+        const historyKey = `quizHistory_${user.Id || user.id}`;
+        const quizHistory = JSON.parse(localStorage.getItem(historyKey)) || [];
+        let computedStreak = 0;
+        if (quizHistory.length > 0) {
+            const uniqueDays = [...new Set(
+                quizHistory.map(h => new Date(h.date).toDateString())
+            )].sort((a, b) => new Date(b) - new Date(a));
+            
+            const now = new Date();
+            const todayStr = now.toDateString();
+            const yesterday = new Date(now);
+            yesterday.setDate(now.getDate() - 1);
+            const yesterdayStr = yesterday.toDateString();
+
+            if (uniqueDays.length > 0) {
+                const mostRecentDay = uniqueDays[0];
+
+                // Streak is valid only if the most recent quiz was today or yesterday
+                if (mostRecentDay === todayStr || mostRecentDay === yesterdayStr) {
+                    const startDate = new Date(mostRecentDay);
+
+                    for (let i = 0; i < uniqueDays.length; i++) {
+                        const expected = new Date(startDate);
+                        expected.setDate(startDate.getDate() - i);
+                        if (uniqueDays[i] === expected.toDateString()) {
+                            computedStreak++;
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                // If most recent quiz was 2+ days ago, computedStreak stays 0
+            }
+        }
+        // Use computed streak, fallback to backend value, then 0
+        statsStreak.textContent = computedStreak || user.Streak || user.streak || 0;
+    }
+
+    // Role handling — check both DB role and School role
+    let role = user.Role || user.role || 'User';
+    // Check school role from user object or localStorage
+    let schoolRole = user.SchoolRole || localStorage.getItem('verbmaster_school_role');
+
+    let roleDisplay = currentLang === 'es' ? 'Estudiante' : 'Student';
+    let roleBadgeStyle = '';
+
+    if (role === 'Admin') {
+        roleDisplay = currentLang === 'es' ? 'Administrador' : 'Administrator';
+        roleBadgeStyle = 'background: linear-gradient(135deg,#0d3a67,#007AFF); color:white;';
+    } else if (schoolRole === 'Teacher') {
+        roleDisplay = currentLang === 'es' ? 'Profesor' : 'Teacher';
+        roleBadgeStyle = 'background: linear-gradient(135deg,#34C759,#00C7BE); color:white;';
+    } else if (schoolRole === 'Student') {
+        roleDisplay = currentLang === 'es' ? 'Estudiante' : 'Student';
+        roleBadgeStyle = 'background: linear-gradient(135deg,#007AFF,#5856D6); color:white;';
+    }
+
+    const userRoleBadge = document.getElementById('userRoleBadge');
+    if (userRoleBadge) {
+        userRoleBadge.textContent = roleDisplay;
+        if (roleBadgeStyle) userRoleBadge.style.cssText = roleBadgeStyle;
+    }
+
+    // Show/hide the teacher tab in the sidebar
+    const teacherTabItem = document.getElementById('teacherTabItem');
+    if (teacherTabItem) {
+        teacherTabItem.style.display = (schoolRole === 'Teacher' || role === 'Admin' || displayEmail === 'admin@verbmaster.com' || displayEmail === 'jesus@gmail.com' || displayEmail === 'jesus@verbmaster.com') ? 'flex' : 'none';
+    }
+
+    // Show/hide the Admin Panel link in the sidebar
+    const adminPanelNavItem = document.getElementById('adminPanelNavItem');
+    if (adminPanelNavItem) {
+        adminPanelNavItem.style.display = (role === 'Admin') ? 'flex' : 'none';
+    }
+}
+
+function updateAvatarUI(profilePicture) {
+    const avatarImg = document.getElementById('avatarImage');
+    const avatarIcon = document.getElementById('avatarIcon');
+    if (avatarImg && avatarIcon) {
+        if (profilePicture) {
+            avatarImg.src = profilePicture;
+            avatarImg.style.display = 'block';
+            avatarIcon.style.display = 'none';
+        } else {
+            avatarImg.style.display = 'none';
+            avatarIcon.style.display = 'block';
+        }
+    }
+}
+
+function initAvatarUpload() {
+    const container = document.getElementById('avatarContainer');
+    const input = document.getElementById('avatarInput');
+
+    if (!container || !input) return;
+
+    container.addEventListener('click', () => input.click());
+
+    input.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                const base64 = event.target.result;
+
+                // Ask for confirmation
+                if (confirm(currentLang === 'es' ? '¿Deseas guardar esta imagen como tu nueva foto de perfil?' : 'Do you want to save this image as your new profile picture?')) {
+                    await saveProfileImage(base64);
+                } else {
+                    // Reset input so it can be selected again
+                    input.value = '';
+                }
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+}
+
+async function saveProfileImage(base64) {
+    const user = getAuthUser();
+    if (!user) return;
+
+    const userId = user.Id || user.id || 0;
+    const cfg = window.VERBMASTER_API;
+    const updatedData = {
+        Id: parseInt(userId),
+        Name: document.getElementById('editUsername').value || user.Name || user.name,
+        Email: document.getElementById('editEmail').value || user.Email || user.email,
+        ProfilePicture: base64
+    };
+
+    const persistLocalProfile = (nextUser) => {
+        const obfuscated = btoa(encodeURIComponent(JSON.stringify(nextUser)));
+        localStorage.setItem('verbmaster_user', obfuscated);
+        if (cfg) {
+            const list = cfg.getStoredList('verbmaster_demo_users', cfg.DEMO_USERS);
+            const idx = list.findIndex(u => String(u.Id ?? u.id) === String(userId));
+            if (idx >= 0) {
+                list[idx] = { ...list[idx], Name: nextUser.Name, Email: nextUser.Email, ProfilePicture: nextUser.ProfilePicture };
+                cfg.saveStoredList('verbmaster_demo_users', list);
+            }
+        }
+        updateAvatarUI(base64);
+        initProfile(nextUser);
+        alert(currentLang === 'es' ? '¡Foto de perfil actualizada correctamente!' : 'Profile picture updated successfully!');
+    };
+
+    try {
+        const token = user.Token || user.token || '';
+        if (!cfg || cfg.shouldTryBackend) {
+            const response = await fetch(`${API_URL}/update-profile`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(updatedData)
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(errorText || `Error del servidor (${response.status})`);
+            }
+
+            const newUser = await response.json();
+            newUser.Token = token;
+            persistLocalProfile(newUser);
+            return;
+        }
+        persistLocalProfile({ ...user, ...updatedData });
+    } catch (error) {
+        if ((error instanceof TypeError || /failed to fetch/i.test(error.message || '')) && cfg) {
+            persistLocalProfile({ ...user, ...updatedData });
+            return;
+        }
+        console.error("Error saving avatar:", error);
+        alert((currentLang === 'es' ? 'Error al guardar la imagen: ' : 'Error saving image: ') + error.message);
+    }
+}
+
+function initSaveProfile() {
+    const form = document.getElementById('editProfileForm');
+    if (!form) return;
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const saveBtn = form.querySelector('.btn-save');
+        const user = getAuthUser();
+        const cfg = window.VERBMASTER_API;
+        const userId = user.Id || user.id;
+
+        if (!userId) {
+            alert(currentLang === 'es' ? "Error: No se encontró el ID de usuario. Por favor, intenta cerrar sesión e iniciar de nuevo." : "Error: User ID not found. Please try logging out and in again.");
+            saveBtn.textContent = t('profile-edit-save');
+            saveBtn.disabled = false;
+            return;
+        }
+
+        const updatedData = {
+            Id: parseInt(userId),
+            Name: document.getElementById('editUsername').value,
+            Email: document.getElementById('editEmail').value,
+            ProfilePicture: user.ProfilePicture || user.profilePicture
+        };
+
+        const applyLocalUpdate = (newUser) => {
+            const obfuscated = btoa(encodeURIComponent(JSON.stringify(newUser)));
+            localStorage.setItem('verbmaster_user', obfuscated);
+            if (cfg) {
+                const list = cfg.getStoredList('verbmaster_demo_users', cfg.DEMO_USERS);
+                const idx = list.findIndex(u => String(u.Id ?? u.id) === String(userId));
+                if (idx >= 0) {
+                    list[idx] = { ...list[idx], Name: newUser.Name, Email: newUser.Email };
+                    cfg.saveStoredList('verbmaster_demo_users', list);
+                }
+            }
+            initProfile(newUser);
+            alert(currentLang === 'es' ? '¡Perfil actualizado con éxito!' : 'Profile updated successfully!');
+        };
+
+        try {
+            saveBtn.textContent = currentLang === 'es' ? 'Guardando...' : 'Saving...';
+            saveBtn.disabled = true;
+
+            const token = user.Token || user.token || '';
+            if (!cfg || cfg.shouldTryBackend) {
+                const response = await fetch(`${API_URL}/update-profile`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(updatedData)
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(errorText || `Error del servidor (${response.status})`);
+                }
+
+                const newUser = await response.json();
+                newUser.Token = user.Token || user.token;
+                applyLocalUpdate(newUser);
+            } else {
+                applyLocalUpdate({ ...user, ...updatedData });
+            }
+        } catch (error) {
+            if ((error instanceof TypeError || /failed to fetch/i.test(error.message || '')) && cfg) {
+                applyLocalUpdate({ ...user, ...updatedData });
+            } else {
+                console.error(error);
+                alert(error.message);
+            }
+        } finally {
+            saveBtn.textContent = t('profile-edit-save');
+            saveBtn.disabled = false;
+        }
+    });
+}
+
+// Tab Switching logic
+function initTabs() {
+    const tabs = document.querySelectorAll('.menu-item');
+    const contents = document.querySelectorAll('.tab-content');
+
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            const tabId = tab.getAttribute('data-tab');
+            if (tabId) switchTab(tabId);
+        });
+    });
+
+    // Check for tab in URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const tabParam = urlParams.get('tab');
+    if (tabParam) {
+        switchTab(tabParam);
+    }
+}
+
+window.switchTab = function (tabId) {
+    const tabs = document.querySelectorAll('.menu-item');
+    const contents = document.querySelectorAll('.tab-content');
+
+    const targetTab = Array.from(tabs).find(t => t.getAttribute('data-tab') === tabId);
+    if (!targetTab) return;
+
+    // Remove active class from all
+    tabs.forEach(t => t.classList.remove('active'));
+    contents.forEach(c => c.classList.remove('active'));
+
+    // Highlight the active tab
+    targetTab.classList.add('active');
+
+    const content = document.getElementById(tabId);
+    if (content) content.classList.add('active');
+};
+
+function initDarkMode() {
+    const toggleBtn = document.getElementById('darkModeToggle');
+    const toggleSwitch = document.getElementById('darkModeCheckbox');
+    const body = document.body;
+
+    const applyTheme = (isDark) => {
+        if (isDark) {
+            body.classList.add('dark-mode');
+        } else {
+            body.classList.remove('dark-mode');
+        }
+        if (toggleBtn) updateIcon(isDark, toggleBtn);
+        if (toggleSwitch) toggleSwitch.checked = isDark;
+
+        // Update chart colors if it exists
+        if (typeof renderHistoryChart === 'function') {
+            const user = getAuthUser();
+            if (user) {
+                const history = JSON.parse(localStorage.getItem(`quizHistory_${user.Id || user.id}`)) || [];
+                if (history.length > 0) renderHistoryChart(history);
+            }
+        }
+    };
+
+    // Initial check from DB or local storage
+    let initialDark = localStorage.getItem('darkMode') === 'true';
+    const user = getAuthUser();
+    if (user && user.DarkMode !== undefined) {
+        initialDark = user.DarkMode === true || user.DarkMode === 'true';
+        localStorage.setItem('darkMode', initialDark); // sync local
+    }
+    applyTheme(initialDark);
+
+    // Toggle Button (Header) logic
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+            toggleDarkMode();
+        });
+    }
+
+    async function saveDarkModeToDB(isDark) {
+        localStorage.setItem('darkMode', isDark);
+        applyTheme(isDark);
+        
+        const user = getAuthUser();
+        const cfg = window.VERBMASTER_API;
+        if (user) {
+            user.DarkMode = isDark;
+            localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(user))));
+            if ((!cfg || cfg.shouldTryBackend) && (user.Token || user.token)) {
+                try {
+                    await fetch(`${API_URL}/update-profile`, {
+                        method: 'PUT',
+                        headers: { 
+                            'Content-Type': 'application/json', 
+                            'Authorization': 'Bearer ' + (user.Token || user.token) 
+                        },
+                        body: JSON.stringify({ DarkMode: isDark })
+                    });
+                } catch(e) { console.warn('DarkMode saved locally:', e); }
+            }
+        }
+    }
+
+    // Toggle Switch (Settings) logic
+    if (toggleSwitch) {
+        toggleSwitch.addEventListener('change', (e) => {
+            saveDarkModeToDB(e.target.checked);
+        });
+    }
+
+    function toggleDarkMode() {
+        const isDark = !body.classList.contains('dark-mode');
+        saveDarkModeToDB(isDark);
+    }
+
+    // Synchronize across tabs
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'darkMode') {
+            applyTheme(e.newValue === 'true');
+        }
+    });
+
+    function updateIcon(isDark, btn) {
+        if (!btn) return;
+        const icon = btn.querySelector('i');
+        if (icon) {
+            if (isDark) {
+                icon.classList.remove('fa-moon');
+                icon.classList.add('fa-sun');
+            } else {
+                icon.classList.remove('fa-sun');
+                icon.classList.add('fa-moon');
+            }
+        }
+    }
+}
+
+async function loadExamHistory() {
+    const historyTable = document.getElementById('historyTableBody');
+    if (!historyTable) return;
+
+    const user = getAuthUser();
+    if (!user) return;
+
+    let history = [];
+    const cfg = window.VERBMASTER_API;
+    try {
+        const token = user.Token || user.token || '';
+        if (cfg && !cfg.shouldTryBackend) throw new Error('Static demo mode');
+        const response = await fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/History/user/${user.Id || user.id}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (response.ok) {
+            const apiHistory = await response.json();
+            const localHistory = JSON.parse(localStorage.getItem(`quizHistory_${user.Id || user.id}`)) || [];
+
+            // Merge histories to preserve offline/unsynced exams
+            const mergedHistory = [...apiHistory];
+            const apiDates = new Set(apiHistory.map(h => new Date(h.date || h.Date).getTime()));
+
+            for (const record of localHistory) {
+                const recordTime = new Date(record.date || record.Date).getTime();
+                if (!apiDates.has(recordTime) && !isNaN(recordTime)) {
+                    mergedHistory.push(record);
+                    apiDates.add(recordTime);
+                }
+            }
+
+            mergedHistory.sort((a, b) => new Date(b.date || b.Date).getTime() - new Date(a.date || a.Date).getTime());
+            history = mergedHistory.slice(0, 50);
+
+            // Update local backup
+            localStorage.setItem(`quizHistory_${user.Id || user.id}`, JSON.stringify(history));
+        } else {
+            throw new Error('API history fetch failed');
+        }
+    } catch (e) {
+        console.warn('Falling back to local history:', e);
+        history = JSON.parse(localStorage.getItem(`quizHistory_${user.Id || user.id}`)) || [];
+    }
+
+    // Re-compute streak after merging histories (most accurate data available)
+    const statsStreakEl = document.getElementById('statsStreak');
+    if (statsStreakEl && history.length > 0) {
+        const uniqueDays = [...new Set(
+            history.map(h => new Date(h.date || h.Date).toDateString())
+        )].sort((a, b) => new Date(b) - new Date(a));
+
+        let mergedStreak = 0;
+        const now = new Date();
+        const todayStr = now.toDateString();
+        const yesterday = new Date(now);
+        yesterday.setDate(now.getDate() - 1);
+        const yesterdayStr = yesterday.toDateString();
+
+        if (uniqueDays.length > 0) {
+            const mostRecentDay = uniqueDays[0];
+            if (mostRecentDay === todayStr || mostRecentDay === yesterdayStr) {
+                const startDate = new Date(mostRecentDay);
+                for (let i = 0; i < uniqueDays.length; i++) {
+                    const expected = new Date(startDate);
+                    expected.setDate(startDate.getDate() - i);
+                    if (uniqueDays[i] === expected.toDateString()) {
+                        mergedStreak++;
+                    } else {
+                        break;
+                    }
+                }
+            }
+        }
+        statsStreakEl.textContent = mergedStreak;
+    }
+
+    if (history.length === 0) {
+        historyTable.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 40px; color: #718096;" data-i18n="profile-no-exams">${t('profile-no-exams')}</td></tr>`;
+        const bestScoreEl = document.getElementById('statsBestScore');
+        if (bestScoreEl) bestScoreEl.textContent = '0/10';
+        return;
+    }
+
+    historyTable.innerHTML = history.map(exam => {
+        const typeRaw = exam.type || exam.Type || '';
+        let typeKey = typeRaw.toLowerCase() === 'formas verbales' ? 'forms'
+            : typeRaw.toLowerCase() === 'traducción' ? 'trans'
+                : typeRaw.toLowerCase() === 'arrastrar para aprender' ? 'match'
+                    : typeRaw.toLowerCase();
+
+        // Try translation, fallback to raw
+        let typeDisplay = t(`quiz-mode-${typeKey}`);
+        if (!typeDisplay || typeDisplay.startsWith('quiz-mode-')) typeDisplay = typeRaw;
+
+        return `
+        <tr>
+            <td>${formatDate(exam.date || exam.Date)}</td>
+            <td>${typeDisplay}</td>
+            <td><span class="score-badge ${getScoreClass(exam.score || exam.Score)}">${exam.score || exam.Score}</span></td>
+            <td>${exam.status || exam.Status}</td>
+        </tr>
+        `;
+    }).join('');
+
+    updateActivityList(history);
+
+    // Calculate and update best score
+    if (history.length > 0) {
+        let maxScore = 0;
+        let bestScoreText = '0/10';
+
+        history.forEach(exam => {
+            const scoreStr = exam.score || exam.Score;
+            const [score, total] = scoreStr.split('/').map(Number);
+            if (score > maxScore) {
+                maxScore = score;
+                bestScoreText = scoreStr;
+            }
+        });
+
+        const bestScoreEl = document.getElementById('statsBestScore');
+        if (bestScoreEl) bestScoreEl.textContent = bestScoreText;
+    }
+
+    if (typeof renderHistoryChart === 'function') {
+        renderHistoryChart(history);
+    }
+}
+
+let historyChartInstance = null;
+function renderHistoryChart(history) {
+    const canvas = document.getElementById('historyChart');
+    if (!canvas) return;
+
+    // Sort history by date ascending for the chart
+    const sortedHistory = [...history].sort((a, b) => new Date(a.date || a.Date) - new Date(b.date || b.Date)).slice(-15); // Last 15 exams
+
+    const labels = sortedHistory.map(h => formatDate(h.date || h.Date));
+    const dataPoints = sortedHistory.map(h => {
+        const [score, total] = (h.score || h.Score).split('/').map(Number);
+        return (score / total) * 10; // Convert to 0-10 scale
+    });
+
+    const isDark = document.body.classList.contains('dark-mode');
+    const textColor = isDark ? '#E5E5EA' : '#8E8E93';
+    const gridColor = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.05)';
+
+    const ctx = canvas.getContext('2d');
+
+    if (historyChartInstance) {
+        historyChartInstance.destroy();
+    }
+
+    // Gradient fill
+    const gradient = ctx.createLinearGradient(0, 0, 0, 250);
+    gradient.addColorStop(0, 'rgba(0, 122, 255, 0.5)'); // Apple Blue
+    gradient.addColorStop(1, 'rgba(0, 122, 255, 0.0)');
+
+    historyChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: currentLang === 'es' ? 'Puntuación' : 'Score',
+                data: dataPoints,
+                borderColor: '#007AFF', // Solid Apple Blue
+                backgroundColor: gradient,
+                borderWidth: 3,
+                pointBackgroundColor: '#FFFFFF',
+                pointBorderColor: '#007AFF',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6,
+                fill: true,
+                tension: 0.4 // Smooth Apple-style curves
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {
+                    min: 0,
+                    max: 10,
+                    grid: { color: gridColor, drawBorder: false },
+                    ticks: { color: textColor, font: { family: 'inherit' } }
+                },
+                x: {
+                    grid: { display: false, drawBorder: false },
+                    ticks: { color: textColor, font: { family: 'inherit' }, maxTicksLimit: 7 }
+                }
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: isDark ? 'rgba(28,28,30,0.9)' : 'rgba(255,255,255,0.9)',
+                    titleColor: isDark ? '#FFFFFF' : '#000000',
+                    bodyColor: isDark ? '#FFFFFF' : '#000000',
+                    borderColor: isDark ? 'rgba(255,255,255,0.2)' : 'rgba(0,0,0,0.1)',
+                    borderWidth: 1,
+                    padding: 10,
+                    cornerRadius: 8,
+                    displayColors: false,
+                    callbacks: {
+                        label: function (context) {
+                            return `${context.parsed.y}/10`;
+                        }
+                    }
+                }
+            },
+            interaction: {
+                intersect: false,
+                mode: 'index',
+            },
+        }
+    });
+}
+
+async function updateLevelStats() {
+    const user = getAuthUser();
+    const history = JSON.parse(localStorage.getItem(`quizHistory_${user.Id || user.id}`)) || [];
+    const levelValue = document.getElementById('currentLevelValue');
+    const levelName = document.getElementById('currentLevelName');
+    const levelCard = document.getElementById('levelCard');
+
+    if (!levelValue || !levelName) return;
+
+    const totalExams = history.length;
+    
+    let level = "A1";
+    let name = currentLang === 'es' ? "Principiante" : "Beginner";
+    let color = "linear-gradient(135deg, #007AFF 0%, #00C7BE 100%)";
+
+    if (totalExams > 0) {
+        // Sort descending to get the most recent exams
+        const sorted = [...history].sort((a, b) => new Date(b.date || b.Date) - new Date(a.date || a.Date));
+        
+        // Calculate moving average of the last 20 exams (Current Proficiency)
+        // This is mathematically correct for dynamic language placement testing
+        const recent = sorted.slice(0, 20);
+        let totalScore = 0;
+        
+        recent.forEach(h => {
+            const scoreStr = h.score || h.Score || "0/1";
+            if (scoreStr.includes('/')) {
+                const [score, total] = scoreStr.split('/').map(Number);
+                if (total > 0) totalScore += (score / total) * 100; // scale to 0-100%
+            }
+        });
+        const currentAccuracy = recent.length > 0 ? (totalScore / recent.length) : 0;
+
+        // Base Proficiency Grade (CEFR Boundaries)
+        let baseIndex = 0;
+        if (currentAccuracy >= 40) baseIndex = 1; // A2
+        if (currentAccuracy >= 60) baseIndex = 2; // B1
+        if (currentAccuracy >= 75) baseIndex = 3; // B2
+        if (currentAccuracy >= 85) baseIndex = 4; // C1
+        if (currentAccuracy >= 95) baseIndex = 5; // C2
+
+        // Volume Experience (Language schools require minimum study exams/hours)
+        let volumeIndex = 0;
+        if (totalExams >= 5) volumeIndex = 1;
+        if (totalExams >= 15) volumeIndex = 2;
+        if (totalExams >= 30) volumeIndex = 3;
+        if (totalExams >= 50) volumeIndex = 4;
+        if (totalExams >= 80) volumeIndex = 5;
+
+        // Final level is the minimum of their capability vs experience ceiling
+        const finalIndex = Math.min(baseIndex, volumeIndex);
+
+        const levelData = [
+            { lvl: "A1", es: "Principiante", en: "Beginner", col: "linear-gradient(135deg, #007AFF 0%, #00C7BE 100%)" },
+            { lvl: "A2", es: "Elemental", en: "Elementary", col: "linear-gradient(135deg, #34C759 0%, #00C7BE 100%)" },
+            { lvl: "B1", es: "Intermedio", en: "Intermediate", col: "linear-gradient(135deg, #FF9500 0%, #FFCC00 100%)" },
+            { lvl: "B2", es: "Intermedio Alto", en: "Upper Intermediate", col: "linear-gradient(135deg, #FF3B30 0%, #FF9500 100%)" },
+            { lvl: "C1", es: "Avanzado", en: "Advanced", col: "linear-gradient(135deg, #AF52DE 0%, #FF2D55 100%)" },
+            { lvl: "C2", es: "Maestría", en: "Mastery", col: "linear-gradient(135deg, #5856D6 0%, #AF52DE 100%)" }
+        ];
+
+        level = levelData[finalIndex].lvl;
+        name = currentLang === 'es' ? levelData[finalIndex].es : levelData[finalIndex].en;
+        color = levelData[finalIndex].col;
+    }
+
+    levelValue.textContent = level;
+    levelName.textContent = name;
+    if (levelCard) levelCard.style.background = color;
+
+    // Update Progress Bars based on real counts
+    updateProgressBars(history);
+}
+
+function updateProgressBars(history) {
+    // In a real app we'd filter verbs by difficulty.
+    // Since we don't have the verb list here, we approximate or use hardcoded data
+    // For now, let's keep them as visual indicators or use counts if available
+}
+
+function updateActivityList(history) {
+    const list = document.getElementById('activityList');
+    if (!list) return;
+
+    if (history.length === 0) {
+        list.innerHTML = `<div class="empty-state" data-i18n="profile-no-activity">${t('profile-no-activity')}</div>`;
+        return;
+    }
+
+    // Show last 3 activities
+    const recent = history.slice(-3).reverse();
+    list.innerHTML = recent.map(h => {
+        const scoreStr = h.score || h.Score || "0/1";
+        const scoreVal = scoreStr.includes('/') ? Number(scoreStr.split('/')[0]) : 0;
+        const typeRaw = h.type || h.Type || '';
+        let typeKey = typeRaw.toLowerCase() === 'formas verbales' ? 'forms'
+            : typeRaw.toLowerCase() === 'traducción' ? 'trans'
+                : typeRaw.toLowerCase() === 'arrastrar para aprender' ? 'match'
+                    : typeRaw.toLowerCase();
+
+        let typeDisplay = t(`quiz-mode-${typeKey}`);
+        if (!typeDisplay || typeDisplay.startsWith('quiz-mode-')) typeDisplay = typeRaw;
+
+        return `
+        <div class="activity-item" style="display: flex; align-items: center; gap: 15px; padding: 12px; border-bottom: 1px solid #f0f4f8;">
+            <div style="width: 40px; height: 40px; border-radius: 10px; background: ${scoreVal > 7 ? '#f0fff4' : '#fff5f5'}; display: flex; align-items: center; justify-content: center; color: ${scoreVal > 7 ? '#38a169' : '#e53e3e'};">
+                <i class="fa-solid ${scoreVal > 7 ? 'fa-check' : 'fa-xmark'}"></i>
+            </div>
+            <div style="flex-grow: 1;">
+                <div style="font-weight: 600; font-size: 14px;">${typeDisplay}</div>
+                <div style="font-size: 12px; color: #718096;">${formatDate(h.date || h.Date)}</div>
+            </div>
+            <div style="font-weight: 700; color: #2d3748;">${scoreStr}</div>
+        </div>
+        `;
+    }).join('');
+}
+
+function formatDate(dateString) {
+    const options = { year: 'numeric', month: 'short', day: 'numeric' };
+    return new Date(dateString).toLocaleDateString(currentLang === 'es' ? 'es-ES' : 'en-US', options);
+}
+
+function getScoreClass(scoreStr) {
+    const [score, total] = scoreStr.split('/').map(Number);
+    const percentage = (score / total) * 100;
+    if (percentage >= 90) return 'score-high';
+    if (percentage >= 70) return 'score-mid';
+    return 'score-low';
+}
+
+function logout() {
+    localStorage.removeItem('verbmaster_user');
+    window.location.href = 'login.html';
+}
+
+// =========================================================
+// Notifications Center Logic (MongoDB Atlas via Node.js/Express/Mongoose)
+// =========================================================
+const NOSQL_NOTIF_API = (window.VERBMASTER_API && window.VERBMASTER_API.NOSQL_NOTIF_BASE) || 'http://127.0.0.1:4000/api/notifications';
+const SQL_PROXY_NOTIF_API = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Notifications';
+
+let cachedNotifications = [];
+let currentNotifFilter = 'all';
+
+function escapeNotifHtml(str) {
+    if (str == null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function normalizeNotification(n) {
+    return {
+        id: n._id ?? n.Id ?? n.id,
+        usuarioId: n.usuarioId ?? n.UserId ?? n.userId,
+        tipo: (n.tipo ?? n.Type ?? n.type ?? 'sistema').toLowerCase(),
+        titulo: n.titulo ?? n.Title ?? n.title ?? 'Aviso de VerbMaster',
+        mensaje: n.mensaje ?? n.Message ?? n.message ?? '',
+        datos: n.datos ?? n.Datos ?? {},
+        leida: Boolean(n.leida ?? n.IsRead ?? n.isRead ?? false),
+        fechaCreacion: n.fechaCreacion ?? n.CreatedAt ?? n.createdAt
+    };
+}
+
+async function fetchNotifEndpoint(path, options = {}) {
+    const cfg = window.VERBMASTER_API;
+    if (cfg && cfg.shouldTryNotifBackend) {
+        try {
+            const res = await fetch(`${NOSQL_NOTIF_API}${path}`, options);
+            if (res.ok) return res;
+        } catch { }
+    }
+    if (!cfg || cfg.shouldTryBackend) {
+        return fetch(`${SQL_PROXY_NOTIF_API}${path}`, options);
+    }
+    throw new Error('Offline notification fallback');
+}
+
+async function syncUserVerbsSummary() {
+    const user = getAuthUser();
+    if (!user) return;
+    const userId = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+    if (!userId) return;
+
+    if (cfg && cfg.shouldTryBackend && token && token !== 'demo-jwt-token') {
+        try {
+            const res = await fetch(`${cfg.SQL_BASE}/UserVerbs/user/${userId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const items = await res.json();
+                const learned = Array.isArray(items) ? items.filter(x => (x.Status ?? x.status) === 'Aprendido').length : 0;
+                const statsVerbsEl = document.getElementById('statsVerbs');
+                if (statsVerbsEl && learned > 0) {
+                    statsVerbsEl.textContent = Math.max(learned, parseInt(statsVerbsEl.textContent || '0', 10));
+                }
+                return;
+            }
+        } catch { }
+    }
+
+    try {
+        const localLearned = JSON.parse(localStorage.getItem(`verbmaster_learned_${userId}`) || '[]');
+        const statsVerbsEl = document.getElementById('statsVerbs');
+        if (statsVerbsEl && Array.isArray(localLearned) && localLearned.length > 0) {
+            statsVerbsEl.textContent = Math.max(localLearned.length, parseInt(statsVerbsEl.textContent || '0', 10));
+        }
+    } catch { }
+}
+
+async function loadNotifications() {
+    syncUserVerbsSummary();
+
+    const user = getAuthUser();
+    if (!user) return;
+
+    const userId = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+
+    try {
+        const res = await fetchNotifEndpoint(`/user/${userId}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error('Error al cargar notificaciones');
+        const raw = await res.json();
+        cachedNotifications = Array.isArray(raw) ? raw.map(normalizeNotification) : [];
+    } catch (err) {
+        console.warn('Notifications fetch fallback:', err);
+        const demo = cfg ? cfg.getStoredList(`verbmaster_demo_notifs_${userId}`, cfg.DEMO_NOTIFICATIONS) : [];
+        cachedNotifications = demo.map(normalizeNotification);
+    }
+    updateNotificationBadges();
+    renderNotifications();
+}
+
+function updateNotificationBadges() {
+    const unreadCount = cachedNotifications.filter(n => !n.leida).length;
+    const sideBadge = document.getElementById('notifSidebarBadge');
+    const headerBadge = document.getElementById('profileHeaderNotifBadge');
+
+    if (sideBadge) {
+        sideBadge.textContent = unreadCount;
+        sideBadge.style.display = unreadCount > 0 ? 'inline-block' : 'none';
+    }
+    if (headerBadge) {
+        headerBadge.textContent = unreadCount > 9 ? '9+' : unreadCount;
+        headerBadge.style.display = unreadCount > 0 ? 'flex' : 'none';
+    }
+}
+
+window.setNotifFilter = function (filter, btn) {
+    currentNotifFilter = filter;
+    document.querySelectorAll('.notif-filter-btn').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderNotifications();
+};
+
+function renderDatosChips(datos) {
+    if (!datos || typeof datos !== 'object') return '';
+    const chips = [];
+    if (datos.score) chips.push(`Puntaje: ${datos.score}`);
+    if (datos.status) chips.push(datos.status);
+    if (datos.streakDays) chips.push(`${datos.streakDays} días de racha`);
+    if (datos.verbName) chips.push(`Verbo: ${datos.verbName}`);
+    if (datos.level) chips.push(`Nivel: ${datos.level}`);
+    return chips.map(c => `<span class="notif-data-chip">${escapeNotifHtml(c)}</span>`).join('');
+}
+
+function renderNotifications() {
+    const listEl = document.getElementById('notificationsList');
+    if (!listEl) return;
+
+    const items = currentNotifFilter === 'unread'
+        ? cachedNotifications.filter(n => !n.leida)
+        : cachedNotifications;
+
+    if (!items.length) {
+        listEl.innerHTML = `
+            <div style="text-align:center; padding:45px 20px; color:#718096; background:rgba(0,0,0,0.02); border-radius:16px;">
+                <i class="fa-regular fa-bell-slash" style="font-size:32px; margin-bottom:10px; opacity:0.5;"></i>
+                <div>${currentNotifFilter === 'unread' ? 'No tienes notificaciones sin leer.' : 'No tienes notificaciones todavía.'}</div>
+            </div>
+        `;
+        return;
+    }
+
+    const iconMap = {
+        racha: { cls: 'notif-icon-streak', icon: 'fa-fire-flame-curved' },
+        streak: { cls: 'notif-icon-streak', icon: 'fa-fire-flame-curved' },
+        examen: { cls: 'notif-icon-exam', icon: 'fa-trophy' },
+        exam: { cls: 'notif-icon-exam', icon: 'fa-trophy' },
+        recordatorio: { cls: 'notif-icon-verb', icon: 'fa-book-open' },
+        verb: { cls: 'notif-icon-verb', icon: 'fa-book-open' },
+        sistema: { cls: 'notif-icon-system', icon: 'fa-bell' },
+        system: { cls: 'notif-icon-system', icon: 'fa-bell' }
+    };
+
+    listEl.innerHTML = items.map(n => {
+        const id = String(n.id);
+        const meta = iconMap[n.tipo] || iconMap.sistema;
+        const dateLabel = n.fechaCreacion
+            ? new Date(n.fechaCreacion).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' })
+            : '';
+
+        return `
+            <div class="notif-card ${n.leida ? '' : 'unread'}">
+                <div class="notif-icon-box ${meta.cls}">
+                    <i class="fa-solid ${meta.icon}"></i>
+                </div>
+                <div class="notif-body">
+                    <div class="notif-title-row">
+                        ${!n.leida ? '<span class="notif-unread-dot" title="No leída"></span>' : ''}
+                        <span class="notif-title">${escapeNotifHtml(n.titulo)}</span>
+                    </div>
+                    <div class="notif-msg">${escapeNotifHtml(n.mensaje)}</div>
+                    <div class="notif-meta-row">
+                        <span class="notif-time"><i class="fa-regular fa-clock"></i> ${escapeNotifHtml(dateLabel)}</span>
+                        ${renderDatosChips(n.datos)}
+                    </div>
+                </div>
+                <div class="notif-actions">
+                    ${!n.leida ? `<button type="button" class="btn-icon-action btn-icon-edit" title="Marcar como leída" onclick="markNotificationRead('${escapeNotifHtml(id)}')"><i class="fa-solid fa-check"></i></button>` : ''}
+                    <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteNotification('${escapeNotifHtml(id)}')"><i class="fa-solid fa-trash"></i></button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function persistDemoNotifs(userId) {
+    const cfg = window.VERBMASTER_API;
+    if (!cfg) return;
+    cfg.saveStoredList(
+        `verbmaster_demo_notifs_${userId}`,
+        cachedNotifications.map(n => ({
+            _id: n.id,
+            usuarioId: n.usuarioId ?? userId,
+            tipo: n.tipo,
+            titulo: n.titulo,
+            mensaje: n.mensaje,
+            datos: n.datos,
+            leida: n.leida,
+            fechaCreacion: n.fechaCreacion
+        }))
+    );
+}
+
+window.markNotificationRead = async function (id) {
+    const user = getAuthUser();
+    if (!user) return;
+    const userId = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const markLocal = () => {
+        const target = cachedNotifications.find(n => String(n.id) === String(id));
+        if (target) target.leida = true;
+        persistDemoNotifs(userId);
+        updateNotificationBadges();
+        renderNotifications();
+    };
+    try {
+        const res = await fetchNotifEndpoint(`/${encodeURIComponent(id)}/read`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) markLocal();
+    } catch {
+        markLocal();
+    }
+};
+
+window.markAllNotificationsRead = async function () {
+    const user = getAuthUser();
+    if (!user) return;
+    const userId = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const markAllLocal = () => {
+        cachedNotifications.forEach(n => { n.leida = true; });
+        persistDemoNotifs(userId);
+        updateNotificationBadges();
+        renderNotifications();
+    };
+    try {
+        const res = await fetchNotifEndpoint(`/user/${userId}/read-all`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) markAllLocal();
+    } catch {
+        markAllLocal();
+    }
+};
+
+window.deleteNotification = async function (id) {
+    const user = getAuthUser();
+    if (!user) return;
+    const userId = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const removeLocal = () => {
+        cachedNotifications = cachedNotifications.filter(n => String(n.id) !== String(id));
+        persistDemoNotifs(userId);
+        updateNotificationBadges();
+        renderNotifications();
+    };
+    try {
+        const res = await fetchNotifEndpoint(`/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) removeLocal();
+    } catch {
+        removeLocal();
+    }
+};

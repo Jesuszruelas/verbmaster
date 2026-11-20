@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verb Master</title>
+  <link rel="stylesheet" href="src/css/main.css">
+  <link rel="stylesheet" href="src/css/ios-dark-mode.css">
+  <link rel="icon" type="image/png" href="assets/Verb.png">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <script src="src/js/translations.js" charset="utf-8"></script>
+  <script src="src/js/api-config.js" charset="utf-8"></script>
+</head>
+
+<body>
+  <script>
+    if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
+  </script>
+  <div class="header"> <!-- la sección del titulo -->
+    <div class="floating-shape shape-1"></div>
+    <div class="floating-shape shape-2"></div>
+
+    <div class="header-buttons"> <!-- seccion de botones -->
+      <a href="#" onclick="openDictionaryModal()" class="btn-header btn-quiz"><i class="fa-solid fa-book"></i> <span data-i18n="nav-dictionary">Dictionary</span></a>
+      <a href="#" onclick="handleQuizClick()" class="btn-header btn-quiz"><span>?</span> <span
+          data-i18n="nav-quizzes">Quizzes</span></a>
+    </div>
+    <div
+      style="position: absolute; top: 20px; right: 20px; z-index: 2000; display: flex; gap: 10px; align-items: center;">
+
+      <button id="darkModeToggle" class="glass-pill glass-pill-icon">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+      <a href="pages/profile.html?tab=notifications" id="notifBtn" class="glass-pill glass-pill-icon header-notif-btn"
+        style="color: white; text-decoration: none; display: none;" title="Notificaciones">
+        <i class="fa-solid fa-bell"></i>
+        <span id="headerNotifBadge" class="header-notif-badge" style="display: none;">0</span>
+      </a>
+      <a href="pages/admin.html" id="adminSimBtn" class="glass-pill glass-pill-icon"
+        style="color: white; text-decoration: none; display: none;" title="Panel de Administración">
+        <i class="fa-solid fa-shield-halved"></i>
+      </a>
+      <a href="pages/profile.html?tab=settings" class="glass-pill glass-pill-icon"
+        style="color: white; text-decoration: none;">
+        <i class="fa-solid fa-gear"></i>
+      </a>
+      <div id="userStatus" class="glass-pill" style="color: white; font-weight: 500;" data-i18n="user-guest">
+        Invitado
+      </div>
+    </div>
+    
+    <div class="hero-card-glass animate-in delay-1">
+      <h1 class="hero-title" data-i18n="title-main">Verb Master</h1>
+      <p class="hero-subtitle" data-i18n="subtitle-main">Domina los verbos en sus diversas formas</p>
+      <div class="status-verbs hero-stats" style="color: rgba(255,255,255,0.8);"></div>
+    </div>
+  </div>
+  <div class="header-spacer"></div>
+  <div class="container">
+    <div class="search-section">
+      <div class="search-wrapper">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" class="search-box" placeholder=" Buscar verbo en inglés o español..." id="searchInput"
+          data-i18n="search-placeholder">
+      </div>
+      <div class="filters-container">
+        <div class="filter-group" id="tenseFilterGroup">
+          <button class="filter-main-btn active" id="tenseMainBtn" onclick="toggleFilterMenu('tense')">
+            <span id="tenseLabel" data-i18n="filter-past">Pasado</span>
+          </button>
+          <div class="filter-dropdown" id="tenseDropdown">
+            <button class="filter-opt" data-tense="todos" data-i18n="filter-all">Todos</button>
+            <button class="filter-opt active" data-tense="pasado" data-i18n="filter-past">Pasado</button>
+            <button class="filter-opt" data-tense="futuro" data-i18n="filter-future">Futuro</button>
+          </div>
+        </div>
+
+        <div class="filter-separator"></div>
+
+        <div class="filter-group" id="typeFilterGroup">
+          <button class="filter-main-btn active" id="typeMainBtn" onclick="toggleFilterMenu('type')">
+            <span id="typeLabel" data-i18n="filter-regular">Regulares</span> <i class="fa-solid fa-chevron-down"></i>
+          </button>
+          <div class="filter-dropdown" id="typeDropdown">
+            <button class="filter-opt" data-type="todos" data-i18n="filter-all">Todos</button>
+            <button class="filter-opt active" data-type="regulares" data-i18n="filter-regular">Regulares</button>
+            <button class="filter-opt" data-type="irregulares" data-i18n="filter-irregular">Irregulares</button>
+          </div>
+        </div>
+
+        <div class="filter-separator"></div>
+
+        <div class="filter-group" id="levelFilterGroup">
+          <button class="filter-main-btn active" id="levelMainBtn" onclick="toggleFilterMenu('level')">
+            <span id="levelLabel" data-i18n="filter-all-levels">Todos los niveles</span> <i
+              class="fa-solid fa-chevron-down"></i>
+          </button>
+          <div class="filter-dropdown" id="levelDropdown">
+            <button class="filter-opt active" data-level="todos-niveles" data-i18n="filter-all-levels">Todos los
+              niveles</button>
+            <button class="filter-opt" data-level="comun" data-i18n="filter-common">Común</button>
+            <button class="filter-opt" data-level="intermedio" data-i18n="filter-intermediate">Intermedio</button>
+            <button class="filter-opt" data-level="avanzado" data-i18n="filter-advanced">Avanzado</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="results-count" id="resultsCount">91 verbos encontrados</div>
+
+    <div class="verbs-grid" id="verbsGrid">
+      <!-- las cartas de los verbos -->
+    </div>
+
+    <!-- Pagination Controls -->
+    <div class="pagination" id="pagination"></div>
+
+  </div>
+  <script>
+    function handleQuizClick() {
+      const user = localStorage.getItem('verbmaster_user');
+      if (user) {
+        window.location.href = 'pages/quizz.html';
+      } else {
+        window.location.href = 'pages/login.html';
+      }
+    }
+
+    // Logout Function
+    function logout() {
+      localStorage.removeItem('verbmaster_user');
+      window.location.reload();
+    }
+
+    // Display User Status
+    document.addEventListener('DOMContentLoaded', () => {
+      function getAuthUser() {
+        const userStr = localStorage.getItem('verbmaster_user');
+        if (!userStr) return null;
+        try { return JSON.parse(decodeURIComponent(atob(userStr))); } 
+        catch(e) { try { return JSON.parse(userStr); } catch(err) { return null; } }
+      }
+      
+      const user = getAuthUser();
+      const statusEl = document.getElementById('userStatus');
+
+      if (user) {
+        try {
+          // Map role to display name
+          let roleDisplay = 'Usuario';
+
+          // Name Resolution Logic (Same as profile.js)
+          let displayName = user.Name || user.name || user.username;
+          const displayEmail = user.Email || user.email;
+          if (!displayName || displayName.trim() === '') {
+            if (displayEmail && displayEmail.includes('@')) {
+              let namePart = displayEmail.split('@')[0];
+              displayName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
+            }
+          }
+          if (!displayName) displayName = 'Usuario';
+
+          const avatarHtml = (user.ProfilePicture || user.profilePicture)
+            ? `<img src="${user.ProfilePicture || user.profilePicture}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover;">`
+            : `<i class="fa-solid fa-user-circle"></i>`;
+
+          const userRole = user.Role || user.role || 'User';
+          const ADMIN_EMAILS = ['jesus@gmail.com', 'jesus@verbmaster.com', 'admin@verbmaster.com'];
+          if (userRole === 'Admin' || (displayEmail && ADMIN_EMAILS.includes(displayEmail))) {
+            const adminBtn = document.getElementById('adminSimBtn');
+            if (adminBtn) adminBtn.style.display = 'flex';
+          }
+
+          const notifBtn = document.getElementById('notifBtn');
+          if (notifBtn) {
+            notifBtn.style.display = 'flex';
+            const uid = user.Id || user.id;
+            const tok = user.Token || user.token || '';
+            const cfg = window.VERBMASTER_API;
+            const applyNotifBadge = (items) => {
+              const unread = Array.isArray(items) ? items.filter(n => !(n.leida ?? n.IsRead ?? n.isRead)).length : 0;
+              const badge = document.getElementById('headerNotifBadge');
+              if (badge) {
+                badge.textContent = unread > 9 ? '9+' : unread;
+                badge.style.display = unread > 0 ? 'flex' : 'none';
+              }
+            };
+            if (uid && cfg && cfg.shouldTryNotifBackend && tok) {
+              fetch(`${cfg.NOSQL_NOTIF_BASE}/user/${uid}`, {
+                headers: { 'Authorization': `Bearer ${tok}` }
+              })
+                .then(r => r.ok ? r.json() : (cfg.shouldTryBackend ? fetch(`${cfg.SQL_BASE}/Notifications/user/${uid}`, { headers: { 'Authorization': `Bearer ${tok}` } }).then(r2 => r2.ok ? r2.json() : null) : null))
+                .then(items => applyNotifBadge(items || cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS)))
+                .catch(() => applyNotifBadge(cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS)));
+            } else if (uid && cfg) {
+              applyNotifBadge(cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS));
+            }
+          }
+
+          statusEl.innerHTML = `
+            <a href="pages/profile.html" style="color: white; text-decoration: none; font-weight: 600; margin-right: 15px; display: flex; align-items: center; gap: 8px;">
+                ${avatarHtml} ${displayName}
+            </a>
+          `;
+          statusEl.classList.add('glass-pill');
+          statusEl.style.background = ''; // Allow glass-pill to take over
+        } catch (e) {
+          console.error('Error parsing user data', e);
+          statusEl.textContent = 'Invitado';
+        }
+      } else {
+        statusEl.textContent = 'Invitado';
+      }
+    });
+  </script>
+  <script>
+    function openDictionaryModal() {
+      document.getElementById('dictionaryModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('dictionaryModal').classList.add('show'), 10);
+      document.getElementById('dictInput').focus();
+    }
+
+    function closeDictionaryModal() {
+      document.getElementById('dictionaryModal').classList.remove('show');
+      setTimeout(() => document.getElementById('dictionaryModal').style.display = 'none', 300);
+    }
+  </script>
+  <script src="src/js/mai.js" charset="utf-8"></script>
+
+  <!-- Dictionary Modal -->
+  <div id="dictionaryModal" class="dict-modal-overlay" style="display: none;">
+    <div class="dict-modal-content">
+      <div class="dict-modal-header">
+        <h2 style="margin: 0;">Dictionary API</h2>
+        <button onclick="closeDictionaryModal()" class="dict-close-btn">&times;</button>
+      </div>
+      
+      <form id="dictForm" style="display: flex; gap: 10px; margin-bottom: 20px;">
+        <input type="text" id="dictInput" placeholder="Type a word in English..." class="search-box" style="flex: 1; margin: 0; padding: 12px 16px; border-radius: 12px; font-size: 16px;" required autocomplete="off">
+        <button type="submit" class="btn-dict-search" style="margin: 0; padding: 12px 20px;">Search</button>
+      </form>
+
+      <div id="dictLoading" style="display: none; text-align: center; color: #718096; padding: 20px;">
+        <i class="fa-solid fa-spinner fa-spin fa-2x"></i>
+      </div>
+      
+      <div id="dictResultContainer" class="dict-result-box" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+          <div>
+            <h3 id="dictWord" style="margin: 0; font-size: 24px; color: #1d1d1f; text-transform: capitalize;"></h3>
+            <p id="dictPhonetic" style="margin: 8px 0 0; color: #86868b; font-size: 16px;"></p>
+          </div>
+          <button id="dictPlayBtn" class="dict-audio-btn" style="display: none;" title="Play audio">
+            <i class="fa-solid fa-play"></i>
+          </button>
+        </div>
+      </div>
+      
+      <div id="dictError" style="display: none; color: #e53e3e; background: #fff5f5; border: 1px solid #fed7d7; padding: 12px; border-radius: 8px; margin-top: 15px; text-align: left;"></div>
+    </div>
+  </div>
+
+  <!-- Verb Detail & Contextual Sentences Modal -->
+  <div id="verbDetailModal" class="dict-modal-overlay" style="display: none;" onclick="if(event.target === this) closeVerbDetailModal()">
+    <div class="dict-modal-content verb-detail-modal-content">
+      <div class="dict-modal-header" style="margin-bottom: 14px;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="font-size:13px; font-weight:700; color:#007AFF; text-transform:uppercase; letter-spacing:0.6px;">
+            <i class="fa-solid fa-book-open"></i> Detalle del Verbo y Oraciones
+          </span>
+        </div>
+        <button onclick="closeVerbDetailModal()" class="dict-close-btn">&times;</button>
+      </div>
+
+      <div id="verbDetailBody">
+        <!-- Populated dynamically via mai.js -->
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer-complex">
+    <div class="footer-content">
+      <div class="footer-columns">
+        <div class="footer-col">
+          <h4 data-i18n="footer-about">Sobre nosotros</h4>
+          <a href="pages/cursos.html" data-i18n="footer-courses">Cursos</a>
+          <a href="pages/mision.html" data-i18n="footer-mission">Misión</a>
+          <a href="pages/metodologia.html" data-i18n="footer-method">Metodología</a>
+          <a href="pages/equipo.html" data-i18n="footer-team">Equipo</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer-products">Productos</h4>
+          <a href="pages/cursos.html" data-i18n="footer-products">Verb Master</a>
+          <a href="pages/cursos.html">Verb Master for Schools</a>
+          <a href="pages/cursos.html" data-i18n="quiz-mode-trans">Test de inglés</a>
+          <a href="pages/cursos.html">Podcast</a>
+        </div>
+        <div class="footer-col">
+          <h4 data-i18n="footer-help">Ayuda y Soporte</h4>
+          <a href="pages/faq.html" data-i18n="footer-faq">Preguntas frecuentes</a>
+          <a href="pages/terminos.html" data-i18n="footer-terms">Términos y condiciones</a>
+          <a href="pages/privacidad.html" data-i18n="footer-privacy">Privacidad</a>
+          <a href="pages/contacto.html" data-i18n="footer-contact">Contacto</a>
+        </div>
+        <div class="footer-col social-col">
+          <h4 data-i18n="footer-follow">Síguenos</h4>
+          <div class="social-icons">
+            <a href="#"><i class="fa-brands fa-instagram"></i></a>
+            <a href="#"><i class="fa-brands fa-x-twitter"></i></a>
+            <a href="#"><i class="fa-brands fa-facebook"></i></a>
+            <a href="#"><i class="fa-brands fa-youtube"></i></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-divider"></div>
+
+
+
+      <div class="footer-bottom">
+        <p>© 2026 Verb Master. <span data-i18n="footer-rights">Todos los derechos reservados.</span></p>
+      </div>
+    </div>
+  </footer>
+</body>
+
+</html>

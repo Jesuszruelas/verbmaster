@@ -1,0 +1,1484 @@
+let allVerbs = [];
+let quizVerbs = [];
+let currentQuestionIndex = 0;
+let score = 0;
+let currentQuestion = null;
+let currentMode = 'formas'; // Default mode
+let isChecking = false; // Flag to prevent double registration
+let sentencePool = []; // For "completar" mode
+let lives = 3;
+let timeLeft = 60;
+let timeInterval = null;
+
+// SpeechSynthesis for quizzes
+let quizEnglishVoice = null;
+let quizSpanishVoice = null;
+
+function loadQuizVoices() {
+    if (typeof speechSynthesis === 'undefined') return;
+    const voices = speechSynthesis.getVoices();
+    if (voices.length === 0) return;
+
+    const preferredEng = [
+        v => v.lang === 'en-US' && v.name.includes('Google'),
+        v => v.lang === 'en-US' && v.name.includes('Microsoft'),
+        v => v.lang === 'en-US' && v.name.includes('Edge'),
+        v => v.lang.startsWith('en-US'),
+        v => v.lang.startsWith('en-GB'),
+        v => v.lang.startsWith('en')
+    ];
+    for (const predicate of preferredEng) {
+        const found = voices.find(predicate);
+        if (found) { quizEnglishVoice = found; break; }
+    }
+
+    const preferredSpa = [
+        v => v.lang === 'es-MX' && v.name.includes('Google'),
+        v => v.lang === 'es-ES' && v.name.includes('Google'),
+        v => v.lang.startsWith('es-MX'),
+        v => v.lang.startsWith('es-ES'),
+        v => v.lang.startsWith('es')
+    ];
+    for (const predicate of preferredSpa) {
+        const found = voices.find(predicate);
+        if (found) { quizSpanishVoice = found; break; }
+    }
+}
+
+function playQuizAudio(text, lang = 'en') {
+    if (!text || typeof speechSynthesis === 'undefined') return;
+    speechSynthesis.cancel();
+    if (!quizEnglishVoice || !quizSpanishVoice) loadQuizVoices();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 1.0;
+
+    if (lang === 'es') {
+        utterance.lang = 'es-MX';
+        if (quizSpanishVoice) utterance.voice = quizSpanishVoice;
+    } else {
+        utterance.lang = 'en-US';
+        if (quizEnglishVoice) utterance.voice = quizEnglishVoice;
+    }
+
+    speechSynthesis.speak(utterance);
+}
+
+// Ensure voices load
+if (typeof speechSynthesis !== 'undefined') {
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+        speechSynthesis.onvoiceschanged = loadQuizVoices;
+    }
+    loadQuizVoices();
+    // Periodically re-check
+    const qVoiceInterval = setInterval(() => {
+        if (speechSynthesis.getVoices().length > 0) {
+            loadQuizVoices();
+            clearInterval(qVoiceInterval);
+        }
+    }, 500);
+}
+
+// selectedTense is managed globally in quizz.html
+if (typeof window.selectedTense === 'undefined') {
+    window.selectedTense = 'pasado';
+}
+
+const soundCorrect = new Audio('https://actions.google.com/sounds/v1/cartoon/clank_clunk.ogg'); // Placeholder sound
+const soundIncorrect = new Audio('https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg'); // Placeholder sound
+
+function selectQuizMode(mode) {
+    currentMode = mode;
+
+    // Check if there is an interrupted session for this specific mode
+    if (checkAndRestoreQuizState(mode)) {
+        return; // Quiz restored successfully
+    }
+
+    // Find active level pill from the filter group (e.g. data-level="avanzado")
+    let activeLevel = 'todos-niveles';
+    const activeLevelBtn = document.querySelector('#levelDropdown .filter-opt.active');
+    if (activeLevelBtn) {
+        activeLevel = activeLevelBtn.getAttribute('data-level');
+        if (activeLevel === 'todos-niveles') activeLevel = 'todos'; // map to logic
+    }
+
+    startQuiz(activeLevel);
+}
+
+// ------ QUIZ STATE PERSISTENCE LOGIC ------
+function saveQuizState() {
+    // Only save if a quiz is actually active
+    if (!document.getElementById('quizInterface') || document.getElementById('quizInterface').classList.contains('hidden')) return;
+
+    // Do not save state if we are already at the Results screen
+    if (document.getElementById('questionContainer') &&
+        document.getElementById('questionContainer').innerHTML.includes('quiz-final-score')) {
+        clearQuizState();
+        return;
+    }
+
+    const state = {
+        mode: currentMode,
+        allVerbs: allVerbs,
+        quizVerbs: quizVerbs,
+        sentencePool: sentencePool,
+        currentQuestionIndex: currentQuestionIndex,
+        score: score,
+        lives: lives,
+        timeLeft: timeLeft
+    };
+    localStorage.setItem(`verbmaster_quiz_state_${currentMode}`, JSON.stringify(state));
+}
+
+function clearQuizState() {
+    localStorage.removeItem(`verbmaster_quiz_state_${currentMode}`);
+}
+
+window.addEventListener('beforeunload', saveQuizState);
+
+// Allows HTML Buttons to securely jump to another page and keep the active state
+window.saveAndNavigate = function (url) {
+    saveQuizState();
+    window.location.href = url;
+};
+
+function checkAndRestoreQuizState(mode) {
+    try {
+        const saved = localStorage.getItem(`verbmaster_quiz_state_${mode}`);
+        if (!saved) return false;
+
+        const state = JSON.parse(saved);
+        // Validations to ensure data isn't corrupted or empty
+        if (!state.quizVerbs || state.quizVerbs.length === 0) return false;
+
+        // Restore globals
+        currentMode = state.mode;
+        allVerbs = state.allVerbs || allVerbs;
+        quizVerbs = state.quizVerbs;
+        sentencePool = state.sentencePool || [];
+        currentQuestionIndex = state.currentQuestionIndex || 0;
+        score = state.score || 0;
+        lives = state.lives || 3;
+        timeLeft = state.timeLeft || 60;
+
+        // Setup UI
+        document.getElementById('quizMenu').classList.add('hidden');
+        document.getElementById('quizInterface').classList.remove('hidden');
+        const tenseSelector = document.getElementById('tenseSelector');
+        if (tenseSelector) tenseSelector.classList.add('hidden');
+
+        // Setup Mode specific UI
+        const heartsEl = document.getElementById('survivalHearts');
+        const timerEl = document.getElementById('timeAttackTimer');
+        const configBar = document.getElementById('timeAttackConfigBar');
+
+        if (heartsEl) heartsEl.style.display = 'none';
+        if (timerEl) timerEl.style.display = 'none';
+        if (configBar) configBar.style.display = 'none';
+
+        if (currentMode === 'supervivencia') {
+            if (heartsEl) heartsEl.style.display = 'flex';
+            updateHeartsUI();
+        } else if (currentMode === 'timeattack') {
+            if (timerEl) timerEl.style.display = 'flex';
+            const configBar = document.getElementById('timeAttackConfigBar');
+            if (configBar) configBar.style.display = 'flex';
+
+            document.getElementById('timerValue').textContent = `${timeLeft}s`;
+            if (timeInterval) clearInterval(timeInterval);
+            timeInterval = setInterval(() => {
+                timeLeft--;
+                const valEl = document.getElementById('timerValue');
+                if (valEl) valEl.textContent = `${timeLeft}s`;
+                if (timeLeft <= 0) {
+                    clearInterval(timeInterval);
+                    if (!isChecking) showResults();
+                }
+            }, 1000);
+        }
+
+        showQuestion();
+        return true;
+    } catch (e) {
+        console.warn("Failed to restore quiz state", e);
+        return false;
+    }
+}
+// ------------------------------------------
+
+window.syncQuizTense = function (tense) {
+    selectedTense = tense;
+    console.log("Quiz tense synced to:", tense);
+};
+
+function showMainMenu() {
+    // Confirmation guard: only ask if quiz is active AND not at the results screen
+    const quizInterface = document.getElementById('quizInterface');
+    const isVisible = quizInterface && !quizInterface.classList.contains('hidden');
+    const resultsContainer = document.getElementById('quizResultsCard');
+    const isAtResults = resultsContainer && resultsContainer.style.display === 'block';
+
+    if (isVisible && !isAtResults) {
+        const confirmExit = confirm(currentLang === 'es' ?
+            "⚠️ ¿Estás seguro de que deseas volver al menú principal?\nTu progreso actual se guardará automáticamente." :
+            "⚠️ Are you sure you want to return to the main menu?\nYour current progress will be saved automatically.");
+        if (!confirmExit) return;
+    }
+
+    clearQuizState(); // Clear state to ensure reset on re-entry
+    if (typeof timeInterval !== 'undefined' && timeInterval) clearInterval(timeInterval); // Stop active timer
+
+    document.getElementById('quizMenu').classList.remove('hidden');
+    document.getElementById('quizInterface').classList.add('hidden');
+
+    // Clean up interface content so next quiz doesn't show old results
+    const container = document.getElementById('quizInterface');
+    if (resultsContainer) resultsContainer.style.display = 'none';
+
+    // Ensure all original children are visible again for the next session
+    Array.from(container.children).forEach(child => {
+        if (child.id !== 'quizResultsCard') {
+            child.style.display = '';
+        }
+    });
+
+    // Clean dynamic inner sections
+    const questionContainer = document.getElementById('questionContainer');
+    if (questionContainer) {
+        questionContainer.innerHTML = '';
+        questionContainer.className = "quiz-question-card animate-in";
+    }
+
+    // Show Tense Selector when returning to menu
+    const tenseSelector = document.getElementById('tenseSelector');
+    if (tenseSelector) tenseSelector.classList.remove('hidden');
+}
+
+const FALLBACK_VERBS = [
+    { id: 1, nameVerb: 'be', verb: 'be', present: 'am/is/are', past: 'was/were', participle: 'been', translation: 'ser, estar', irregular: true, level: 'Común' },
+    { id: 2, nameVerb: 'have', verb: 'have', present: 'have/has', past: 'had', participle: 'had', translation: 'tener', irregular: true, level: 'Común' },
+    { id: 3, nameVerb: 'do', verb: 'do', present: 'do/does', past: 'did', participle: 'done', translation: 'hacer', irregular: true, level: 'Común' },
+    { id: 4, nameVerb: 'go', verb: 'go', present: 'go', past: 'went', participle: 'gone', translation: 'ir', irregular: true, level: 'Común' },
+    { id: 5, nameVerb: 'say', verb: 'say', present: 'say', past: 'said', participle: 'said', translation: 'decir', irregular: true, level: 'Común' },
+    { id: 6, nameVerb: 'get', verb: 'get', present: 'get', past: 'got', participle: 'gotten', translation: 'obtener', irregular: true, level: 'Común' },
+    { id: 7, nameVerb: 'make', verb: 'make', present: 'make', past: 'made', participle: 'made', translation: 'hacer, fabricar', irregular: true, level: 'Común' },
+    { id: 8, nameVerb: 'know', verb: 'know', present: 'know', past: 'knew', participle: 'known', translation: 'saber, conocer', irregular: true, level: 'Común' },
+    { id: 9, nameVerb: 'think', verb: 'think', present: 'think', past: 'thought', participle: 'thought', translation: 'pensar', irregular: true, level: 'Común' },
+    { id: 10, nameVerb: 'take', verb: 'take', present: 'take', past: 'took', participle: 'taken', translation: 'tomar', irregular: true, level: 'Común' },
+    { id: 11, nameVerb: 'see', verb: 'see', present: 'see', past: 'saw', participle: 'seen', translation: 'ver', irregular: true, level: 'Común' },
+    { id: 12, nameVerb: 'come', verb: 'come', present: 'come', past: 'came', participle: 'come', translation: 'venir', irregular: true, level: 'Común' },
+    { id: 13, nameVerb: 'give', verb: 'give', present: 'give', past: 'gave', participle: 'given', translation: 'dar', irregular: true, level: 'Común' },
+    { id: 14, nameVerb: 'find', verb: 'find', present: 'find', past: 'found', participle: 'found', translation: 'encontrar', irregular: true, level: 'Común' },
+    { id: 15, nameVerb: 'speak', verb: 'speak', present: 'speak', past: 'spoke', participle: 'spoken', translation: 'hablar', irregular: true, level: 'Intermedio' },
+    { id: 16, nameVerb: 'write', verb: 'write', present: 'write', past: 'wrote', participle: 'written', translation: 'escribir', irregular: true, level: 'Común' },
+    { id: 17, nameVerb: 'read', verb: 'read', present: 'read', past: 'read', participle: 'read', translation: 'leer', irregular: true, level: 'Común' },
+    { id: 18, nameVerb: 'run', verb: 'run', present: 'run', past: 'ran', participle: 'run', translation: 'correr', irregular: true, level: 'Común' },
+    { id: 19, nameVerb: 'eat', verb: 'eat', present: 'eat', past: 'ate', participle: 'eaten', translation: 'comer', irregular: true, level: 'Común' },
+    { id: 20, nameVerb: 'drink', verb: 'drink', present: 'drink', past: 'drank', participle: 'drunk', translation: 'beber', irregular: true, level: 'Común' },
+];
+
+async function loadQuizVerbs() {
+    const cfg = window.VERBMASTER_API;
+    try {
+        if (cfg && !cfg.shouldTryBackend) throw new Error('Static demo mode');
+        let token = '';
+        const userStr = localStorage.getItem('verbmaster_user');
+        if (userStr) {
+            try { token = JSON.parse(decodeURIComponent(atob(userStr))).Token || ''; }
+            catch (e) { try { token = JSON.parse(userStr).Token || ''; } catch (err) { } }
+        }
+
+        const response = await fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/Verbs`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (!response.ok) throw new Error('API error');
+        const data = await response.json();
+
+        if (!data || data.length === 0) throw new Error('No verbs returned');
+
+        allVerbs = data.map(v => ({
+            id: v.idVerb || v.IdVerb,
+            nameVerb: v.nameVerb || v.NameVerb,
+            verb: v.nameVerb || v.NameVerb,
+            present: v.present || v.Present,
+            past: v.past || v.Past,
+            participle: v.participle || v.Participle,
+            future: v.future || v.Future || `will ${v.present || v.Present}`,
+            translation: v.translation || v.Translation,
+            irregular: v.irregular || v.Irregular,
+            level: v.level || v.Level,
+            color: v.color || v.Color
+        }));
+
+        console.log("Verbos cargados desde API:", allVerbs.length);
+    } catch (error) {
+        console.warn("API no disponible, usando verbos locales:", error.message);
+        allVerbs = FALLBACK_VERBS;
+        console.log("Verbos cargados (fallback):", allVerbs.length);
+    }
+}
+
+async function loadAllSentences() {
+    const cfg = window.VERBMASTER_API;
+    try {
+        if (!cfg || cfg.shouldTryBackend) {
+            const response = await fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/Sentences/random/50`);
+            if (response.ok) {
+                sentencePool = await response.json();
+                console.log("Oraciones cargadas:", sentencePool.length);
+                return;
+            }
+        }
+    } catch (e) {
+        console.warn("No se pudieron cargar oraciones contextuales desde API.");
+    }
+    if (cfg) {
+        sentencePool = cfg.getStoredList('verbmaster_demo_sentences', cfg.DEMO_SENTENCES);
+    }
+}
+
+function startQuiz(level) {
+    if (currentMode === 'completar' && sentencePool.length === 0) {
+        // Try one last time to load sentences or show alert
+        loadAllSentences().then(() => {
+            if (sentencePool.length === 0) {
+                alert("No hay oraciones disponibles para este modo.");
+                return;
+            }
+            proceedStart(level);
+        });
+        return;
+    }
+    proceedStart(level);
+}
+
+function proceedStart(level) {
+    let filtered = allVerbs;
+    // Map HTML filter values back to JS string keys 
+    // level: comun, intermedio, avanzado, todos
+    if (level !== 'todos' && level !== 'todos-niveles') {
+        const mappedLevels = {
+            'comun': 'Común',
+            'intermedio': 'Intermedio',
+            'avanzado': 'Avanzado'
+        };
+        const searchLevel = mappedLevels[level] || level;
+        filtered = allVerbs.filter(v => v.level === searchLevel);
+    }
+
+    // In Survival Gamified mode, we want mixed verbs up to the requested COUNT limit
+    // Do not rigidly filter verbs by category to avoid running out of mapped verbs.
+    if (currentMode === 'supervivencia') {
+        filtered = allVerbs;
+    }
+
+    if (allVerbs.length === 0) {
+        alert("No se han cargado verbos. Asegúrate de que la API esté corriendo.");
+        return;
+    }
+
+    if (currentMode === 'arrastrar' && filtered.length < 4) {
+        alert("Necesitas al menos 4 verbos para el modo Arrastrar.");
+        return;
+    }
+
+    // Base quiz length progressively scales by level
+    let quizLength = 10; // Default for 'todos'
+    if (level === 'comun') quizLength = 5;
+    if (level === 'intermedio') quizLength = 8;
+    if (level === 'avanzado') quizLength = 12;
+
+    // Overrides for gamified endurance modes
+    if (currentMode === 'timeattack') quizLength = 10;
+    if (currentMode === 'supervivencia') {
+        if (level === 'comun') quizLength = 10;
+        else if (level === 'intermedio') quizLength = 20;
+        else if (level === 'avanzado') quizLength = 25;
+        else quizLength = 20; // Default for 'todos'
+    }
+
+    // Apply Primitive Spaced Repetition Logic if verbs exist
+    let availableVerbs = [...filtered];
+
+    // Attempt to load past failures for this user
+    try {
+        const user = getAuthUser();
+        const failedKey = `failedVerbs_${user ? (user.Id || user.id) : 'guest'}`;
+        const fails = JSON.parse(localStorage.getItem(failedKey)) || {};
+
+        // Sort verbs: more failures come first, then randomized
+        availableVerbs.sort((a, b) => {
+            const aFail = fails[a.id] || 0;
+            const bFail = fails[b.id] || 0;
+            if (aFail !== bFail) return bFail - aFail; // Descending
+            return 0.5 - Math.random();
+        });
+    } catch (e) {
+        availableVerbs.sort(() => 0.5 - Math.random());
+    }
+
+    if (currentMode === 'completar') {
+        quizVerbs = sentencePool.sort(() => 0.5 - Math.random()).slice(0, quizLength);
+    } else {
+        quizVerbs = availableVerbs.slice(0, Math.min(quizLength, availableVerbs.length));
+        quizVerbs.sort(() => 0.5 - Math.random()); // Reshuffle slightly so it's not identical order
+    }
+
+    currentQuestionIndex = 0;
+    score = 0;
+
+    document.getElementById('quizMenu').classList.add('hidden');
+    document.getElementById('quizInterface').classList.remove('hidden');
+
+    // UI Setup for Modes
+    const heartsEl = document.getElementById('survivalHearts');
+    const timerEl = document.getElementById('timeAttackTimer');
+    const configBar = document.getElementById('timeAttackConfigBar');
+    const survivalConfigBar = document.getElementById('survivalConfigBar');
+
+    if (heartsEl) heartsEl.style.display = 'none';
+    if (timerEl) timerEl.style.display = 'none';
+    if (configBar) configBar.style.display = 'none';
+    if (survivalConfigBar) survivalConfigBar.style.display = 'none';
+
+    if (currentMode === 'supervivencia') {
+        lives = 3;
+        if (heartsEl) heartsEl.style.display = 'flex';
+        if (survivalConfigBar) survivalConfigBar.style.display = 'flex';
+        updateHeartsUI();
+    } else if (currentMode === 'timeattack') {
+        // Find default or fallback to 60s since pills from menu are gone
+        timeLeft = 60;
+        if (timerEl) timerEl.style.display = 'flex';
+        const configBar = document.getElementById('timeAttackConfigBar');
+        if (configBar) configBar.style.display = 'flex';
+
+        // Ensure 60 is active on default launch
+        document.querySelectorAll('#timeAttackConfigBar .mk-btn').forEach(b => b.classList.remove('active'));
+        const defaultBtn = document.querySelector('#timeAttackConfigBar .mk-btn[data-time="60"]');
+        if (defaultBtn) defaultBtn.classList.add('active');
+
+        document.getElementById('timerValue').textContent = `${timeLeft}s`;
+        if (timeInterval) clearInterval(timeInterval);
+        timeInterval = setInterval(() => {
+            timeLeft--;
+            const valEl = document.getElementById('timerValue');
+            if (valEl) valEl.textContent = `${timeLeft}s`;
+            if (timeLeft <= 0) {
+                clearInterval(timeInterval);
+                if (!isChecking) showResults(); // Only interrupt if not actively answering
+            }
+        }, 1000);
+    }
+
+    // Hide Tense Selector when quiz starts
+    const tenseSelector = document.getElementById('tenseSelector');
+    if (tenseSelector) tenseSelector.classList.add('hidden');
+
+    showQuestion();
+}
+
+window.changeTimeAttackDuration = function (seconds, btnElement) {
+    if (currentMode !== 'timeattack') return;
+
+    // Update active UI
+    document.querySelectorAll('#timeAttackConfigBar .mk-btn').forEach(b => b.classList.remove('active'));
+    if (btnElement) btnElement.classList.add('active');
+
+    // Reset Time
+    timeLeft = seconds;
+    const timerEl = document.getElementById('timeAttackTimer');
+    if (timerEl) timerEl.style.display = 'flex';
+    document.getElementById('timerValue').textContent = `${timeLeft}s`;
+
+    // Restart Interval
+    if (timeInterval) clearInterval(timeInterval);
+    timeInterval = setInterval(() => {
+        timeLeft--;
+        const valEl = document.getElementById('timerValue');
+        if (valEl) valEl.textContent = `${timeLeft}s`;
+        if (timeLeft <= 0) {
+            clearInterval(timeInterval);
+            if (!isChecking) showResults();
+        }
+    }, 1000);
+
+    // Restart the Quiz from question 1
+    currentQuestionIndex = 0;
+    score = 0;
+    showQuestion();
+};
+
+window.changeSurvivalDifficulty = function (level, btnElement) {
+    if (currentMode !== 'supervivencia') return;
+
+    // Update active UI
+    document.querySelectorAll('#survivalConfigBar .mk-btn').forEach(b => b.classList.remove('active'));
+    if (btnElement) btnElement.classList.add('active');
+
+    // Completely restart this specific mode with new level filters
+    proceedStart(level);
+};
+
+function showQuestion() {
+    if (currentQuestionIndex >= quizVerbs.length) {
+        showResults();
+        return;
+    }
+
+    const inputSection = document.querySelector('.quiz-input-section');
+    if (currentMode === 'arrastrar') {
+        inputSection.style.display = 'none';
+        showArrastrarQuestion();
+        return;
+    } else if (currentMode === 'flashcards') {
+        inputSection.style.display = 'none';
+        showFlashcardQuestion();
+        return;
+    } else {
+        inputSection.style.display = 'flex';
+    }
+
+    if (currentMode === 'completar') {
+        showCompletarQuestion();
+        return;
+    }
+
+    const verb = quizVerbs[currentQuestionIndex];
+    // ... resta of existing logic for 'formas' ...
+    let forms = ['present', 'past', 'participle', 'future'];
+    if (selectedTense === 'pasado') {
+        forms = ['present', 'past', 'participle'];
+    } else if (selectedTense === 'futuro') {
+        forms = ['present', 'future'];
+    }
+
+    const targetFormIndex = Math.floor(Math.random() * forms.length);
+    const targetForm = forms[targetFormIndex];
+    let promptFormIndex = Math.floor(Math.random() * forms.length);
+    let promptForm = forms[promptFormIndex];
+
+    while (promptForm === targetForm) {
+        promptFormIndex = Math.floor(Math.random() * forms.length);
+        promptForm = forms[promptFormIndex];
+    }
+
+    currentQuestion = {
+        verb: verb,
+        targetForm: targetForm,
+        correctAnswer: verb[targetForm]
+    };
+
+    const labels = {
+        present: t('form-present') || 'Presente',
+        past: t('form-past') || 'Pasado Simple',
+        participle: t('form-participle') || 'Participio Pasado',
+        future: t('form-future') || 'Futuro'
+    };
+
+    // Display Question - Compact Layout
+    const questionHtml = `
+        <div class="question-content">
+            <span class="q-label">${t('quiz-verb-title') || 'Verbo'}</span>
+            <div class="q-verb">${verb.nameVerb} <span class="q-trans">(${verb.translation})</span></div>
+            <div class="q-prompt">
+                ${t('quiz-if-present') || 'Si el'} <strong>${labels[promptForm]}</strong> ${t('quiz-is') || 'es'} "${verb[promptForm]}",
+                ${currentLang === 'es' ? '¿' : ''}${t('quiz-what-is') || 'cuál es el'} <strong>${labels[targetForm]}</strong>?
+            </div>
+        </div>
+    `;
+
+    document.getElementById('questionContainer').innerHTML = questionHtml;
+    resetQuestionState();
+
+    // Announce the verb in English if it's the target
+    if (currentMode === 'timeattack' || currentMode === 'supervivencia' || currentMode === 'formas') {
+        // playQuizAudio(verb.nameVerb); // Optional: play on show
+    }
+}
+
+function showCompletarQuestion() {
+    const item = quizVerbs[currentQuestionIndex];
+    const sentence = item.sentence || item.Sentence;
+    const correctWord = item.correctWord || item.CorrectWord;
+    const translation = item.translation || item.Translation;
+
+    if (!sentence || !sentence.includes('[GAP]')) {
+        console.error("Sentence is missing [GAP]:", item);
+        currentQuestionIndex++;
+        showQuestion();
+        return;
+    }
+
+    const sentenceParts = sentence.split('[GAP]');
+
+    currentQuestion = {
+        correctAnswer: correctWord,
+        translation: translation
+    };
+
+    const questionHtml = `
+        <div class="question-content">
+            <span class="q-label">${t('quiz-mode-completar') || 'Completar el texto'}</span>
+            <div class="q-verb" style="font-size: 20px; line-height: 1.6; margin: 15px 0;">
+                ${sentenceParts[0]}<span style="color: #007aff; text-decoration: underline; font-weight: 700;">____</span>${sentenceParts[1]}
+            </div>
+            <div class="q-trans" style="opacity: 0.8; font-style: italic;">"${translation}"</div>
+        </div>
+    `;
+
+    document.getElementById('questionContainer').innerHTML = questionHtml;
+    resetQuestionState();
+}
+
+function showArrastrarQuestion() {
+    // Determine the pool: up to 4 words from current index
+    const pool = quizVerbs.slice(currentQuestionIndex, currentQuestionIndex + 4);
+
+    // If there's 0 left, end the quiz
+    if (pool.length === 0) {
+        showResults();
+        return;
+    }
+
+    // Fix: Limpiar el feedback anterior del lote de arrastrar pasado
+    isChecking = false;
+    document.getElementById('feedback').innerHTML = '';
+    document.getElementById('feedback').className = 'quiz-feedback';
+
+    currentQuestion = {
+        matches: pool.map(v => ({ id: v.id, english: v.nameVerb, spanish: v.translation.split(',')[0].trim() }))
+    };
+
+    const shuffledEnglish = [...currentQuestion.matches].sort(() => 0.5 - Math.random());
+    const shuffledSpanish = [...currentQuestion.matches].sort(() => 0.5 - Math.random());
+
+    const questionHtml = `
+        <div class="question-content">
+            <span class="q-label">${t('quiz-mode-arrastrar') || 'Arrastrar para aprender'}</span>
+            <p style="font-size: 14px; color: #718096; margin-bottom: 20px;">Relaciona cada verbo con su traducción correcta</p>
+            
+            <div class="drag-container" id="dragSource">
+                ${shuffledEnglish.map(v => `
+                    <div class="draggable-item" draggable="true" data-id="${v.id}">${v.english}</div>
+                `).join('')}
+            </div>
+
+            <div class="drop-zone" id="dropTarget">
+                ${shuffledSpanish.map(v => `
+                    <div class="drop-item-pair">
+                        <span class="drop-item-label">${v.spanish}</span>
+                        <div class="drag-target-slot" data-id="${v.id}" data-filled="false">Suelte aquí</div>
+                    </div>
+                `).join('')}
+            </div>
+            
+            <button id="checkArrastrarBtn" class="btn-check-premium" style="margin: 25px auto 0; display: none;">Comprobar</button>
+        </div>
+    `;
+
+    document.getElementById('questionContainer').innerHTML = questionHtml;
+    document.getElementById('questionContainer').className = "quiz-question-card animate-in";
+    initDragAndDrop();
+    updateScoreUI();
+}
+
+function resetQuestionState() {
+    if (currentMode === 'flashcards') {
+        document.getElementById('questionContainer').className = "quiz-question-card flashcard-mode animate-in";
+    } else {
+        document.getElementById('questionContainer').className = "quiz-question-card animate-in";
+    }
+    const answerInput = document.getElementById('answerInput');
+    if (answerInput) {
+        answerInput.value = '';
+        answerInput.disabled = false;
+        // Don't auto focus in flashcards or drag modes because they might not use input
+        if (currentMode !== 'flashcards' && currentMode !== 'arrastrar') {
+            answerInput.focus();
+        }
+    }
+    const checkBtn = document.getElementById('checkBtn');
+    if (checkBtn) checkBtn.disabled = false;
+
+    document.getElementById('feedback').textContent = '';
+
+    isChecking = false;
+    updateScoreUI();
+}
+
+// --- Flashcards Logic ---
+function showFlashcardQuestion() {
+    const verb = quizVerbs[currentQuestionIndex];
+    document.getElementById('feedback').innerHTML = '';
+    document.getElementById('feedback').className = 'quiz-feedback';
+
+    currentQuestion = verb;
+
+    const questionHtml = `
+        <div class="question-content" style="perspective: 1000px;">
+            <span class="q-label">Flashcards</span>
+            <p class="flashcard-instruction">Haz clic en la tarjeta para voltearla</p>
+            
+            <div class="flashcard-container" id="flashcard" onclick="flipCard()">
+                <!-- Front Side (English) -->
+                <div class="flashcard-face flashcard-front">
+                    <h2 class="flashcard-word">${verb.nameVerb}</h2>
+                    <p class="flashcard-hint">(Presiona para ver la traducción)</p>
+                </div>
+                <!-- Back Side (Spanish & Tenses) -->
+                <div class="flashcard-face flashcard-back">
+                    <h2 class="flashcard-translation">${verb.translation}</h2>
+                    <div class="flashcard-tenses">
+                        <span class="tense-pill"><b>Presente:</b> ${verb.present}</span>
+                        <span class="tense-pill"><b>Pasado:</b> ${verb.past}</span>
+                        <span class="tense-pill"><b>Participio:</b> ${verb.participle}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flashcard-actions">
+                <button onclick="markFlashcardResult(false)" class="btn-check-premium btn-flashcard-no">
+                    <i class="fa-solid fa-arrow-left"></i> Anterior
+                </button>
+                <button onclick="markFlashcardResult(true)" class="btn-check-premium btn-flashcard-yes">
+                    Siguiente <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    `;
+
+    document.getElementById('questionContainer').innerHTML = questionHtml;
+    // Play pronunciation when card loads
+    if (verb && verb.nameVerb) {
+        playQuizAudio(verb.nameVerb, 'en');
+    }
+    resetQuestionState();
+}
+
+window.flipCard = function () {
+    const card = document.getElementById('flashcard');
+    if (card) {
+        const currentTransform = card.style.transform;
+        if (currentTransform === 'rotateY(180deg)') {
+            card.style.transform = 'rotateY(0deg)';
+            if (currentQuestion && currentQuestion.nameVerb) {
+                playQuizAudio(currentQuestion.nameVerb, 'en');
+            }
+        } else {
+            card.style.transform = 'rotateY(180deg)';
+            if (currentQuestion && currentQuestion.translation) {
+                // Ensure we only read the main translation word if multiple exist
+                const spanishWord = currentQuestion.translation.split(',')[0].trim();
+                playQuizAudio(spanishWord, 'es');
+            }
+        }
+    }
+};
+
+window.markFlashcardResult = function (forward) {
+    if (isChecking) return;
+    isChecking = true;
+
+    if (typeof soundEnabled !== 'undefined' && soundEnabled) {
+        playSound(forward ? 'correct' : 'incorrect'); // keep the UI sounds to feel responsive
+    }
+
+    const container = document.getElementById('questionContainer');
+    container.classList.add(forward ? 'correct-bounce' : 'incorrect-shake');
+
+    setTimeout(() => {
+        container.classList.remove('correct-bounce', 'incorrect-shake');
+
+        if (forward) {
+            // Count score only if moving forward successfully
+            score = Math.max(score, currentQuestionIndex + 1);
+            currentQuestionIndex++;
+        } else {
+            currentQuestionIndex--;
+            if (currentQuestionIndex < 0) currentQuestionIndex = 0;
+        }
+
+        // Flashcards doesn't use lives/time. It's purely study.
+        showQuestion();
+    }, 400);
+};
+
+function checkAnswer() {
+    if (isChecking) return;
+
+    const inputInput = document.getElementById('answerInput');
+    const input = inputInput.value.trim().toLowerCase();
+    const feedback = document.getElementById('feedback');
+    const container = document.getElementById('questionContainer');
+    const checkBtn = document.getElementById('checkBtn');
+
+    // Validate empty input
+    if (input === '') {
+        feedback.innerHTML = `<span class="feedback-incorrect">${t('quiz-empty-answer') || 'Por favor ingresa una respuesta.'}</span>`;
+        feedback.className = "quiz-feedback feedback-incorrect";
+        container.classList.add('incorrect-shake');
+        setTimeout(() => container.classList.remove('incorrect-shake'), 500);
+        return;
+    }
+
+    // Validate no numbers (only letters, spaces, and basic punctuation for sentences)
+    if (/\d/.test(input)) {
+        feedback.innerHTML = `<span class="feedback-incorrect">⚠️ ${currentLang === 'es' ? 'Solo se permiten letras, no números.' : 'Only letters are allowed, no numbers.'}</span>`;
+        feedback.className = "quiz-feedback feedback-incorrect";
+        container.classList.add('incorrect-shake');
+        setTimeout(() => container.classList.remove('incorrect-shake'), 500);
+        return;
+    }
+
+    isChecking = true;
+    inputInput.disabled = true;
+    checkBtn.disabled = true;
+
+    const correct = currentQuestion.correctAnswer.toLowerCase();
+    const correctAnswer = currentQuestion.correctAnswer;
+
+    if (input === correct) {
+        score++;
+        feedback.innerHTML = `<span class="feedback-correct">✨ ${t('quiz-correct')}</span>`;
+        feedback.className = "quiz-feedback feedback-correct";
+        container.classList.add('correct-bounce');
+        if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('correct');
+        playQuizAudio(correctAnswer); // Speak the correct answer
+    } else {
+        const displayCorrect = currentQuestion.correctAnswer;
+        feedback.innerHTML = `<span class="feedback-incorrect">❌ ${t('quiz-incorrect')} <strong>${displayCorrect}</strong></span>`;
+        feedback.className = "quiz-feedback feedback-incorrect";
+        container.classList.add('incorrect-shake');
+        if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('incorrect');
+        playQuizAudio(displayCorrect); // Speak the correct answer anyway
+
+        // --- SRS Tracking: Mark this verb as failed locally ---
+        if (currentQuestion.verb && currentQuestion.verb.id) {
+            try {
+                const user = getAuthUser();
+                const failedKey = `failedVerbs_${user ? (user.Id || user.id) : 'guest'}`;
+                const fails = JSON.parse(localStorage.getItem(failedKey)) || {};
+                fails[currentQuestion.verb.id] = (fails[currentQuestion.verb.id] || 0) + 1;
+                localStorage.setItem(failedKey, JSON.stringify(fails));
+            } catch (e) {
+                console.warn('Could not save SRS failure data', e);
+            }
+        }
+
+        if (currentMode === 'supervivencia') {
+            lives--;
+            updateHeartsUI();
+        }
+    }
+
+    updateScoreUI();
+
+    setTimeout(() => {
+        container.classList.remove('correct-bounce', 'incorrect-shake');
+        currentQuestionIndex++;
+
+        // Handle Game Over for Supervivencia
+        if (currentMode === 'supervivencia' && lives <= 0) {
+            showResults();
+        } else if (currentMode === 'timeattack' && timeLeft <= 0) {
+            showResults();
+        } else {
+            showQuestion();
+            // Fuerza el re-enfoque después de que el DOM carga la nueva pregunta
+            setTimeout(() => {
+                const nextInput = document.getElementById('answerInput');
+                if (nextInput) {
+                    nextInput.disabled = false;
+                    nextInput.focus();
+                }
+            }, 50);
+        }
+    }, 2000);
+}
+
+function updateHeartsUI() {
+    const heartsContainer = document.getElementById('survivalHearts');
+    if (!heartsContainer) return;
+    const hearts = heartsContainer.querySelectorAll('i');
+    hearts.forEach((heart, index) => {
+        if (index < lives) {
+            heart.className = 'fa-solid fa-heart'; // Full heart
+            heart.style.color = '#e53e3e';
+        } else {
+            heart.className = 'fa-regular fa-heart'; // Empty heart
+            heart.style.color = '#cbd5e0';
+        }
+    });
+}
+
+// --- Drag and Drop Logic ---
+function initDragAndDrop() {
+    const draggables = document.querySelectorAll('.draggable-item');
+    const slots = document.querySelectorAll('.drag-target-slot');
+    const source = document.getElementById('dragSource');
+    let draggedItem = null;
+
+    function handleDragStart(e) {
+        draggedItem = e.target;
+        e.target.classList.add('dragging');
+        // Small delay to let the browser process the drag appearance
+        setTimeout(() => e.target.style.opacity = '0.5', 0);
+    }
+
+    function handleDragEnd(e) {
+        e.target.classList.remove('dragging');
+        e.target.style.opacity = '1';
+    }
+
+    draggables.forEach(item => {
+        item.addEventListener('dragstart', handleDragStart);
+        item.addEventListener('dragend', handleDragEnd);
+    });
+
+    // Make source a drop zone to return items
+    source.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        source.classList.add('over');
+    });
+
+    source.addEventListener('dragleave', () => {
+        source.classList.remove('over');
+    });
+
+    source.addEventListener('drop', (e) => {
+        e.preventDefault();
+        source.classList.remove('over');
+        if (draggedItem && draggedItem.parentNode !== source) {
+            const oldSlot = draggedItem.parentNode;
+            oldSlot.innerHTML = 'Suelte aquí';
+            oldSlot.dataset.filled = 'false';
+            delete oldSlot.dataset.filledId;
+            oldSlot.classList.remove('filled');
+
+            source.appendChild(draggedItem);
+            checkAllSlotsFilled();
+        }
+    });
+
+    slots.forEach(slot => {
+        slot.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            slot.classList.add('over');
+        });
+
+        slot.addEventListener('dragleave', () => {
+            slot.classList.remove('over');
+        });
+
+        slot.addEventListener('drop', (e) => {
+            e.preventDefault();
+            slot.classList.remove('over');
+
+            if (draggedItem) {
+                const sourceContainer = draggedItem.parentNode;
+
+                // Case 1: Slot is already filled - SWAP
+                if (slot.dataset.filled === 'true') {
+                    const existingItem = slot.children[0];
+
+                    if (sourceContainer === source) {
+                        // Dragged from source to filled slot: return existing to source
+                        source.appendChild(existingItem);
+                    } else {
+                        // Dragged from Slot A to filled Slot B: swap elements
+                        sourceContainer.innerHTML = '';
+                        sourceContainer.appendChild(existingItem);
+                        sourceContainer.dataset.filledId = existingItem.dataset.id;
+                        sourceContainer.classList.add('filled');
+                        sourceContainer.dataset.filled = 'true';
+                    }
+                } else {
+                    // Case 2: Slot is empty - MOVE
+                    if (sourceContainer !== source) {
+                        // Clear the old slot
+                        sourceContainer.innerHTML = 'Suelte aquí';
+                        sourceContainer.dataset.filled = 'false';
+                        delete sourceContainer.dataset.filledId;
+                        sourceContainer.classList.remove('filled');
+                    }
+                }
+
+                // Update target slot
+                slot.innerHTML = '';
+                slot.appendChild(draggedItem);
+                slot.dataset.filled = 'true';
+                slot.dataset.filledId = draggedItem.dataset.id;
+                slot.classList.add('filled');
+
+                checkAllSlotsFilled();
+            }
+        });
+    });
+}
+
+function checkAllSlotsFilled() {
+    const slots = document.querySelectorAll('.drag-target-slot');
+    const allFilled = Array.from(slots).every(s => s.dataset.filled === 'true');
+    const checkBtn = document.getElementById('checkArrastrarBtn');
+    if (checkBtn) {
+        checkBtn.style.display = allFilled ? 'block' : 'none';
+        checkBtn.onclick = checkArrastrarResult;
+    }
+}
+
+function checkArrastrarResult() {
+    if (isChecking) return;
+    isChecking = true;
+
+    // Disable all draggability after checking
+    document.querySelectorAll('.draggable-item').forEach(item => {
+        item.draggable = false;
+        item.style.cursor = 'default';
+    });
+    document.querySelectorAll('.drag-target-slot').forEach(slot => {
+        slot.style.pointerEvents = 'none';
+    });
+
+    const slots = document.querySelectorAll('.drag-target-slot');
+    const feedback = document.getElementById('feedback');
+    const container = document.getElementById('questionContainer');
+
+    // Calculate how many verbs were matched in this round
+    let matchesMade = 0;
+    slots.forEach(slot => {
+        const correctId = slot.dataset.id;
+        const filledId = slot.dataset.filledId;
+        if (correctId === filledId) {
+            matchesMade++;
+            score++; // Increase global score by 1 for every correct verb match
+        }
+    });
+
+    const allCorrect = matchesMade === slots.length;
+
+    if (allCorrect) {
+        feedback.innerHTML = `<span class="feedback-correct">✨ ${currentLang === 'es' ? '¡Excelente! Todos correctos.' : 'Excellent! All correct.'}</span>`;
+        container.classList.add('correct-bounce');
+        if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('correct');
+    } else {
+        feedback.innerHTML = `<span class="feedback-incorrect">❌ ${currentLang === 'es' ? `Tuviste ${matchesMade} correctos de ${slots.length}.` : `You got ${matchesMade} correct out of ${slots.length}.`}</span>`;
+        container.classList.add('incorrect-shake');
+        if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('incorrect');
+    }
+
+    updateScoreUI();
+
+    setTimeout(() => {
+        container.classList.remove('correct-bounce', 'incorrect-shake');
+        currentQuestionIndex += slots.length; // Advance index by however many items were displayed (usually 4 or remainder)
+        showQuestion();
+    }, 2500);
+}
+
+function updateScoreUI() {
+    document.getElementById('scoreDisplay').textContent = `Puntaje: ${score} / ${quizVerbs.length}`;
+
+    // Update Progress Bar
+    const progress = (currentQuestionIndex / quizVerbs.length) * 100;
+    const progressBar = document.getElementById('quizProgress');
+    const questionCount = document.getElementById('questionCount');
+
+    if (progressBar) progressBar.style.width = `${progress}%`;
+    if (questionCount) questionCount.textContent = `${currentQuestionIndex + 1} / ${quizVerbs.length}`;
+}
+
+function showResults() {
+    clearQuizState(); // Prevent restoring a finished quiz
+    if (timeInterval) clearInterval(timeInterval); // Stop timer if running
+
+    const container = document.getElementById('quizInterface');
+    let percentage = quizVerbs.length > 0 ? (score / quizVerbs.length) * 100 : 0;
+
+    // For boundless modes, calculate differently
+    if (currentMode === 'timeattack' || currentMode === 'supervivencia') {
+        percentage = (score / (currentQuestionIndex > 0 ? currentQuestionIndex : 1)) * 100;
+    }
+
+    let rank = currentLang === 'es' ? 'Intermedio' : 'Intermediate';
+    let icon = '🏆';
+
+    if (percentage >= 90) { rank = currentLang === 'es' ? 'Maestro' : 'Master'; icon = '👑'; }
+    else if (percentage >= 70) { rank = currentLang === 'es' ? 'Experto' : 'Expert'; icon = '⭐'; }
+    else if (percentage < 50) { rank = currentLang === 'es' ? 'Aprendiz' : 'Apprentice'; icon = '📚'; }
+
+    let resultsContainer = document.getElementById('quizResultsCard');
+    if (!resultsContainer) {
+        resultsContainer = document.createElement('div');
+        resultsContainer.id = 'quizResultsCard';
+        container.appendChild(resultsContainer);
+    }
+
+    // Hide all normal quiz UI elements
+    Array.from(container.children).forEach(child => {
+        if (child.id !== 'quizResultsCard') child.style.display = 'none';
+    });
+
+    resultsContainer.style.display = 'block';
+    resultsContainer.innerHTML = `
+        <div class="results-card animate-in">
+            <div class="results-icon">${icon}</div>
+            <h2 style="color: #1a202c; font-size: 28px; margin-bottom: 10px;">${t('quiz-finished')}</h2>
+            <p style="color: #718096; margin-bottom: 30px;">${t('quiz-final-score')}:</p>
+            <div class="results-score-badge">
+                <span class="score-large">${score}</span>
+                <span class="score-total">/ ${quizVerbs.length}</span>
+            </div>
+            <div class="results-rank">${rank}</div>
+            <button onclick="retryQuiz()" class="btn-check-premium" style="margin-top: 30px;">
+                ${t('quiz-try-again') || 'Intentar de nuevo'}
+            </button>
+            <div style="text-align: left;">
+                <button onclick="showMainMenu()" class="btn-header" style="margin-top: 15px; background: none; border: none; color: #4a5568; font-weight: 600; padding-left: 0;">
+                    <i class="fa-solid fa-arrow-left"></i> ${t('quiz-back-menu') || 'Volver al Menú'}
+                </button>
+            </div>
+        </div>
+    `;
+
+    saveQuizResult();
+}
+
+window.retryQuiz = function () {
+    if (!currentMode) {
+        showMainMenu();
+        return;
+    }
+
+    // Reset core temp variables but keep mode and filtering parameters intact
+    score = 0;
+    currentQuestionIndex = 0;
+    isChecking = false;
+
+    const container = document.getElementById('quizInterface');
+    const resultsContainer = document.getElementById('quizResultsCard');
+    if (resultsContainer) resultsContainer.style.display = 'none';
+
+    // Restore display of core UI elements inside quizInterface
+    // proceedStart will handle block/flex/none as needed for specific modes
+    Array.from(container.children).forEach(child => {
+        if (child.id !== 'quizResultsCard') {
+            child.style.display = ''; // Clear inline display so CSS handles it
+        }
+    });
+
+    // Reset feedback and input
+    const feedback = document.getElementById('quizFeedback');
+    if (feedback) {
+        feedback.innerHTML = '';
+        feedback.classList.add('hidden');
+    }
+    const input = document.getElementById('quizInput');
+    if (input) input.value = '';
+
+    // Inherit the time attack value if it was active
+    if (currentMode === 'timeattack' && timeLeft > 0) {
+        const previousDuration = timeLeft > 0 ? timeLeft : 60;
+        proceedStart('todos');
+        const pretendBtn = document.querySelector('#timeAttackConfigBar .mk-btn[data-time="' + previousDuration + '"]');
+        if (pretendBtn) changeTimeAttackDuration(previousDuration, pretendBtn);
+    } else {
+        proceedStart('todos');
+    }
+}
+
+async function saveQuizResult() {
+    const userStr = localStorage.getItem('verbmaster_user');
+    if (!userStr) return;
+
+    let user;
+    try {
+        user = JSON.parse(decodeURIComponent(atob(userStr)));
+    } catch (e) {
+        try { user = JSON.parse(userStr); } catch (err) { return; }
+    }
+
+    if (!user) return;
+
+    // Boundless modes support
+    let totalQuestions = quizVerbs.length;
+    if (currentMode === 'timeattack' || currentMode === 'supervivencia') {
+        totalQuestions = currentQuestionIndex > 0 ? currentQuestionIndex : 1;
+    }
+
+    // Percentage-based pass/fail (60% to pass)
+    const percentage = totalQuestions > 0 ? score / totalQuestions : 0;
+    const passed = percentage >= 0.6;
+    const scoreStr = `${score}/${totalQuestions}`;
+
+    // Mode label
+    const modeLabels = {
+        formas: 'Formas Verbales',
+        completar: 'Completar el texto',
+        arrastrar: 'Arrastrar para aprender',
+        flashcards: 'Flashcards',
+        supervivencia: 'Supervivencia',
+        timeattack: 'Time Attack'
+    };
+    const modeLabel = modeLabels[currentMode] || 'Verbos';
+
+    const record = {
+        date: new Date().toISOString(),
+        type: modeLabel,
+        score: scoreStr,
+        status: passed ? 'Aprobado' : 'Reprobado'
+    };
+
+    // Save to local history (user-specifc key)
+    const historyKey = `quizHistory_${user.Id || user.id}`;
+    const history = JSON.parse(localStorage.getItem(historyKey)) || [];
+    history.unshift(record);
+    const updatedHistory = history.slice(0, 50);
+    localStorage.setItem(historyKey, JSON.stringify(updatedHistory));
+
+    // --- Compute streak from history (consecutive unique days, ending today OR yesterday) ---
+    // This algorithm correctly handles the case where the user hasn't done a quiz
+    // today but has an active streak from yesterday — the streak remains alive.
+    const uniqueDays = [...new Set(
+        updatedHistory.map(h => new Date(h.date).toDateString())
+    )].sort((a, b) => new Date(b) - new Date(a)); // newest first
+
+    let streak = 0;
+    const today = new Date();
+    const todayStr = today.toDateString();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+    const yesterdayStr = yesterday.toDateString();
+
+    if (uniqueDays.length > 0) {
+        const mostRecentDay = uniqueDays[0];
+
+        // Streak is only valid if the most recent quiz was today or yesterday
+        if (mostRecentDay === todayStr || mostRecentDay === yesterdayStr) {
+            // Determine the starting reference date for counting backwards
+            const startDate = new Date(mostRecentDay);
+
+            for (let i = 0; i < uniqueDays.length; i++) {
+                const expected = new Date(startDate);
+                expected.setDate(startDate.getDate() - i);
+                if (uniqueDays[i] === expected.toDateString()) {
+                    streak++;
+                } else {
+                    break; // Gap found — streak ends
+                }
+            }
+        }
+        // If most recent quiz was 2+ days ago, streak = 0 (already initialized)
+    }
+
+    console.log(`Streak calculated from history: ${streak} day(s). Days with quizzes: [${uniqueDays.slice(0, 5).join(', ')}]`);
+
+    // --- Update user in localStorage immediately ---
+    user.Streak = streak;
+    user.streak = streak;
+    user.ExamsTaken = (user.ExamsTaken || user.examsTaken || 0) + 1;
+    user.VerbsLearned = (user.VerbsLearned || user.verbsLearned || 0) + score;
+    const obfuscatedLocal = btoa(encodeURIComponent(JSON.stringify(user)));
+    localStorage.setItem('verbmaster_user', obfuscatedLocal);
+
+    // --- Sync Stats and History with Backend ---
+    const cfg = window.VERBMASTER_API;
+    if (cfg && !cfg.shouldTryBackend) return;
+    try {
+        const sqlBase = (cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api';
+        const token = user.Token || user.token || '';
+        // 1. Save Result in History
+        await fetch(`${sqlBase}/History`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                UserId: user.Id || user.id,
+                Type: modeLabel,
+                Score: scoreStr,
+                Status: passed ? 'Aprobado' : 'Reprobado',
+                Date: new Date().toISOString()
+            })
+        });
+
+        // 2. Update Stats — send computed streak directly to backend for persistence
+        const statsResponse = await fetch(`${sqlBase}/Auth/update-stats`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                Id: user.Id || user.id,
+                VerbsLearned: user.VerbsLearned,
+                ExamsTakenIncrement: 1,
+                Streak: streak // Send computed streak directly
+            })
+        });
+
+        if (statsResponse.ok) {
+            const updatedUser = await statsResponse.json();
+            // Preserve token from original user because backend update-stats might not return it
+            updatedUser.Token = token;
+            // Ensure streak is the locally-computed value (most accurate)
+            updatedUser.Streak = streak;
+            const obfuscatedUpdated = btoa(encodeURIComponent(JSON.stringify(updatedUser)));
+            localStorage.setItem('verbmaster_user', obfuscatedUpdated);
+            console.log('Stats and History synced with backend. Streak:', streak);
+        }
+    } catch (e) {
+        console.error('Backend sync failed — local data preserved:', e);
+    }
+}
+
+function getFeedbackMessage(score, total) {
+    const percentage = score / total;
+    if (currentLang === 'es') {
+        if (percentage === 1) return "¡Excelente! Eres un maestro de los verbos.";
+        if (percentage >= 0.7) return "¡Muy bien! Sigue practicando.";
+        return "Necesitas estudiar más. ¡Tú podrás!";
+    } else {
+        if (percentage === 1) return "Excellent! You are a verb master.";
+        if (percentage >= 0.7) return "Very well! Keep practicing.";
+        return "You need to study more. You can do it!";
+    }
+}
+
+// Event Listeners
+document.getElementById('checkBtn').addEventListener('click', checkAnswer);
+document.getElementById('answerInput').addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') checkAnswer();
+});
+
+// Prevent typing numbers in the input field entirely
+const answerInputField = document.getElementById('answerInput');
+if (answerInputField) {
+    answerInputField.addEventListener('input', function (e) {
+        // Remove any digits that were pasted or typed
+        if (/\d/.test(this.value)) {
+            this.value = this.value.replace(/\d/g, '');
+
+            // Optional: Show a quick temporary tooltip/feedback
+            const feedback = document.getElementById('feedback');
+            if (feedback && !isChecking) {
+                feedback.innerHTML = `<span style="color: #e53e3e; font-size: 14px;">⚠️ ${currentLang === 'es' ? 'No se permiten números' : 'Numbers are not allowed'}</span>`;
+                setTimeout(() => {
+                    if (!isChecking && feedback.innerHTML.includes(currentLang === 'es' ? 'No se permiten números' : 'Numbers are not allowed')) {
+                        feedback.innerHTML = '';
+                    }
+                }, 2000);
+            }
+        }
+    });
+}
+
+// Load verbs on start
+loadQuizVerbs();
+loadAllSentences();
+
+// Global Dark Mode Check
+// Global Dark Mode Logic
+document.addEventListener('DOMContentLoaded', () => {
+    initDarkMode();
+});
+
+function initDarkMode() {
+    const toggleBtn = document.getElementById('darkModeToggle');
+    const body = document.body;
+
+    const applyTheme = (isDark) => {
+        if (isDark) {
+            body.classList.add('dark-mode');
+        } else {
+            body.classList.remove('dark-mode');
+        }
+        if (toggleBtn) updateIcon(isDark, toggleBtn);
+    };
+
+    // Initial check
+    applyTheme(localStorage.getItem('darkMode') === 'true');
+
+    // Toggle Button Logic
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', () => {
+            const isDark = !body.classList.contains('dark-mode');
+            localStorage.setItem('darkMode', isDark);
+            applyTheme(isDark);
+        });
+    }
+
+    // Synchronize across tabs
+    window.addEventListener('storage', (e) => {
+        if (e.key === 'darkMode') {
+            applyTheme(e.newValue === 'true');
+        }
+    });
+}
+
+function updateIcon(isDark, btn) {
+    if (!btn) return;
+    const icon = btn.querySelector('i');
+    if (icon) {
+        if (isDark) {
+            icon.classList.remove('fa-moon');
+            icon.classList.add('fa-sun');
+        } else {
+            icon.classList.remove('fa-sun');
+            icon.classList.add('fa-moon');
+        }
+    }
+}
+// Scroll-based Header Logic for Quiz
+window.addEventListener('scroll', () => {
+    const header = document.querySelector('.header');
+    if (header) {
+        if (window.scrollY > 100) {
+            header.classList.add('scrolled');
+        } else {
+            header.classList.remove('scrolled');
+        }
+    }
+});
+
+// --- Navigation Guard ---
+// Protects the user from leaving the page accidentally while a quiz is active via the top Nav Header
+document.addEventListener('DOMContentLoaded', () => {
+    document.body.addEventListener('click', (e) => {
+        // Find if they clicked an anchor tag OR a button inside the nav header
+        const targetLink = e.target.closest('a');
+        const targetBtn = e.target.closest('button');
+
+        let shouldIntercept = false;
+
+        if (targetLink && targetLink.href && !targetLink.href.includes('#')) {
+            shouldIntercept = true;
+        }
+
+        // Intercept logout button or any other nav header button (excluding dark mode)
+        if (targetBtn && targetBtn.closest('.nav-header-slim') && targetBtn.id !== 'darkModeToggle') {
+            shouldIntercept = true;
+        }
+
+        if (shouldIntercept) {
+            const quizInterface = document.getElementById('quizInterface');
+            if (quizInterface && !quizInterface.classList.contains('hidden')) {
+                // Ignore if it's already at results screen
+                const qContainer = document.getElementById('questionContainer');
+                if (qContainer && qContainer.innerHTML.includes('quiz-final-score')) return;
+
+                const confirmExit = confirm(currentLang === 'es' ?
+                    "⚠️ ¿Estás seguro de que deseas salir del examen en curso?\nTu progreso actual se pausará y guardará automáticamente." :
+                    "⚠️ Are you sure you want to exit the current exam?\nYour current progress will be paused and saved automatically.");
+                if (!confirmExit) {
+                    e.preventDefault(); // Stop navigation
+                    e.stopPropagation(); // Stop onclick functions like logout()
+                } else {
+                    saveQuizState(); // Explicitly save before leaving
+                }
+            }
+        }
+    }, true); // Use capture phase to intercept before inline onclicks
+});

@@ -1,0 +1,14 @@
+bin/
+obj/
+.vs/
+*.user
+*.log
+.env
+.env*
+appsettings.Local.json
+appsettings.Development.local.json
+appsettings.Production.json
+secrets.json
+*.pfx
+*.pem
+*.key

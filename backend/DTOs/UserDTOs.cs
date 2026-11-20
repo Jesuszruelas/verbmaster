@@ -1,0 +1,47 @@
+namespace VerbMaster.DTOs
+{
+    public class UserRegisterDTO
+    {
+        public string Name { get; set; } = null!;
+        public string Email { get; set; } = null!;
+        public string Password { get; set; } = null!;
+        public string? SchoolRole { get; set; }
+    }
+
+    public class LoginDTO
+    {
+        public string Email { get; set; } = null!;
+        public string Password { get; set; } = null!;
+    }
+
+    public class UserResponseDTO
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = null!;
+        public string Email { get; set; } = null!;
+        public string Role { get; set; } = "User";
+        public string Token { get; set; } = null!;
+        public int VerbsLearned { get; set; }
+        public int Streak { get; set; }
+        public int ExamsTaken { get; set; }
+        public string? ProfilePicture { get; set; }
+        
+        // Extended
+        public string? SchoolRole { get; set; }
+        public bool DarkMode { get; set; }
+        public string? TeacherConfigData { get; set; }
+        public DateTime? LastActivity { get; set; }
+    }
+
+    public class UpdateProfileDTO
+    {
+        public string? Name { get; set; }
+        public string? Email { get; set; }
+        public string? ProfilePicture { get; set; }
+        
+        // Extended
+        public string? SchoolRole { get; set; }
+        public bool? DarkMode { get; set; }
+        public string? TeacherConfigData { get; set; }
+    }
+}
