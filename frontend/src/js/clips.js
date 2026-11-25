@@ -215,7 +215,25 @@
 
   function updateProgressBadge() {
     const el = document.getElementById('clipsProgressCount');
-    if (el) el.textContent = `${completedIds.size} / ${CLIPS.length} completados`;
+    if (el) el.textContent = `${completedIds.size} / ${CLIPS.length}`;
+  }
+
+  let bufferSafetyTimer = null;
+  function showBufferOverlay(show) {
+    const status = document.getElementById('clipBufferStatus');
+    if (!status) return;
+    if (bufferSafetyTimer) {
+      clearTimeout(bufferSafetyTimer);
+      bufferSafetyTimer = null;
+    }
+    if (show) {
+      status.style.display = 'flex';
+      bufferSafetyTimer = setTimeout(() => {
+        status.style.display = 'none';
+      }, 4000);
+    } else {
+      status.style.display = 'none';
+    }
   }
 
   function getFilteredClips() {
@@ -240,22 +258,25 @@
     const clip = getActiveClip();
     if (!video || !clip) return;
 
-    const status = document.getElementById('clipBufferStatus');
-    if (status) status.style.display = 'flex';
+    const fallbackBox = document.getElementById('clipVideoFallback');
+    if (fallbackBox) fallbackBox.style.display = 'none';
 
     const seekAndPlay = () => {
       try {
         video.playbackRate = playbackRate;
-        video.currentTime = clip.start;
+        if (Math.abs(video.currentTime - clip.start) > 0.6 || video.currentTime >= clip.end - 0.2) {
+          video.currentTime = clip.start;
+        }
         const playPromise = video.play();
         if (playPromise && typeof playPromise.catch === 'function') {
-          playPromise.catch(() => {
-            if (status) status.style.display = 'none';
-          });
+          playPromise.catch(() => showBufferOverlay(false));
         }
-      } catch { }
+      } catch {
+        showBufferOverlay(false);
+      }
     };
 
+    showBufferOverlay(true);
     if (video.readyState >= 1) {
       seekAndPlay();
     } else {
@@ -393,18 +414,33 @@
       });
     }
 
+    const fallbackBox = document.getElementById('clipVideoFallback');
+    if (fallbackBox) fallbackBox.style.display = 'none';
+    showBufferOverlay(false);
+
     const expectedSrc = clip.videoUrl;
     if (!video.getAttribute('data-loaded-src') || video.getAttribute('data-loaded-src') !== expectedSrc) {
       video.setAttribute('data-loaded-src', expectedSrc);
-      video.src = `${expectedSrc}#t=${clip.start},${clip.end}`;
+      video.src = expectedSrc;
+      video.addEventListener(
+        'loadedmetadata',
+        () => {
+          try {
+            video.currentTime = clip.start;
+          } catch { }
+          showBufferOverlay(false);
+          if (autoPlay) playFragment();
+        },
+        { once: true }
+      );
       video.load();
     } else {
       try {
+        video.pause();
         video.currentTime = clip.start;
       } catch { }
+      if (autoPlay) playFragment();
     }
-
-    if (autoPlay) playFragment();
   }
 
   function checkClipAnswer(rawAnswer) {
@@ -502,17 +538,18 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     const video = document.getElementById('clipVideoPlayer');
-    const bufferEl = document.getElementById('clipBufferStatus');
+    const fallbackBox = document.getElementById('clipVideoFallback');
 
     if (video) {
       video.addEventListener('waiting', () => {
-        if (bufferEl) bufferEl.style.display = 'flex';
+        if (!video.paused) showBufferOverlay(true);
       });
-      video.addEventListener('playing', () => {
-        if (bufferEl) bufferEl.style.display = 'none';
+      ['loadedmetadata', 'loadeddata', 'canplay', 'canplaythrough', 'seeked', 'playing', 'pause', 'ended'].forEach((evt) => {
+        video.addEventListener(evt, () => showBufferOverlay(false));
       });
-      video.addEventListener('canplay', () => {
-        if (bufferEl) bufferEl.style.display = 'none';
+      video.addEventListener('error', () => {
+        showBufferOverlay(false);
+        if (fallbackBox) fallbackBox.style.display = 'block';
       });
       video.addEventListener('timeupdate', () => {
         const clip = getActiveClip();
@@ -521,6 +558,14 @@
         }
       });
     }
+
+    document.getElementById('clipFallbackRetryBtn')?.addEventListener('click', () => {
+      if (!video) return;
+      if (fallbackBox) fallbackBox.style.display = 'none';
+      video.removeAttribute('data-loaded-src');
+      loadSelectedClip(true);
+    });
+    document.getElementById('clipFallbackAudioBtn')?.addEventListener('click', speakFullPhrase);
 
     document.querySelectorAll('[data-clip-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {

@@ -6332,12 +6332,130 @@ body.dark-mode .clip-feedback-err { color: #fca5a5; }
 body.dark-mode .clip-feedback-warn { color: #fcd34d; }
 body.dark-mode .clip-feedback-info { color: #7dd3fc; }
 
+.clips-hero-header {
+	padding: 108px 20px 52px;
+}
+
 @media (max-width: 960px) {
 	.clips-grid-layout,
 	.clip-exercise-grid {
 		grid-template-columns: 1fr;
 	}
+	.clip-stage-panel {
+		order: -1;
+	}
+	.clip-playlist-panel {
+		order: 2;
+	}
 	.clip-playlist-scroll {
-		max-height: 240px;
+		flex-direction: row;
+		overflow-x: auto;
+		max-height: none;
+		gap: 10px;
+		scroll-snap-type: x mandatory;
+		padding-bottom: 4px;
+	}
+	.clip-list-item {
+		min-width: 220px;
+		max-width: 245px;
+		flex-shrink: 0;
+		scroll-snap-align: start;
+	}
+}
+
+/* ==========================================================================
+   GLOBAL MOBILE-FIRST POLISH & TOUCH ERGONOMICS
+   ========================================================================== */
+html, body {
+	overflow-x: clip;
+	max-width: 100%;
+}
+
+@media (max-width: 768px) {
+	input, textarea, select {
+		font-size: 16px !important;
+	}
+
+	.clips-hero-header {
+		padding: 88px 14px 40px;
+	}
+	.clips-hero-header h1 {
+		font-size: 24px !important;
+	}
+	.clips-hero-header p {
+		font-size: 13.5px !important;
+	}
+}
+
+@media (max-width: 576px) {
+	.header {
+		padding: 54px 10px 16px !important;
+	}
+	.header-spacer {
+		height: 222px !important;
+	}
+	.header-buttons {
+		gap: 6px !important;
+		margin-bottom: 10px !important;
+	}
+	.btn-header {
+		padding: 8px 13px !important;
+		font-size: 12px !important;
+		min-height: 36px;
+	}
+	.hero-cat-mascot {
+		width: 62px;
+		height: 62px;
+		right: -4px;
+		bottom: -6px;
+	}
+	.hero-cat-badge-tag {
+		display: none;
+	}
+	.nav-slim-left-group {
+		gap: 6px;
+	}
+	.clips-workspace {
+		padding: 0 12px;
+		margin-top: -18px;
+	}
+	.clips-filter-bar {
+		justify-content: flex-start;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		padding-bottom: 4px;
+		scrollbar-width: none;
+	}
+	.clips-filter-bar::-webkit-scrollbar {
+		display: none;
+	}
+	.clip-filter-pill {
+		flex-shrink: 0;
+		padding: 7px 12px;
+		font-size: 12px;
+	}
+	.clip-playlist-panel,
+	.clip-stage-panel {
+		padding: 14px 12px;
+		border-radius: 18px;
+	}
+	.clip-stage-header h2 {
+		font-size: 17px !important;
+	}
+	.clip-write-form {
+		flex-direction: column;
+	}
+	.clip-write-form button {
+		width: 100%;
+	}
+	.clip-phonetic-row {
+		grid-template-columns: 1fr;
+	}
+	.quiz-options-grid {
+		grid-template-columns: 1fr !important;
+	}
+	.dict-modal-content {
+		max-height: 90vh;
+		padding: 18px 14px;
 	}
 }
