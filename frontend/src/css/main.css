@@ -42,7 +42,7 @@ body {
 	right: 0;
 	background: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%);
 	z-index: 1000;
-	transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s cubic-bezier(0.25, 0.1, 0.25, 1), background-color 0.2s cubic-bezier(0.25, 0.1, 0.25, 1);
+	transition: height 0.25s cubic-bezier(0.16, 1, 0.3, 1), padding 0.25s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s cubic-bezier(0.25, 0.1, 0.25, 1), background-color 0.2s cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 0.2s ease;
 	height: 270px;
 	/* Compacted height */
 	/* Increased height to comfortably hold all content without clipping */
@@ -52,7 +52,7 @@ body {
 	/* Move buttons to the top */
 	/* Center to prevent upward clipping */
 	align-items: center;
-	will-change: height, padding, background;
+	will-change: auto;
 }
 
 .header::after {
@@ -5867,11 +5867,11 @@ body.dark-mode .cat-input {
 
 @media (max-width: 768px) {
 	.cat-ai-wrap-home {
-		top: 8px;
-		left: 8px;
+		top: calc(16px + var(--vm-safe-top));
+		left: 12px;
 	}
 	.header.scrolled .cat-ai-wrap-home {
-		top: 10px;
+		top: calc(16px + var(--vm-safe-top));
 	}
 	.cat-ai-launcher {
 		padding: 3px 9px 3px 5px !important;
@@ -6764,17 +6764,49 @@ a,
 	/* Ensure slim header & standalone PWA top bars clear iPhone notch / Dynamic Island cleanly */
 	.nav-header-slim {
 		height: auto !important;
-		min-height: calc(56px + var(--vm-safe-top)) !important;
-		padding: calc(10px + var(--vm-safe-top)) 12px 10px !important;
+		min-height: calc(60px + var(--vm-safe-top)) !important;
+		padding: calc(14px + var(--vm-safe-top)) 12px 10px !important;
 		box-sizing: border-box !important;
 	}
 
 	.profile-page .header-spacer {
-		height: calc(76px + var(--vm-safe-top)) !important;
+		height: calc(80px + var(--vm-safe-top)) !important;
 	}
 
 	.page-header-blue {
-		padding-top: calc(78px + var(--vm-safe-top)) !important;
+		padding-top: calc(82px + var(--vm-safe-top)) !important;
+	}
+
+	/* Keep header pills, badges & avatar crisp on iOS Retina (avoid nested backdrop-filter raster blur) */
+	.header .glass-pill,
+	.nav-header-slim .glass-pill,
+	.header .cat-ai-launcher,
+	.nav-header-slim .cat-ai-launcher,
+	.header .hero-card-glass,
+	.header.scrolled {
+		backdrop-filter: none !important;
+		-webkit-backdrop-filter: none !important;
+	}
+
+	.header .glass-pill,
+	.nav-header-slim .glass-pill,
+	.header .cat-ai-launcher,
+	.nav-header-slim .cat-ai-launcher {
+		background: rgba(255, 255, 255, 0.16) !important;
+		border: 1px solid rgba(255, 255, 255, 0.24) !important;
+		box-shadow: 0 2px 10px rgba(0, 0, 0, 0.14);
+	}
+
+	.header .hero-card-glass {
+		background: rgba(255, 255, 255, 0.12) !important;
+	}
+
+	.header.scrolled {
+		background: #0d3a67 !important;
+	}
+
+	body.dark-mode .header.scrolled {
+		background: #072a4d !important;
 	}
 
 	.nav-header-slim .glass-pill-icon {
@@ -6814,23 +6846,23 @@ a,
 	}
 
 	.header {
-		padding: calc(64px + var(--vm-safe-top)) 12px 16px !important;
-		min-height: calc(162px + var(--vm-safe-top)) !important;
+		padding: calc(70px + var(--vm-safe-top)) 12px 16px !important;
+		min-height: calc(168px + var(--vm-safe-top)) !important;
 	}
 
 	.header-spacer {
-		height: calc(174px + var(--vm-safe-top)) !important;
+		height: calc(180px + var(--vm-safe-top)) !important;
 	}
 
 	.header>div[style*="position: absolute"],
 	.header.scrolled>div[style*="position: absolute"] {
-		top: calc(12px + var(--vm-safe-top)) !important;
+		top: calc(16px + var(--vm-safe-top)) !important;
 		right: 12px !important;
 	}
 
 	.header.scrolled {
-		height: calc(62px + var(--vm-safe-top)) !important;
-		min-height: calc(62px + var(--vm-safe-top)) !important;
+		height: calc(66px + var(--vm-safe-top)) !important;
+		min-height: calc(66px + var(--vm-safe-top)) !important;
 		padding: var(--vm-safe-top) 12px 0 !important;
 		overflow: hidden !important;
 	}
@@ -7124,7 +7156,7 @@ a,
 
 	.header-notif-dropdown {
 		position: fixed !important;
-		top: calc(58px + env(safe-area-inset-top)) !important;
+		top: calc(64px + var(--vm-safe-top)) !important;
 		left: 10px !important;
 		right: 10px !important;
 		width: auto !important;

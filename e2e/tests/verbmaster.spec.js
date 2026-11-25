@@ -179,6 +179,21 @@ test.describe('VerbMaster Frontend E2E', () => {
       expect(navStyle.rightGap).toBeGreaterThanOrEqual(8);
       expect(navStyle.bottomGap).toBeGreaterThanOrEqual(8);
 
+      const headerCrisp = await page.evaluate(() => {
+        const pill = document.querySelector('.header #darkModeToggle');
+        const mishi = document.getElementById('catAiWrap');
+        const pSt = pill ? getComputedStyle(pill) : null;
+        const mRect = mishi ? mishi.getBoundingClientRect() : null;
+        return {
+          backdropFilter: pSt ? (pSt.backdropFilter || pSt.webkitBackdropFilter || 'none') : '',
+          mishiTop: mRect ? mRect.top : -1,
+          pillTop: pill ? pill.getBoundingClientRect().top : -1,
+        };
+      });
+      expect(headerCrisp.backdropFilter).toBe('none');
+      expect(headerCrisp.mishiTop).toBeGreaterThanOrEqual(14);
+      expect(headerCrisp.pillTop).toBeGreaterThanOrEqual(14);
+
       // Scroll down hides navbar; scroll up reveals it again
       await page.evaluate(() => window.scrollTo(0, 320));
       await page.waitForTimeout(120);
