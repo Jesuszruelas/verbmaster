@@ -31,13 +31,15 @@
         </a>
 
         <div class="user-menu-profile-floating" style="display: flex; align-items: center; gap: 8px;">
-            <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+            <button id="darkModeToggle" class="glass-pill glass-pill-icon" title="Modo Oscuro"
                 style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
                 <i class="fa-solid fa-moon"></i>
             </button>
-            <a href="profile.html" class="glass-pill" title="Mi Perfil"
-                style="text-decoration: none; padding: 6px 14px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;">
-                <i class="fa-solid fa-user"></i> <span id="adminHeaderName">Admin</span>
+            <a href="profile.html" id="adminProfileLink" class="glass-pill glass-pill-icon" title="Mi Perfil"
+                style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; text-decoration: none; overflow: hidden;">
+                <div id="adminAvatarContainer" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+                    <i class="fa-solid fa-user-circle" style="color: white; font-size: 18px;"></i>
+                </div>
             </a>
         </div>
     </div>
@@ -640,7 +642,7 @@
         </div>
     </div>
 
-    <script src="../src/js/admin.js?v=20261125v" charset="utf-8"></script>
+    <script src="../src/js/admin.js?v=20261125ad" charset="utf-8"></script>
   <script src="../src/js/cat-assistant.js?v=20261125y" charset="utf-8"></script>
 </body>
 </html>

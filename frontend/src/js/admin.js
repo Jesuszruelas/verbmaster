@@ -151,8 +151,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const name = user.Name || user.name || 'Administrador';
-    document.getElementById('adminHeaderName').textContent = name;
-    document.getElementById('adminSidebarName').textContent = name;
+    const profileLinkEl = document.getElementById('adminProfileLink');
+    if (profileLinkEl) {
+        profileLinkEl.title = name;
+        profileLinkEl.setAttribute('aria-label', name);
+    }
+    const avatarContainer = document.getElementById('adminAvatarContainer');
+    if (avatarContainer) {
+        const safeAvatarFn = window.VERBMASTER_API && window.VERBMASTER_API.sanitizeAvatarUrl;
+        const avatarImg = safeAvatarFn ? safeAvatarFn(user.ProfilePicture || user.profilePicture) : '';
+        avatarContainer.innerHTML = '';
+        if (avatarImg) {
+            const imgEl = document.createElement('img');
+            imgEl.src = avatarImg;
+            imgEl.alt = 'Avatar';
+            imgEl.style.cssText = 'width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; display: block;';
+            avatarContainer.appendChild(imgEl);
+        } else {
+            const iconEl = document.createElement('i');
+            iconEl.className = 'fa-solid fa-user-circle';
+            iconEl.style.cssText = 'color: white; font-size: 18px;';
+            avatarContainer.appendChild(iconEl);
+        }
+    }
+    const sidebarNameEl = document.getElementById('adminSidebarName');
+    if (sidebarNameEl) sidebarNameEl.textContent = name;
 
     initAdminDarkMode();
 

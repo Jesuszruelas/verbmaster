@@ -2258,6 +2258,35 @@
 
     updateProgressBadge();
     syncClipsProgressFromCloud();
+
+    try {
+      const cfg = window.VERBMASTER_API;
+      const u = cfg && cfg.getSessionUser ? cfg.getSessionUser() : null;
+      const profileLink = document.getElementById('clipsProfileLink');
+      const avatarBox = document.getElementById('clipsAvatarContainer');
+      if (u && profileLink) {
+        const displayName = u.Name || u.name || 'Mi Perfil';
+        profileLink.style.display = 'inline-flex';
+        profileLink.title = displayName;
+        profileLink.setAttribute('aria-label', displayName);
+        if (avatarBox) {
+          const safeSrc = cfg && cfg.sanitizeAvatarUrl ? cfg.sanitizeAvatarUrl(u.ProfilePicture || u.profilePicture) : '';
+          avatarBox.innerHTML = '';
+          if (safeSrc) {
+            const imgEl = document.createElement('img');
+            imgEl.src = safeSrc;
+            imgEl.alt = 'Avatar';
+            imgEl.style.cssText = 'width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; display: block;';
+            avatarBox.appendChild(imgEl);
+          } else {
+            const iconEl = document.createElement('i');
+            iconEl.className = 'fa-solid fa-user-circle';
+            iconEl.style.cssText = 'color: white; font-size: 18px;';
+            avatarBox.appendChild(iconEl);
+          }
+        }
+      }
+    } catch { }
     const counts = {
       todos: CLIPS.length,
       caricaturas: CLIPS.filter((c) => c.category === 'caricatura').length,

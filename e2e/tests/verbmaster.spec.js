@@ -609,6 +609,17 @@ test.describe('VerbMaster Frontend E2E', () => {
 
     await page.goto('/pages/clips.html');
     await expect(page.locator('#clipsProgressCount')).toHaveText('1 / 81');
+    const clipsAvatarCheck = await page.evaluate(() => {
+      const el = document.getElementById('clipsProfileLink');
+      return {
+        visible: Boolean(el && getComputedStyle(el).display !== 'none'),
+        isCircular: Boolean(el?.classList.contains('glass-pill-icon')),
+        text: (el?.textContent || '').trim(),
+      };
+    });
+    expect(clipsAvatarCheck.visible).toBe(true);
+    expect(clipsAvatarCheck.isCircular).toBe(true);
+    expect(clipsAvatarCheck.text).toBe('');
 
     // Select second clip and complete it with its targetVerb via hint + check or quick choice
     const secondItem = page.locator('#clipPlaylist .clip-list-item').nth(1);
@@ -686,5 +697,37 @@ test.describe('VerbMaster Frontend E2E', () => {
 
     expect(pageErrors).toEqual([]);
     expect(loginBody).toEqual({ email: 'usuario@test.com', password: 'Secret123' });
+  });
+
+  test('Admin header renders circular avatar-only profile pill cleanly', async ({ page }) => {
+    await stubBackendApis(page);
+    const adminUser = encodeUser({
+      Id: 1,
+      Name: 'Jesus Admin',
+      Email: 'jesus@verbmaster.com',
+      Role: 'Admin',
+      Token: 'admin-token',
+      ProfilePicture: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+    });
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+    }, adminUser);
+
+    await page.goto('/pages/admin.html');
+    await expect(page.locator('#adminProfileLink')).toBeVisible();
+    const check = await page.evaluate(() => {
+      const link = document.getElementById('adminProfileLink');
+      const img = document.querySelector('#adminAvatarContainer img');
+      return {
+        isCircular: Boolean(link?.classList.contains('glass-pill-icon')),
+        text: (link?.textContent || '').trim(),
+        title: link?.getAttribute('title') || '',
+        hasImg: Boolean(img),
+      };
+    });
+    expect(check.isCircular).toBe(true);
+    expect(check.text).toBe('');
+    expect(check.title).toBe('Jesus Admin');
+    expect(check.hasImg).toBe(true);
   });
 });
