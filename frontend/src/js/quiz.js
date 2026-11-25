@@ -297,17 +297,25 @@ const FALLBACK_VERBS = [
 
 async function loadQuizVerbs() {
     const cfg = window.VERBMASTER_API;
+    let token = '';
+    const userStr = localStorage.getItem('verbmaster_user');
+    if (userStr) {
+        try { token = JSON.parse(decodeURIComponent(atob(userStr))).Token || ''; }
+        catch (e) { try { token = JSON.parse(userStr).Token || ''; } catch (err) { } }
+    }
+
+    // Hydrate from cached verbs first for 0ms startup
+    try {
+        const cached = JSON.parse(localStorage.getItem('verbmaster_verbs_cache_v1') || 'null');
+        if (Array.isArray(cached) && cached.length > 0) {
+            allVerbs = cached.map(v => ({ ...v, nameVerb: v.nameVerb || v.verb }));
+        }
+    } catch { }
+
     try {
         if (cfg && !cfg.shouldTryBackend) throw new Error('Static demo mode');
-        let token = '';
-        const userStr = localStorage.getItem('verbmaster_user');
-        if (userStr) {
-            try { token = JSON.parse(decodeURIComponent(atob(userStr))).Token || ''; }
-            catch (e) { try { token = JSON.parse(userStr).Token || ''; } catch (err) { } }
-        }
-
         const response = await fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/Verbs`, {
-            headers: { 'Authorization': `Bearer ${token}` }
+            headers: token ? { 'Authorization': `Bearer ${token}` } : {}
         });
         if (!response.ok) throw new Error('API error');
         const data = await response.json();
@@ -328,8 +336,10 @@ async function loadQuizVerbs() {
             color: v.color || v.Color
         }));
 
+        try { localStorage.setItem('verbmaster_verbs_cache_v1', JSON.stringify(allVerbs)); } catch { }
         console.log("Verbos cargados desde API:", allVerbs.length);
     } catch (error) {
+        if (allVerbs.length > 0) return;
         console.warn("API no disponible, usando verbos locales:", error.message);
         allVerbs = FALLBACK_VERBS;
         console.log("Verbos cargados (fallback):", allVerbs.length);
@@ -339,18 +349,27 @@ async function loadQuizVerbs() {
 async function loadAllSentences() {
     const cfg = window.VERBMASTER_API;
     try {
+        const cachedSents = JSON.parse(localStorage.getItem('verbmaster_sentences_cache_v1') || 'null');
+        if (Array.isArray(cachedSents) && cachedSents.length > 0) {
+            sentencePool = cachedSents;
+        }
+    } catch { }
+
+    try {
         if (!cfg || cfg.shouldTryBackend) {
             const response = await fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/Sentences/random/50`);
             if (response.ok) {
                 sentencePool = await response.json();
+                try { localStorage.setItem('verbmaster_sentences_cache_v1', JSON.stringify(sentencePool)); } catch { }
                 console.log("Oraciones cargadas:", sentencePool.length);
                 return;
             }
         }
     } catch (e) {
+        if (sentencePool.length > 0) return;
         console.warn("No se pudieron cargar oraciones contextuales desde API.");
     }
-    if (cfg) {
+    if (sentencePool.length === 0 && cfg) {
         sentencePool = cfg.getStoredList('verbmaster_demo_sentences', cfg.DEMO_SENTENCES);
     }
 }

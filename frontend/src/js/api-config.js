@@ -288,4 +288,49 @@
         requestAiExplain,
         fetchDictionaryEntry
     };
+
+    // Performance: preconnect API origins & prefetch internal HTML pages on hover/touch
+    (function setupFastNavigation() {
+        if (typeof document === 'undefined' || !document.head) return;
+
+        [SQL_BASE, NOSQL_BASE].forEach((baseUrl) => {
+            try {
+                const origin = new URL(baseUrl).origin;
+                if (!document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
+                    const pc = document.createElement('link');
+                    pc.rel = 'preconnect';
+                    pc.href = origin;
+                    pc.crossOrigin = 'anonymous';
+                    document.head.appendChild(pc);
+                }
+            } catch { }
+        });
+
+        const prefetched = new Set();
+        const prefetchHref = (anchor) => {
+            if (!anchor || !anchor.href) return;
+            try {
+                const url = new URL(anchor.href, window.location.href);
+                if (url.origin !== window.location.origin) return;
+                if (url.pathname === window.location.pathname && !url.search) return;
+                if (prefetched.has(url.href)) return;
+                prefetched.add(url.href);
+                const link = document.createElement('link');
+                link.rel = 'prefetch';
+                link.as = 'document';
+                link.href = url.href;
+                document.head.appendChild(link);
+            } catch { }
+        };
+
+        document.addEventListener('pointerenter', (e) => {
+            const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (a) prefetchHref(a);
+        }, { capture: true, passive: true });
+
+        document.addEventListener('touchstart', (e) => {
+            const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (a) prefetchHref(a);
+        }, { capture: true, passive: true });
+    })();
 })();

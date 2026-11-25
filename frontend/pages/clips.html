@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clips y Pronunciación - Verb Master</title>
+  <link rel="stylesheet" href="../src/css/main.css?v=20261124j">
+  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261124j">
+  <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <script src="../src/js/api-config.js?v=20261124j" charset="utf-8"></script>
+</head>
+<body>
+  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
+
+  <div class="nav-header-slim">
+    <a href="../index.html" class="glass-pill" style="text-decoration:none; font-weight:500; display:flex; align-items:center; gap:8px;">
+      <i class="fa-solid fa-chevron-left" style="font-size:14px; opacity:0.8; color:white;"></i>
+      <span style="color:white;">Volver</span>
+    </a>
+
+    <div style="display:flex; align-items:center; gap:8px;">
+      <span id="clipsProgressCount" class="glass-pill" style="font-size:12.5px; font-weight:600;">0 / 10 completados</span>
+      <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+        style="cursor:pointer; border:none; width:36px; height:36px; padding:0; justify-content:center; color:white;">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="page-header-blue" style="padding-top:95px; padding-bottom:46px;">
+    <div class="pill-badge" style="margin-bottom:10px;">
+      <i class="fa-solid fa-film"></i> Escenas libres de copyright (CC BY 3.0)
+    </div>
+    <h1 style="color:white; font-size:34px; margin-bottom:8px;">Ejercicios con Video Clips</h1>
+    <p style="color:rgba(255,255,255,0.88); font-size:15.5px; max-width:650px;">
+      Mira fragmentos reales de cine abierto, escucha la pronunciación natural y practica cómo se escucha y escribe cada verbo.
+    </p>
+  </div>
+
+  <div class="clips-workspace">
+    <div class="clips-filter-bar">
+      <button type="button" class="clip-filter-pill active" data-clip-filter="todos">Todos (10)</button>
+      <button type="button" class="clip-filter-pill" data-clip-filter="regulares">Regulares</button>
+      <button type="button" class="clip-filter-pill" data-clip-filter="irregulares">Irregulares</button>
+      <button type="button" class="clip-filter-pill" data-clip-filter="tos">Tears of Steel</button>
+      <button type="button" class="clip-filter-pill" data-clip-filter="sintel">Sintel</button>
+    </div>
+
+    <div class="clips-grid-layout">
+      <!-- Left: Playlist -->
+      <aside class="clip-playlist-panel">
+        <div class="clip-panel-title"><i class="fa-solid fa-clapperboard"></i> Fragmentos disponibles</div>
+        <div id="clipPlaylist" class="clip-playlist-scroll"></div>
+      </aside>
+
+      <!-- Right: Player + Listening & Writing Exercise -->
+      <main class="clip-stage-panel">
+        <div class="clip-stage-header">
+          <div>
+            <h2 id="clipSeriesTitle" style="margin:0; font-size:20px;">Tears of Steel</h2>
+            <span id="clipLicenseBadge" class="clip-license-chip">CC BY 3.0 · Blender Foundation</span>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" id="clipReplayBtn" class="btn-primary-ios" style="padding:8px 14px; font-size:13px;">
+              <i class="fa-solid fa-rotate-right"></i> Reproducir fragmento
+            </button>
+            <button type="button" id="clipNextBtn" class="btn-secondary-ios" style="padding:8px 14px; font-size:13px;">
+              Siguiente <i class="fa-solid fa-forward-step"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="clip-video-shell">
+          <video id="clipVideoPlayer" controls playsinline preload="metadata" crossorigin="anonymous"></video>
+          <div id="clipBufferStatus" class="clip-buffer-overlay" style="display:none;">
+            <i class="fa-solid fa-spinner fa-spin"></i> Cargando fragmento...
+          </div>
+        </div>
+
+        <div class="clip-player-controls">
+          <div class="clip-control-group">
+            <span>Subtítulos:</span>
+            <button type="button" class="clip-mini-pill active" data-sub-mode="both">EN + ES</button>
+            <button type="button" class="clip-mini-pill" data-sub-mode="en">Solo EN</button>
+            <button type="button" class="clip-mini-pill" data-sub-mode="hide">Ocultar (Oído)</button>
+          </div>
+          <div class="clip-control-group">
+            <span>Velocidad:</span>
+            <button type="button" class="clip-mini-pill" data-speed="0.75">0.75x Lento</button>
+            <button type="button" class="clip-mini-pill active" data-speed="1">1.0x Normal</button>
+          </div>
+        </div>
+
+        <div id="clipSubtitleOverlay" class="clip-subtitle-box"></div>
+
+        <!-- Exercise + Pronunciation Grid -->
+        <div class="clip-exercise-grid">
+          <section class="clip-card-box">
+            <h3><i class="fa-solid fa-pen-to-square" style="color:#007AFF;"></i> Escucha y escribe el verbo</h3>
+            <p id="clipGapPrompt" class="clip-gap-sentence"></p>
+            <p id="clipGapEs" class="clip-gap-es"></p>
+
+            <form id="clipExerciseForm" class="clip-write-form">
+              <input type="text" id="clipWriteInput" class="form-input" placeholder="Escribe la palabra exacta..." autocomplete="off" style="flex:1;">
+              <button type="submit" class="btn-primary-ios" style="padding:10px 16px;">Verificar</button>
+              <button type="button" id="clipHintBtn" class="btn-secondary-ios" style="padding:10px 12px;" title="Mostrar primeras letras">Pista</button>
+            </form>
+
+            <div class="clip-quick-label">O selecciona lo que escuchaste:</div>
+            <div id="clipQuickChoices" class="clip-quick-choices"></div>
+            <div id="clipExerciseFeedback" class="clip-feedback" style="display:none;"></div>
+          </section>
+
+          <section class="clip-card-box">
+            <h3><i class="fa-solid fa-volume-high" style="color:#5856d6;"></i> Cómo se escucha y escribe</h3>
+            <div class="clip-phonetic-row">
+              <div class="clip-phonetic-pill">
+                <span>Fonética IPA</span>
+                <strong id="clipIpaValue">/ˈfɒl.oʊ/</strong>
+              </div>
+              <div class="clip-phonetic-pill">
+                <span>Suena aprox.</span>
+                <strong id="clipPhoneticEs">FÓ-lou</strong>
+              </div>
+            </div>
+            <div class="clip-forms-strip">
+              <span>Formas:</span>
+              <strong id="clipFormsValue">follow · followed · followed</strong>
+            </div>
+            <p id="clipSpellingTip" class="clip-spelling-tip"></p>
+
+            <div class="clip-audio-actions">
+              <button type="button" id="clipSpeakWordSlowBtn" class="ai-action-pill"><i class="fa-solid fa-volume-low"></i> Palabra lento</button>
+              <button type="button" id="clipSpeakWordNormalBtn" class="ai-action-pill"><i class="fa-solid fa-volume-high"></i> Palabra normal</button>
+              <button type="button" id="clipSpeakPhraseBtn" class="ai-action-pill"><i class="fa-solid fa-comment-dots"></i> Frase completa</button>
+              <button type="button" id="clipPronounceBtn" class="ai-action-pill"><i class="fa-solid fa-microphone"></i> Repetir con voz</button>
+              <button type="button" id="clipAskMishiBtn" class="ai-action-pill"><i class="fa-solid fa-cat"></i> Preguntar a Mishi</button>
+            </div>
+            <div id="clipMicFeedback" class="clip-feedback" style="display:none; margin-top:10px;"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const btn = document.getElementById('darkModeToggle');
+      const applyTheme = (isDark) => {
+        document.body.classList.toggle('dark-mode', isDark);
+        const icon = btn?.querySelector('i');
+        if (icon) icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+      };
+      applyTheme(localStorage.getItem('darkMode') === 'true');
+      btn?.addEventListener('click', () => {
+        const isDark = !document.body.classList.contains('dark-mode');
+        localStorage.setItem('darkMode', isDark);
+        applyTheme(isDark);
+      });
+    });
+  </script>
+  <script src="../src/js/clips.js?v=20261124j" charset="utf-8"></script>
+  <script src="../src/js/cat-assistant.js?v=20261124j" charset="utf-8"></script>
+</body>
+</html>

@@ -56,31 +56,58 @@ async function loadUserLearnedVerbs() {
     } catch { }
 }
 
+const VERBS_CACHE_KEY = 'verbmaster_verbs_cache_v1';
+
 async function loadVerbs() {
     const user = getMaiAuthUser();
     const token = user ? (user.Token || user.token || '') : '';
     const cfg = window.VERBMASTER_API;
+    const uid = user ? (user.Id || user.id) : null;
 
+    // 1. Instant Stale-While-Revalidate paint from cache (0ms startup)
+    let renderedFromCache = false;
+    try {
+        if (uid) {
+            const cachedLearned = JSON.parse(localStorage.getItem(`verbmaster_learned_${uid}`) || '[]');
+            if (Array.isArray(cachedLearned)) learnedVerbIds = new Set(cachedLearned);
+        }
+        const cachedVerbs = JSON.parse(localStorage.getItem(VERBS_CACHE_KEY) || 'null');
+        if (Array.isArray(cachedVerbs) && cachedVerbs.length > 0) {
+            verbs = cachedVerbs;
+            renderedFromCache = true;
+            renderVerbs();
+        }
+    } catch { }
+
+    // 2. Parallel network refresh (Verbs + LearnedVerbs simultaneously)
     if (!cfg || cfg.shouldTryBackend) {
         try {
-            const response = await fetch(API_URL, {
+            const verbsPromise = fetch(API_URL, {
                 headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+            }).then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
             });
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            const data = await response.json();
-            verbs = mapVerbRows(data);
-            await loadUserLearnedVerbs();
-            renderVerbs();
+
+            const [data] = await Promise.all([verbsPromise, loadUserLearnedVerbs()]);
+            const mapped = mapVerbRows(data);
+            const changed = !renderedFromCache || JSON.stringify(mapped) !== JSON.stringify(verbs);
+            verbs = mapped;
+            try { localStorage.setItem(VERBS_CACHE_KEY, JSON.stringify(mapped)); } catch { }
+            if (changed || uid) renderVerbs();
             return;
         } catch (error) {
             console.warn("Using fallback verbs catalog:", error);
+            if (renderedFromCache) return;
         }
     }
 
-    const demo = cfg ? cfg.getStoredList('verbmaster_demo_verbs', cfg.DEMO_VERBS) : [];
-    verbs = mapVerbRows(demo);
-    await loadUserLearnedVerbs();
-    renderVerbs();
+    if (!renderedFromCache) {
+        const demo = cfg ? cfg.getStoredList('verbmaster_demo_verbs', cfg.DEMO_VERBS) : [];
+        verbs = mapVerbRows(demo);
+        await loadUserLearnedVerbs();
+        renderVerbs();
+    }
 }
 
 let typeFilter = 'regulares';
@@ -187,17 +214,19 @@ function renderVerbs() {
     renderPagination(totalPages);
 }
 
-// Scroll-based Header Logic
+// Scroll-based Header Logic (rAF-throttled, passive)
+let __scrollTicking = false;
 window.addEventListener('scroll', () => {
-    const header = document.querySelector('.header');
-    if (header) {
-        if (window.scrollY > 100) {
-            header.classList.add('scrolled');
-        } else {
-            header.classList.remove('scrolled');
+    if (__scrollTicking) return;
+    __scrollTicking = true;
+    window.requestAnimationFrame(() => {
+        const header = document.querySelector('.header');
+        if (header) {
+            header.classList.toggle('scrolled', window.scrollY > 100);
         }
-    }
-});
+        __scrollTicking = false;
+    });
+}, { passive: true });
 
 function renderPagination(totalPages) {
     const paginationContainer = document.getElementById('pagination');
