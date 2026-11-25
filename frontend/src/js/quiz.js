@@ -26,6 +26,34 @@ function quizEsc(str) {
         .replace(/'/g, '&#39;');
 }
 
+let __edgeFlashTimer = null;
+function triggerScreenEdgeFlash(kind) {
+    let overlay = document.getElementById('quizScreenEdgeFlash');
+    if (!overlay && document.body) {
+        overlay = document.createElement('div');
+        overlay.id = 'quizScreenEdgeFlash';
+        overlay.className = 'quiz-screen-edge-flash';
+        overlay.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(overlay);
+    }
+    if (!overlay) return;
+
+    overlay.classList.remove('is-correct', 'is-incorrect');
+    void overlay.offsetWidth;
+    overlay.classList.add(kind === 'correct' ? 'is-correct' : 'is-incorrect');
+
+    if (__edgeFlashTimer) clearTimeout(__edgeFlashTimer);
+    __edgeFlashTimer = setTimeout(() => {
+        overlay.classList.remove('is-correct', 'is-incorrect');
+    }, 1150);
+}
+
+function clearScreenEdgeFlash() {
+    if (__edgeFlashTimer) clearTimeout(__edgeFlashTimer);
+    const overlay = document.getElementById('quizScreenEdgeFlash');
+    if (overlay) overlay.classList.remove('is-correct', 'is-incorrect');
+}
+
 // SpeechSynthesis for quizzes
 let quizEnglishVoice = null;
 let quizSpanishVoice = null;
@@ -906,7 +934,7 @@ function checkAnswer() {
 
     // Validate no numbers (only letters, spaces, and basic punctuation for sentences)
     if (/\d/.test(input)) {
-        feedback.innerHTML = `<span class="feedback-incorrect">⚠️ ${currentLang === 'es' ? 'Solo se permiten letras, no números.' : 'Only letters are allowed, no numbers.'}</span>`;
+        feedback.innerHTML = `<span class="feedback-incorrect">${currentLang === 'es' ? 'Solo se permiten letras, no números.' : 'Only letters are allowed, no numbers.'}</span>`;
         feedback.className = "quiz-feedback feedback-incorrect";
         container.classList.add('incorrect-shake');
         setTimeout(() => container.classList.remove('incorrect-shake'), 500);
@@ -935,15 +963,17 @@ function checkAnswer() {
 
     if (isCorrectAnswer) {
         score++;
-        feedback.innerHTML = `<span class="feedback-correct">✨ ${t('quiz-correct')}</span>`;
-        feedback.className = "quiz-feedback feedback-correct";
+        feedback.innerHTML = '';
+        feedback.className = "quiz-feedback";
+        triggerScreenEdgeFlash('correct');
         container.classList.add('correct-bounce');
         if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('correct');
         playQuizAudio(correctAnswer); // Speak the correct answer
     } else {
         const displayCorrect = currentQuestion.correctAnswer;
-        feedback.innerHTML = `<span class="feedback-incorrect">❌ ${t('quiz-incorrect')} <strong>${quizEsc(displayCorrect)}</strong></span>`;
+        feedback.innerHTML = `<span class="feedback-incorrect">${currentLang === 'es' ? 'Respuesta correcta:' : 'Correct answer:'} <strong>${quizEsc(displayCorrect)}</strong></span>`;
         feedback.className = "quiz-feedback feedback-incorrect";
+        triggerScreenEdgeFlash('incorrect');
         container.classList.add('incorrect-shake');
         if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('incorrect');
         playQuizAudio(displayCorrect); // Speak the correct answer anyway
@@ -1313,11 +1343,15 @@ function checkArrastrarResult() {
     const allCorrect = matchesMade === slots.length;
 
     if (allCorrect) {
-        feedback.innerHTML = `<span class="feedback-correct">✨ ${currentLang === 'es' ? '¡Excelente! Todos correctos.' : 'Excellent! All correct.'}</span>`;
+        feedback.innerHTML = '';
+        feedback.className = 'quiz-feedback';
+        triggerScreenEdgeFlash('correct');
         container.classList.add('correct-bounce');
         if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('correct');
     } else {
-        feedback.innerHTML = `<span class="feedback-incorrect">❌ ${currentLang === 'es' ? `Tuviste ${matchesMade} correctos de ${slots.length}.` : `You got ${matchesMade} correct out of ${slots.length}.`}</span>`;
+        feedback.innerHTML = `<span class="feedback-incorrect">${currentLang === 'es' ? `${matchesMade} de ${slots.length} correctos` : `${matchesMade} of ${slots.length} correct`}</span>`;
+        feedback.className = 'quiz-feedback feedback-incorrect';
+        triggerScreenEdgeFlash('incorrect');
         container.classList.add('incorrect-shake');
         if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('incorrect');
     }
@@ -1696,7 +1730,7 @@ if (answerInputField) {
             // Optional: Show a quick temporary tooltip/feedback
             const feedback = document.getElementById('feedback');
             if (feedback && !isChecking) {
-                feedback.innerHTML = `<span style="color: #e53e3e; font-size: 14px;">⚠️ ${currentLang === 'es' ? 'No se permiten números' : 'Numbers are not allowed'}</span>`;
+                feedback.innerHTML = `<span style="color: #e53e3e; font-size: 14px;">${currentLang === 'es' ? 'No se permiten números' : 'Numbers are not allowed'}</span>`;
                 setTimeout(() => {
                     if (!isChecking && feedback.innerHTML.includes(currentLang === 'es' ? 'No se permiten números' : 'Numbers are not allowed')) {
                         feedback.innerHTML = '';

@@ -124,10 +124,12 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(colors.bg).not.toBe(colors.fg);
     expect(colors.bg).not.toBe('rgb(255, 255, 255)');
 
-    // Close modal and verify floating Liquid Glass capsule navbar stays fixed at t=0 and navigates cleanly between Verbos, Clips, and Quizzes
+    // Close modal and ensure scroll is at top before checking resting navbar geometry
     await page.locator('#verbDetailModal .dict-close-btn').click();
     const isMobile = await page.evaluate(() => window.innerWidth <= 768);
     if (isMobile) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForTimeout(300);
       const navStyle = await page.locator('#vmMobileTabBar').evaluate((el) => {
         const st = getComputedStyle(el);
         const r = el.getBoundingClientRect();
@@ -296,5 +298,12 @@ test.describe('VerbMaster Frontend E2E', () => {
       slotTouchAction: getComputedStyle(document.querySelector('.drag-target-slot')).touchAction,
     }));
     expect(layoutCheck.overflow).toBe(false);
+
+    // Check that answering triggers full-screen edge glow without emoji feedback
+    await page.locator('#checkArrastrarBtn').click();
+    await expect(page.locator('#quizScreenEdgeFlash')).toHaveClass(/is-correct|is-incorrect/);
+    const fbText = await page.locator('#feedback').textContent();
+    expect(fbText).not.toContain('✨');
+    expect(fbText).not.toContain('❌');
   });
 });

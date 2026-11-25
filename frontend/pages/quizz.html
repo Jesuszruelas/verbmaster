@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Quizzes</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261125m">
+  <link rel="stylesheet" href="../src/css/main.css?v=20261125n">
   <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125i">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
@@ -460,10 +460,7 @@
         const dropdown = document.getElementById('tenseDropdown');
         if (dropdown) dropdown.classList.remove('show');
 
-        // selectedTense in quiz.js?v=20261125h will be updated by syncQuizTense if needed,
-        // but since they share the global scope now (after fixing the error), 
-        // we can just set it.
-        if (typeof selectedTense !== 'undefined') {
+        // selectedTense in quiz.js?v=20261125n'undefined') {
           selectedTense = tense;
         }
       }
@@ -492,7 +489,7 @@
         window.location.href = '../index.html';
       }
     </script>
-    <script src="../src/js/quiz.js?v=20261125h" charset="utf-8"></script>
+    <script src="../src/js/quiz.js?v=20261125n" charset="utf-8"></script>
     <script>
       // Load verbs immediately (uses fallback if API unavailable)
       loadQuizVerbs();
