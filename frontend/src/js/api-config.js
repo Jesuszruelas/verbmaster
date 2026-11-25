@@ -40,12 +40,7 @@
         { Id: 6, VerbId: 11, VerbName: 'write', VerbLevel: 'intermedio', Sentence: 'She has [GAP] a complete essay.', CorrectWord: 'written', Translation: 'Ella ha escrito un ensayo completo.' }
     ];
 
-    const DEMO_USERS = [
-        { Id: 1, Name: 'Administrador', Email: 'admin@verbmaster.com', Password: 'admin123', Role: 'Admin', SchoolRole: 'Teacher', VerbsLearned: 6, Streak: 3, ExamsTaken: 4, DarkMode: false },
-        { Id: 2, Name: 'Usuario Prueba', Email: 'user@verbmaster.com', Password: 'user123', Role: 'User', SchoolRole: 'Student', VerbsLearned: 2, Streak: 1, ExamsTaken: 2, DarkMode: false },
-        { Id: 3, Name: 'Jesus', Email: 'jesus@gmail.com', Password: '123', Role: 'Admin', SchoolRole: 'Teacher', VerbsLearned: 8, Streak: 2, ExamsTaken: 7, DarkMode: false },
-        { Id: 4, Name: 'Jesus VerbMaster', Email: 'jesus@verbmaster.com', Password: '123', Role: 'Admin', SchoolRole: 'Teacher', VerbsLearned: 8, Streak: 2, ExamsTaken: 7, DarkMode: false }
-    ];
+    const DEMO_USERS = [];
 
     const DEMO_AUDIT_LOGS = [
         { Id: 103, Timestamp: new Date().toISOString(), UserName: 'Jesus (jesus@gmail.com)', Action: 'Added', TableName: 'VerbSentences', Details: 'Oración agregada para el verbo "go"' },
@@ -102,24 +97,6 @@
             if (raw) {
                 const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed)) {
-                    if (key === 'verbmaster_demo_users' && localStorage.getItem('verbmaster_demo_users_v3') !== '1') {
-                        const seedMap = {
-                            'admin@verbmaster.com': 'admin123',
-                            'user@verbmaster.com': 'user123',
-                            'jesus@gmail.com': '123',
-                            'jesus@verbmaster.com': '123'
-                        };
-                        parsed.forEach(u => {
-                            const email = (u.Email || u.email || '').toLowerCase();
-                            if (seedMap[email]) u.Password = seedMap[email];
-                        });
-                        (defaults || []).forEach(d => {
-                            const exists = parsed.some(u => (u.Email || u.email || '').toLowerCase() === d.Email.toLowerCase());
-                            if (!exists) parsed.push(JSON.parse(JSON.stringify(d)));
-                        });
-                        localStorage.setItem(key, JSON.stringify(parsed));
-                        localStorage.setItem('verbmaster_demo_users_v3', '1');
-                    }
                     return parsed;
                 }
             }
@@ -127,7 +104,6 @@
         const seeded = JSON.parse(JSON.stringify(defaults || []));
         try {
             localStorage.setItem(key, JSON.stringify(seeded));
-            if (key === 'verbmaster_demo_users') localStorage.setItem('verbmaster_demo_users_v3', '1');
         } catch { }
         return seeded;
     }

@@ -11,7 +11,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../src/js/translations.js?v=20261124c" charset="utf-8"></script>
-    <script src="../src/js/api-config.js?v=20261124c" charset="utf-8"></script>
+    <script src="../src/js/api-config.js?v=20261124h" charset="utf-8"></script>
 </head>
 
 <body class="profile-page">
@@ -283,6 +283,26 @@
                             <span class="slider"></span>
                         </label>
                     </div>
+                </div>
+
+                <div class="settings-group">
+                    <h3>Seguridad de la Cuenta</h3>
+                    <form id="changePasswordForm" style="display:flex; flex-direction:column; gap:12px; max-width:420px; margin-top:8px;">
+                        <div>
+                            <label class="form-label" for="currentPasswordInput" style="font-size:13px; font-weight:600;">Contraseña actual</label>
+                            <input type="password" id="currentPasswordInput" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+                        </div>
+                        <div>
+                            <label class="form-label" for="newPasswordInput" style="font-size:13px; font-weight:600;">Nueva contraseña (mín. 8 caracteres, 1 mayúscula, 1 número)</label>
+                            <input type="password" id="newPasswordInput" class="form-input" placeholder="••••••••" required minlength="8" autocomplete="new-password">
+                        </div>
+                        <div id="changePwdFeedback" style="display:none; font-size:13px; padding:10px 12px; border-radius:10px;"></div>
+                        <div>
+                            <button type="submit" id="btnChangePwd" class="btn-primary-ios" style="padding:10px 18px;">
+                                <i class="fa-solid fa-key"></i> Actualizar contraseña
+                            </button>
+                        </div>
+                    </form>
                 </div>
             </section>
 
@@ -623,7 +643,7 @@
         </div>
     </div>
 
-    <script src="../src/js/profile.js?v=20261124e" charset="utf-8"></script>
+    <script src="../src/js/profile.js?v=20261124h" charset="utf-8"></script>
 
     <style>
         /* Teacher module card grid — prevent overflow */

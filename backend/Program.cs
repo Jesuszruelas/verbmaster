@@ -108,16 +108,19 @@ namespace VerbMaster
                 options.MemoryBufferThreshold = 52428800;
             });
 
-            // CORS (Local dev + Vercel & Railway public hosting)
+            // CORS (Local dev in Development + Vercel & Railway public hosting)
+            var isDevEnv = builder.Environment.IsDevelopment();
             builder.Services.AddCors(options =>
             {
                 options.AddPolicy("AllowStrict", policyBuilder =>
                 {
                     policyBuilder.SetIsOriginAllowed(origin =>
                             string.IsNullOrEmpty(origin) ||
-                            origin == "null" ||
-                            origin.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase) ||
-                            origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase) ||
+                            (isDevEnv && (
+                                origin == "null" ||
+                                origin.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase) ||
+                                origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase)
+                            )) ||
                             origin.EndsWith(".up.railway.app", StringComparison.OrdinalIgnoreCase) ||
                             string.Equals(origin, "https://verbmaster-1.vercel.app", StringComparison.OrdinalIgnoreCase) ||
                             (origin.StartsWith("https://verbmaster-1-", StringComparison.OrdinalIgnoreCase) &&
@@ -127,15 +130,33 @@ namespace VerbMaster
                 });
             });
 
-            // Rate Limiting
+            // Per-IP Rate Limiting for Login & Registration
             builder.Services.AddRateLimiter(options =>
             {
-                options.AddFixedWindowLimiter("LoginLimiter", opt =>
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+                options.AddPolicy("LoginLimiter", httpContext =>
                 {
-                    opt.PermitLimit = 10;
-                    opt.Window = TimeSpan.FromMinutes(1);
-                    opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-                    opt.QueueLimit = 0;
+                    var key = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 10,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0
+                    });
+                });
+
+                options.AddPolicy("RegisterLimiter", httpContext =>
+                {
+                    var key = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(5),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0
+                    });
                 });
             });
 
@@ -172,6 +193,16 @@ namespace VerbMaster
                 app.UseSwagger();
                 app.UseSwaggerUI();
             }
+
+            // Security Response Headers
+            app.Use(async (context, next) =>
+            {
+                context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                context.Response.Headers["X-Frame-Options"] = "DENY";
+                context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+                context.Response.Headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)";
+                await next();
+            });
 
             app.UseRateLimiter();
             app.UseCors("AllowStrict");
@@ -363,8 +394,14 @@ namespace VerbMaster
                 }
                 catch { }
 
-                // Seed Users
-                SeedUsers(context);
+                var seedDemoEnabled = app.Environment.IsDevelopment() ||
+                    string.Equals(Environment.GetEnvironmentVariable("ENABLE_DEMO_SEED"), "true", StringComparison.OrdinalIgnoreCase);
+
+                if (seedDemoEnabled)
+                {
+                    // Seed Users (only in Development or when ENABLE_DEMO_SEED=true)
+                    SeedUsers(context);
+                }
 
                 // Seed all 210 Verbs from Data/verbs_seed.json (adds any missing verbs)
                 SeedVerbs(context);
@@ -372,8 +409,11 @@ namespace VerbMaster
                 // Seed Contextual Sentences from Data/sentences_seed.json (adds any missing sentences)
                 SeedSentences(context);
 
-                // Seed sample progress & MongoDB welcome notifications for test accounts if missing
-                SeedSampleProgress(context, scope.ServiceProvider);
+                if (seedDemoEnabled)
+                {
+                    // Seed sample progress & MongoDB welcome notifications for dev test accounts if missing
+                    SeedSampleProgress(context, scope.ServiceProvider);
+                }
             }
             catch (Exception ex)
             {

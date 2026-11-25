@@ -74,7 +74,8 @@ namespace VerbMaster.Services
 
         public async Task<UserResponseDTO?> LoginAsync(LoginDTO loginDto)
         {
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == loginDto.Email);
+            var normalizedEmail = (loginDto.Email ?? string.Empty).Trim().ToLowerInvariant();
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
             if (user == null) return null;
 
             bool isValid = false;
@@ -115,18 +116,37 @@ namespace VerbMaster.Services
             return MapToResponse(user, GenerateToken(user));
         }
 
+        public static bool IsStrongPassword(string? password)
+        {
+            if (string.IsNullOrWhiteSpace(password) || password.Length < 8 || password.Length > 128)
+                return false;
+            bool hasUpper = false;
+            bool hasDigit = false;
+            foreach (char c in password)
+            {
+                if (char.IsUpper(c)) hasUpper = true;
+                if (char.IsDigit(c)) hasDigit = true;
+            }
+            return hasUpper && hasDigit;
+        }
+
         public async Task<UserResponseDTO?> RegisterAsync(UserRegisterDTO registerDto)
         {
-            if (await _context.Users.AnyAsync(u => u.Email == registerDto.Email))
+            var normalizedEmail = (registerDto.Email ?? string.Empty).Trim().ToLowerInvariant();
+            if (await _context.Users.AnyAsync(u => u.Email.ToLower() == normalizedEmail))
                 return null;
+
+            var allowedSchoolRole = string.Equals(registerDto.SchoolRole, "Teacher", StringComparison.OrdinalIgnoreCase)
+                ? "Teacher"
+                : "Student";
 
             var user = new User
             {
-                Name = registerDto.Name,
-                Email = registerDto.Email,
+                Name = (registerDto.Name ?? string.Empty).Trim(),
+                Email = normalizedEmail,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(registerDto.Password),
                 Role = "User",
-                SchoolRole = registerDto.SchoolRole ?? "Student",
+                SchoolRole = allowedSchoolRole,
                 LastActivity = DateTime.UtcNow
             };
 
@@ -152,17 +172,55 @@ namespace VerbMaster.Services
             var user = await _context.Users.FindAsync(userId);
             if (user == null) return null;
 
-            if (!string.IsNullOrEmpty(updateDto.Name)) user.Name = updateDto.Name;
-            if (!string.IsNullOrEmpty(updateDto.Email)) user.Email = updateDto.Email;
+            if (!string.IsNullOrWhiteSpace(updateDto.Name)) user.Name = updateDto.Name.Trim();
+            if (!string.IsNullOrWhiteSpace(updateDto.Email))
+            {
+                var nextEmail = updateDto.Email.Trim().ToLowerInvariant();
+                if (!string.Equals(nextEmail, user.Email, StringComparison.OrdinalIgnoreCase))
+                {
+                    bool emailTaken = await _context.Users.AnyAsync(u => u.Id != userId && u.Email.ToLower() == nextEmail);
+                    if (!emailTaken) user.Email = nextEmail;
+                }
+            }
             if (updateDto.ProfilePicture != null) user.ProfilePicture = updateDto.ProfilePicture;
 
-            if (updateDto.SchoolRole != null) user.SchoolRole = updateDto.SchoolRole;
+            if (updateDto.SchoolRole != null)
+            {
+                user.SchoolRole = string.Equals(updateDto.SchoolRole, "Teacher", StringComparison.OrdinalIgnoreCase)
+                    ? "Teacher"
+                    : "Student";
+            }
             if (updateDto.DarkMode.HasValue) user.DarkMode = updateDto.DarkMode.Value;
             if (updateDto.TeacherConfigData != null) user.TeacherConfigData = updateDto.TeacherConfigData;
             user.LastActivity = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
             return MapToResponse(user, GenerateToken(user));
+        }
+
+        public async Task<(bool Success, string? Error)> ChangePasswordAsync(int userId, string currentPassword, string newPassword)
+        {
+            var user = await _context.Users.FindAsync(userId);
+            if (user == null) return (false, "Usuario no encontrado.");
+
+            bool validCurrent;
+            try
+            {
+                validCurrent = BCrypt.Net.BCrypt.Verify(currentPassword ?? string.Empty, user.PasswordHash);
+            }
+            catch
+            {
+                validCurrent = false;
+            }
+
+            if (!validCurrent) return (false, "La contraseña actual es incorrecta.");
+            if (!IsStrongPassword(newPassword))
+                return (false, "La nueva contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.");
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            user.LastActivity = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            return (true, null);
         }
 
         public async Task<UserResponseDTO?> UpdateStatsAsync(int userId, int verbsLearned, int examsTakenIncrement, int streak)

@@ -1683,3 +1683,59 @@ function renderMyTickets(tickets) {
         `;
     }).join('');
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+    const pwdForm = document.getElementById('changePasswordForm');
+    if (!pwdForm) return;
+    pwdForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const curInput = document.getElementById('currentPasswordInput');
+        const newInput = document.getElementById('newPasswordInput');
+        const msgBox = document.getElementById('changePwdFeedback');
+        const btn = document.getElementById('btnChangePwd');
+
+        const currentPassword = curInput?.value || '';
+        const newPassword = newInput?.value || '';
+        const showMsg = (txt, ok) => {
+            if (!msgBox) return;
+            msgBox.textContent = txt;
+            msgBox.style.display = 'block';
+            msgBox.style.background = ok ? 'rgba(52,199,89,0.14)' : 'rgba(239,68,68,0.12)';
+            msgBox.style.color = ok ? '#15803d' : '#dc2626';
+        };
+
+        if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+            return showMsg('La nueva contraseña debe tener mínimo 8 caracteres, 1 mayúscula y 1 número.', false);
+        }
+
+        const user = getAuthUser();
+        const token = user?.Token || user?.token;
+        if (!token || token === 'demo-jwt-token') {
+            return showMsg('Inicia sesión en línea para actualizar tu contraseña.', false);
+        }
+
+        const authBase = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
+        try {
+            if (btn) btn.disabled = true;
+            const res = await fetch(`${authBase}/change-password`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ currentPassword, newPassword })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                return showMsg(data.message || 'No se pudo cambiar la contraseña.', false);
+            }
+            if (curInput) curInput.value = '';
+            if (newInput) newInput.value = '';
+            showMsg(data.message || 'Contraseña actualizada correctamente.', true);
+        } catch {
+            showMsg('Error de conexión con el servidor.', false);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    });
+});

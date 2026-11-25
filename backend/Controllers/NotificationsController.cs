@@ -20,9 +20,19 @@ namespace VerbMaster.Controllers
             _notificationClient = notificationClient;
         }
 
+        private int? GetCurrentUserId()
+        {
+            var claim = User.FindFirst("id")?.Value;
+            return int.TryParse(claim, out int id) ? id : null;
+        }
+
         [HttpGet("user/{userId}")]
         public async Task<IActionResult> GetUserNotifications(int userId)
         {
+            var currentId = GetCurrentUserId();
+            if (currentId == null) return Unauthorized();
+            if (currentId.Value != userId && !User.IsInRole("Admin")) return Forbid();
+
             var auth = Request.Headers.Authorization.ToString();
             var (status, body) = await _notificationClient.ForwardAsync("GET", $"/user/{userId}", auth);
             return new ContentResult { StatusCode = status, Content = body, ContentType = "application/json" };
@@ -39,6 +49,10 @@ namespace VerbMaster.Controllers
         [HttpPut("user/{userId}/read-all")]
         public async Task<IActionResult> MarkAllAsRead(int userId)
         {
+            var currentId = GetCurrentUserId();
+            if (currentId == null) return Unauthorized();
+            if (currentId.Value != userId && !User.IsInRole("Admin")) return Forbid();
+
             var auth = Request.Headers.Authorization.ToString();
             var (status, body) = await _notificationClient.ForwardAsync("PUT", $"/user/{userId}/read-all", auth);
             return new ContentResult { StatusCode = status, Content = body, ContentType = "application/json" };

@@ -9,6 +9,7 @@ namespace VerbMaster.Services.Interfaces
         Task<UserResponseDTO?> RegisterAsync(UserRegisterDTO registerDto);
         Task<UserResponseDTO?> UpdateProfileAsync(int userId, UpdateProfileDTO updateDto);
         Task<UserResponseDTO?> UpdateStatsAsync(int userId, int verbsLearned, int examsTakenIncrement, int streak);
+        Task<(bool Success, string? Error)> ChangePasswordAsync(int userId, string currentPassword, string newPassword);
         Task<User?> GetUserByIdAsync(int id);
     }
 }

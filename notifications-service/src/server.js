@@ -14,6 +14,18 @@ const aiRouter = require('./routes/ai');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+const isProd = process.env.NODE_ENV === 'production';
+
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=(self)');
+  next();
+});
 
 const allowedOrigins = (
   process.env.CORS_ORIGINS ||
@@ -28,7 +40,7 @@ app.use(
     origin(origin, callback) {
       if (
         !origin ||
-        origin === 'null' ||
+        (!isProd && origin === 'null') ||
         allowedOrigins.includes(origin) ||
         /^https:\/\/[a-z0-9-]+\.up\.railway\.app$/i.test(origin) ||
         /^https:\/\/verbmaster-1(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)
@@ -39,7 +51,7 @@ app.use(
     },
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 
 app.get('/', (req, res) => {
   res.json({

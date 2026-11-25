@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
+using System.ComponentModel.DataAnnotations;
 using VerbMaster.DTOs;
+using VerbMaster.Services;
 using VerbMaster.Services.Interfaces;
 
 namespace VerbMaster.Controllers
@@ -10,6 +13,7 @@ namespace VerbMaster.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IUserService _userService;
+        private static readonly EmailAddressAttribute EmailValidator = new();
 
         public AuthController(IUserService userService)
         {
@@ -23,9 +27,10 @@ namespace VerbMaster.Controllers
         }
 
         [HttpPost("login")]
+        [EnableRateLimiting("LoginLimiter")]
         public async Task<IActionResult> Login([FromBody] LoginDTO loginDto)
         {
-            if (loginDto == null || string.IsNullOrEmpty(loginDto.Email) || string.IsNullOrEmpty(loginDto.Password))
+            if (loginDto == null || string.IsNullOrWhiteSpace(loginDto.Email) || string.IsNullOrEmpty(loginDto.Password))
             {
                 return BadRequest("Email and Password are required.");
             }
@@ -40,11 +45,22 @@ namespace VerbMaster.Controllers
         }
 
         [HttpPost("register")]
+        [EnableRateLimiting("RegisterLimiter")]
         public async Task<IActionResult> Register([FromBody] UserRegisterDTO registerDto)
         {
-            if (registerDto == null || string.IsNullOrEmpty(registerDto.Name) || string.IsNullOrEmpty(registerDto.Email) || string.IsNullOrEmpty(registerDto.Password))
+            if (registerDto == null || string.IsNullOrWhiteSpace(registerDto.Name) || string.IsNullOrWhiteSpace(registerDto.Email) || string.IsNullOrEmpty(registerDto.Password))
             {
                 return BadRequest("All fields are required.");
+            }
+
+            if (!EmailValidator.IsValid(registerDto.Email.Trim()))
+            {
+                return BadRequest("El correo electrónico no tiene un formato válido.");
+            }
+
+            if (!UserService.IsStrongPassword(registerDto.Password))
+            {
+                return BadRequest("La contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.");
             }
 
             var response = await _userService.RegisterAsync(registerDto);
@@ -79,13 +95,50 @@ namespace VerbMaster.Controllers
         [Authorize]
         public async Task<IActionResult> UpdateStats([FromBody] UpdateStatsRequest request)
         {
-            var response = await _userService.UpdateStatsAsync(request.Id, request.VerbsLearned, request.ExamsTakenIncrement, request.Streak);
+            if (request == null) return BadRequest();
+            var userIdClaim = User.FindFirst("id")?.Value;
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int currentUserId))
+            {
+                return Unauthorized();
+            }
+
+            if (request.Id > 0 && request.Id != currentUserId && !User.IsInRole("Admin"))
+            {
+                return Forbid();
+            }
+
+            int targetUserId = User.IsInRole("Admin") && request.Id > 0 ? request.Id : currentUserId;
+            var response = await _userService.UpdateStatsAsync(targetUserId, request.VerbsLearned, request.ExamsTakenIncrement, request.Streak);
             if (response == null)
             {
                 return NotFound("User not found.");
             }
 
             return Ok(response);
+        }
+
+        [HttpPut("change-password")]
+        [Authorize]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDTO dto)
+        {
+            if (dto == null || string.IsNullOrEmpty(dto.CurrentPassword) || string.IsNullOrEmpty(dto.NewPassword))
+            {
+                return BadRequest(new { message = "Debes ingresar tu contraseña actual y la nueva." });
+            }
+
+            var userIdClaim = User.FindFirst("id")?.Value;
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            {
+                return Unauthorized();
+            }
+
+            var (success, error) = await _userService.ChangePasswordAsync(userId, dto.CurrentPassword, dto.NewPassword);
+            if (!success)
+            {
+                return BadRequest(new { message = error });
+            }
+
+            return Ok(new { message = "Contraseña actualizada correctamente." });
         }
     }
 

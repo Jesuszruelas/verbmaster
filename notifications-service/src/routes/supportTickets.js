@@ -6,6 +6,21 @@ const { verifyJwt, optionalJwt } = require('../middleware/auth');
 
 const router = express.Router();
 
+const ticketRateMap = new Map();
+function allowTicketSubmission(ip) {
+  const now = Date.now();
+  const windowMs = 10 * 60 * 1000;
+  const maxReqs = 6;
+  const entry = ticketRateMap.get(ip);
+  if (!entry || now - entry.start > windowMs) {
+    ticketRateMap.set(ip, { start: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= maxReqs) return false;
+  entry.count += 1;
+  return true;
+}
+
 function isMongoReady() {
   return mongoose.connection.readyState === 1;
 }
@@ -16,12 +31,17 @@ router.post('/', optionalJwt, async (req, res) => {
     return res.status(503).json({ message: 'MongoDB Atlas no está conectado.' });
   }
 
+  const clientIp = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
+  if (!allowTicketSubmission(clientIp)) {
+    return res.status(429).json({ message: 'Demasiados envíos seguidos. Intenta de nuevo en unos minutos.' });
+  }
+
   try {
     const body = req.body || {};
-    const nombre = String(body.nombre || (req.user && req.user.name) || '').trim();
-    const email = String(body.email || (req.user && req.user.email) || '').trim();
-    const asunto = String(body.asunto || '').trim();
-    const mensaje = String(body.mensaje || '').trim();
+    const nombre = String(body.nombre || (req.user && req.user.name) || '').trim().slice(0, 100);
+    const email = String(body.email || (req.user && req.user.email) || '').trim().slice(0, 140);
+    const asunto = String(body.asunto || '').trim().slice(0, 160);
+    const mensaje = String(body.mensaje || '').trim().slice(0, 2000);
     const categoria = ['contacto', 'error_quiz', 'error_verbo', 'sugerencia', 'soporte'].includes(body.categoria)
       ? body.categoria
       : 'contacto';
@@ -31,7 +51,7 @@ router.post('/', optionalJwt, async (req, res) => {
     }
 
     const doc = await SupportTicket.create({
-      usuarioId: req.user ? req.user.id : (body.usuarioId ? Number(body.usuarioId) : null),
+      usuarioId: req.user ? req.user.id : null,
       nombre,
       email,
       categoria,

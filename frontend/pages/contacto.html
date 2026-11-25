@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="../src/js/api-config.js?v=20261124" charset="utf-8"></script>
+  <script src="../src/js/api-config.js?v=20261124h" charset="utf-8"></script>
 </head>
 <body>
   <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
@@ -158,6 +158,14 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      const asuntoParam = new URLSearchParams(window.location.search).get('asunto');
+      const subjectEl = document.getElementById('contactSubject');
+      const catEl = document.getElementById('contactCategory');
+      if (asuntoParam && subjectEl && !subjectEl.value) {
+        subjectEl.value = asuntoParam;
+        if (catEl) catEl.value = 'soporte';
+      }
+
       const u = getContactAuthUser();
       if (u) {
         const n = document.getElementById('contactName');

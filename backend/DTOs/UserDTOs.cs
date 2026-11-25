@@ -44,4 +44,10 @@ namespace VerbMaster.DTOs
         public bool? DarkMode { get; set; }
         public string? TeacherConfigData { get; set; }
     }
+
+    public class ChangePasswordDTO
+    {
+        public string CurrentPassword { get; set; } = null!;
+        public string NewPassword { get; set; } = null!;
+    }
 }

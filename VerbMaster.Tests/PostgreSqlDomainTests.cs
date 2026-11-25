@@ -177,5 +177,70 @@ namespace VerbMaster.Tests
             var user = await context.Users.FindAsync(20);
             Assert.Equal(0, user!.Streak);
         }
+
+        [Fact]
+        public void UserService_IsStrongPassword_ShouldEnforceLengthUppercaseAndDigit()
+        {
+            Assert.False(UserService.IsStrongPassword("abc123"));
+            Assert.False(UserService.IsStrongPassword("lowercase123"));
+            Assert.False(UserService.IsStrongPassword("NoNumbersHere"));
+            Assert.True(UserService.IsStrongPassword("VerbMaster2026"));
+        }
+
+        [Fact]
+        public async Task HistoryController_ShouldRejectCrossUserAccess_ForNonAdmin()
+        {
+            var mockHistory = new Mock<VerbMaster.Services.Interfaces.IHistoryService>();
+            var controller = new VerbMaster.Controllers.HistoryController(mockHistory.Object);
+
+            var userPrincipal = new System.Security.Claims.ClaimsPrincipal(
+                new System.Security.Claims.ClaimsIdentity(new[]
+                {
+                    new System.Security.Claims.Claim("id", "5"),
+                    new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "User")
+                }, "TestAuth"));
+
+            controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = userPrincipal }
+            };
+
+            var resHistory = await controller.GetUserHistory(99);
+            Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(resHistory);
+
+            var resStreak = await controller.GetUserStreak(99);
+            Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(resStreak);
+
+            var resSave = await controller.SaveResult(new ExamResult { UserId = 99, Score = "10/10" });
+            Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(resSave);
+        }
+
+        [Fact]
+        public async Task AuthController_UpdateStats_ShouldRejectCrossUserId_ForNonAdmin()
+        {
+            var mockUsers = new Mock<VerbMaster.Services.Interfaces.IUserService>();
+            var controller = new VerbMaster.Controllers.AuthController(mockUsers.Object);
+
+            var userPrincipal = new System.Security.Claims.ClaimsPrincipal(
+                new System.Security.Claims.ClaimsIdentity(new[]
+                {
+                    new System.Security.Claims.Claim("id", "5"),
+                    new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "User")
+                }, "TestAuth"));
+
+            controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = userPrincipal }
+            };
+
+            var res = await controller.UpdateStats(new VerbMaster.Controllers.UpdateStatsRequest
+            {
+                Id = 99,
+                VerbsLearned = 10,
+                ExamsTakenIncrement = 1,
+                Streak = 5
+            });
+            Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(res);
+        }
     }
 }
