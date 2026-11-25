@@ -406,3 +406,40 @@ body.dark-mode .admin-search-input {
     color: #FFFFFF !important;
     border-color: #38383A !important;
 }
+
+/* Learned Verb Button & Badge in Dark Mode (Desktop & Mobile) */
+body.dark-mode .btn-learned-toggle {
+    background: #2C2C2E !important;
+    color: #F2F2F7 !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+body.dark-mode .btn-learned-toggle:hover {
+    background: #3A3A3C !important;
+    border-color: rgba(10, 132, 255, 0.5) !important;
+}
+
+body.dark-mode .btn-learned-toggle span,
+body.dark-mode .btn-learned-toggle i {
+    color: #F2F2F7 !important;
+}
+
+body.dark-mode .btn-learned-toggle.is-learned {
+    background: rgba(34, 197, 94, 0.22) !important;
+    color: #86efac !important;
+    border-color: rgba(74, 222, 128, 0.5) !important;
+}
+
+body.dark-mode .btn-learned-toggle.is-learned span,
+body.dark-mode .btn-learned-toggle.is-learned i {
+    color: #86efac !important;
+}
+
+body.dark-mode .badge-learned {
+    background: rgba(34, 197, 94, 0.2) !important;
+    color: #86efac !important;
+}
+
+body.dark-mode .badge-learned i {
+    color: #86efac !important;
+}
