@@ -460,7 +460,8 @@
         const dropdown = document.getElementById('tenseDropdown');
         if (dropdown) dropdown.classList.remove('show');
 
-        // selectedTense in quiz.js?v=20261125n'undefined') {
+        // selectedTense in quiz.js will be updated by syncQuizTense
+        if (typeof selectedTense !== 'undefined') {
           selectedTense = tense;
         }
       }
