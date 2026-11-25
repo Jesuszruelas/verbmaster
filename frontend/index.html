@@ -5,9 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Verb Master</title>
-  <link rel="stylesheet" href="src/css/main.css?v=20261124e">
-  <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261124e">
-  <link rel="icon" type="image/png" href="assets/Verb.png">
+  <link rel="stylesheet" href="src/css/main.css?v=20261124f">
+  <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261124f">
+  <link rel="icon" type="image/svg+xml" href="assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
   <script src="src/js/translations.js?v=20261124d" charset="utf-8"></script>
   <script src="src/js/api-config.js?v=20261124d" charset="utf-8"></script>
@@ -65,6 +65,50 @@
     </div>
     
     <div class="hero-card-glass animate-in delay-1">
+      <button type="button" id="heroCatMascot" class="hero-cat-mascot" title="Mishi — Mascota de Verb Master (clic para preguntar)">
+        <span class="hero-cat-badge-tag">Pregúntame</span>
+        <svg viewBox="0 0 110 112" aria-hidden="true" class="cat-svg-head">
+          <defs>
+            <linearGradient id="heroCatBodyGrad" x1="55" y1="10" x2="55" y2="104" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#A6AEBA"/>
+              <stop offset="100%" stop-color="#6B7280"/>
+            </linearGradient>
+          </defs>
+          <g class="hero-cat-body-group">
+            <!-- Wagging Tail -->
+            <path class="hero-cat-tail" d="M77 95 C96 93 102 76 92 67 C88 63 83 66 86 71 C91 77 88 86 76 88" fill="none" stroke="#6B7280" stroke-width="8" stroke-linecap="round"/>
+            <!-- Sitting Body -->
+            <ellipse cx="54" cy="83" rx="26" ry="21" fill="url(#heroCatBodyGrad)" stroke="#4B5563" stroke-width="2.2"/>
+            <ellipse cx="54" cy="86" rx="13" ry="13" fill="#E5E7EB" opacity="0.9"/>
+            <!-- Front Paws -->
+            <ellipse cx="43" cy="99" rx="7" ry="4.5" fill="#E5E7EB" stroke="#4B5563" stroke-width="1.8"/>
+            <ellipse cx="65" cy="99" rx="7" ry="4.5" fill="#E5E7EB" stroke="#4B5563" stroke-width="1.8"/>
+            <!-- Ears -->
+            <g class="cat-ear cat-ear-left">
+              <path d="M26 43 L22 11 C21.5 8 25.5 6.5 28.2 9 L46 25 Z" fill="url(#heroCatBodyGrad)" stroke="#4B5563" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M29.5 37 L27.5 17 L41 27 Z" fill="#F4A8BE"/>
+            </g>
+            <g class="cat-ear cat-ear-right">
+              <path d="M82 43 L86 11 C86.5 8 82.5 6.5 79.8 9 L62 25 Z" fill="url(#heroCatBodyGrad)" stroke="#4B5563" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M78.5 37 L80.5 17 L67 27 Z" fill="#F4A8BE"/>
+            </g>
+            <!-- Head -->
+            <ellipse cx="54" cy="49" rx="31" ry="25" fill="url(#heroCatBodyGrad)" stroke="#4B5563" stroke-width="2.2"/>
+            <path d="M54 25 V33 M47 26.5 L48.5 32 M61 26.5 L59.5 32" stroke="#4B5563" stroke-width="2.4" stroke-linecap="round"/>
+            <ellipse cx="54" cy="59" rx="14" ry="9" fill="#E5E7EB"/>
+            <g class="cat-eyes">
+              <ellipse cx="41.5" cy="47.5" rx="4.5" ry="5.3" fill="#1F2937"/>
+              <ellipse cx="66.5" cy="47.5" rx="4.5" ry="5.3" fill="#1F2937"/>
+              <circle cx="43" cy="45.6" r="1.6" fill="#FFFFFF"/>
+              <circle cx="68" cy="45.6" r="1.6" fill="#FFFFFF"/>
+            </g>
+            <path d="M50.5 54 H57.5 L54 58 Z" fill="#F48FB1"/>
+            <path d="M54 58 C54 60.8 50.5 62 48.5 60.4 M54 58 C54 60.8 57.5 62 59.5 60.4" stroke="#374151" stroke-width="2" stroke-linecap="round" fill="none"/>
+            <path d="M21 51 L34 52.5 M20 57 L34 56.5" stroke="#E5E7EB" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M87 51 L74 52.5 M88 57 L74 56.5" stroke="#E5E7EB" stroke-width="1.8" stroke-linecap="round"/>
+          </g>
+        </svg>
+      </button>
       <h1 class="hero-title" data-i18n="title-main">Verb Master</h1>
       <p class="hero-subtitle" data-i18n="subtitle-main">Domina los verbos en sus diversas formas</p>
       <div class="status-verbs hero-stats" style="color: rgba(255,255,255,0.8);"></div>
@@ -355,6 +399,19 @@
       </div>
     </div>
   </footer>
+  <script src="src/js/cat-assistant.js?v=20261124f" charset="utf-8"></script>
+  <script>
+    (function () {
+      const q = new URLSearchParams(window.location.search).get('q');
+      const input = document.getElementById('searchInput');
+      if (q && input) {
+        setTimeout(() => {
+          input.value = q;
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        }, 350);
+      }
+    })();
+  </script>
 </body>
 
 </html>

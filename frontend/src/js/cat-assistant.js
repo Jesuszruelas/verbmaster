@@ -1,0 +1,659 @@
+(function () {
+  if (window.__verbMasterCatInitialized) return;
+  window.__verbMasterCatInitialized = true;
+
+  const HISTORY_KEY = 'verbmaster_cat_chat_history_v1';
+  const TTS_PREF_KEY = 'verbmaster_cat_tts_enabled';
+  const MIC_LANG_KEY = 'verbmaster_cat_mic_lang';
+
+  const isLocalHost =
+    window.location.hostname === '127.0.0.1' ||
+    window.location.hostname === 'localhost' ||
+    window.location.protocol === 'file:';
+
+  function getAiBaseUrl() {
+    const cfg = window.VerbMasterConfig;
+    if (cfg && cfg.NOSQL_BASE) return cfg.NOSQL_BASE;
+    const customNotif = (localStorage.getItem('verbmaster_notif_url') || '').trim().replace(/\/+$/, '');
+    if (customNotif) return customNotif.replace(/\/notifications\/?$/, '');
+    return isLocalHost
+      ? 'http://127.0.0.1:4000/api'
+      : 'https://verbmaster-notifications-production.up.railway.app/api';
+  }
+
+  function getAuthUser() {
+    try {
+      const raw = localStorage.getItem('verbmaster_user');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function createCatHeadSvg(extraClass) {
+    return `
+      <svg class="cat-svg-head ${extraClass || ''}" viewBox="0 0 100 94" aria-hidden="true">
+        <defs>
+          <linearGradient id="mishiFurGrad" x1="50" y1="8" x2="50" y2="88" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#A6AEBA"/>
+            <stop offset="100%" stop-color="#6B7280"/>
+          </linearGradient>
+        </defs>
+        <g class="cat-ear cat-ear-left">
+          <path d="M18 46 L14 10 C13.5 6.5 17.5 4.8 20.5 7.4 L41 25 Z" fill="url(#mishiFurGrad)" stroke="#4B5563" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M22 39 L20 17 L35 28 Z" fill="#F4A8BE"/>
+        </g>
+        <g class="cat-ear cat-ear-right">
+          <path d="M82 46 L86 10 C86.5 6.5 82.5 4.8 79.5 7.4 L59 25 Z" fill="url(#mishiFurGrad)" stroke="#4B5563" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M78 39 L80 17 L65 28 Z" fill="#F4A8BE"/>
+        </g>
+        <ellipse cx="50" cy="56" rx="36" ry="30" fill="url(#mishiFurGrad)" stroke="#4B5563" stroke-width="2.5"/>
+        <path d="M50 27 V36 M42 29 L44 35 M58 29 L56 35" stroke="#4B5563" stroke-width="2.6" stroke-linecap="round"/>
+        <ellipse cx="50" cy="67" rx="16" ry="10.5" fill="#E5E7EB"/>
+        <g class="cat-eyes">
+          <ellipse cx="35.5" cy="53.5" rx="5.2" ry="6" fill="#1F2937"/>
+          <ellipse cx="64.5" cy="53.5" rx="5.2" ry="6" fill="#1F2937"/>
+          <circle cx="37.2" cy="51.3" r="1.9" fill="#FFFFFF"/>
+          <circle cx="66.2" cy="51.3" r="1.9" fill="#FFFFFF"/>
+        </g>
+        <path d="M46 61.5 H54 L50 66 Z" fill="#F48FB1"/>
+        <g class="cat-mouth">
+          <path d="M50 66 C50 69 46 70.5 43.5 68.5 M50 66 C50 69 54 70.5 56.5 68.5" stroke="#374151" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+        </g>
+        <path d="M12 58 L26 60 M11 65 L26 64.5" stroke="#E5E7EB" stroke-width="2" stroke-linecap="round"/>
+        <path d="M88 58 L74 60 M89 65 L74 64.5" stroke="#E5E7EB" stroke-width="2" stroke-linecap="round"/>
+      </svg>`;
+  }
+
+  let chatOpen = false;
+  let isBusy = false;
+  let isListening = false;
+  let recognition = null;
+  let speechUnlockedByVoice = false;
+  let micLang = localStorage.getItem(MIC_LANG_KEY) || 'es-MX';
+  let ttsEnabled = localStorage.getItem(TTS_PREF_KEY) === 'true';
+
+  let messages = [];
+  try {
+    const saved = sessionStorage.getItem(HISTORY_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed)) messages = parsed.slice(-20);
+    }
+  } catch {
+    messages = [];
+  }
+
+  function persistHistory() {
+    try {
+      sessionStorage.setItem(HISTORY_KEY, JSON.stringify(messages.slice(-20)));
+    } catch {}
+  }
+
+  function detectContext() {
+    const path = (window.location.pathname || '').toLowerCase();
+    let page = 'Catálogo Principal';
+    if (path.includes('quizz')) page = 'Módulo de Quizzes';
+    else if (path.includes('profile')) page = 'Perfil y Progreso';
+    else if (path.includes('admin')) page = 'Panel de Administración';
+    else if (path.includes('contacto')) page = 'Soporte y Contacto';
+
+    let verb = '';
+    const detailModal = document.getElementById('verbDetailModal');
+    if (detailModal && detailModal.style.display !== 'none') {
+      const h2 = detailModal.querySelector('h2');
+      if (h2) verb = h2.textContent.trim();
+    }
+
+    const user = getAuthUser();
+    return { page, verb, userName: user?.Name || user?.name || '' };
+  }
+
+  function setCatState(state) {
+    const launcher = document.getElementById('catAiLauncher');
+    const avatar = document.getElementById('catHeaderAvatar');
+    const statusText = document.getElementById('catStatusSubtitle');
+    const allTargets = [launcher, avatar].filter(Boolean);
+    allTargets.forEach((el) => {
+      el.classList.remove('cat-state-idle', 'cat-state-listening', 'cat-state-thinking', 'cat-state-speaking');
+      el.classList.add(`cat-state-${state}`);
+    });
+    if (statusText) {
+      if (state === 'listening') statusText.textContent = `Escuchando (${micLang === 'en-US' ? 'EN' : 'ES'})...`;
+      else if (state === 'thinking') statusText.textContent = 'Pensando respuesta...';
+      else if (state === 'speaking') statusText.textContent = 'Hablando contigo...';
+      else statusText.textContent = 'Mascota IA · Texto y Voz';
+    }
+  }
+
+  function stopSpeaking() {
+    if ('speechSynthesis' in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
+    }
+    if (!isListening && !isBusy) setCatState('idle');
+  }
+
+  function speakReply(text, forceSpeak) {
+    if (!('speechSynthesis' in window)) return;
+    if (!ttsEnabled && !forceSpeak) return;
+    const clean = String(text || '').replace(/[*_`#]/g, '').trim();
+    if (!clean) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.lang = 'es-MX';
+      utter.rate = 1.03;
+      utter.pitch = 1.06;
+      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+      const esVoice = voices.find((v) => /es[-_](MX|US|ES|419)/i.test(v.lang)) || voices.find((v) => /^es/i.test(v.lang));
+      if (esVoice) utter.voice = esVoice;
+      utter.onstart = () => setCatState('speaking');
+      utter.onend = () => {
+        if (!isListening && !isBusy) setCatState('idle');
+      };
+      utter.onerror = () => {
+        if (!isListening && !isBusy) setCatState('idle');
+      };
+      window.speechSynthesis.speak(utter);
+    } catch {}
+  }
+
+  function focusVerbInCatalog(verbName) {
+    if (!verbName) return;
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) {
+      searchInput.value = verbName;
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+      if (typeof window.openVerbDetailModal === 'function') {
+        const matchCard = document.querySelector(`.verb-card[data-verb="${verbName.toLowerCase()}"]`);
+        if (matchCard) matchCard.click();
+      }
+      if (window.innerWidth <= 640) toggleCatChat(false);
+    } else {
+      window.location.href = (window.location.pathname.includes('/pages/') ? '../index.html' : 'index.html') + `?q=${encodeURIComponent(verbName)}`;
+    }
+  }
+
+  function renderMessages() {
+    const container = document.getElementById('catMessages');
+    if (!container) return;
+
+    if (!messages.length) {
+      const user = getAuthUser();
+      const firstName = (user?.Name || user?.name || '').split(' ')[0];
+      const greeting = firstName
+        ? `Hola ${escapeHtml(firstName)}, soy Mishi, tu gato guía en VerbMaster. Pregúntame por texto o micrófono sobre cualquier verbo, tiempo verbal o función de la app.`
+        : 'Hola, soy Mishi, el gato gris de VerbMaster. Escríbeme o usa el micrófono para resolver cualquier duda de verbos, pronunciación o uso de la app.';
+
+      container.innerHTML = `
+        <div class="cat-welcome-card">
+          <div class="cat-welcome-avatar">${createCatHeadSvg('cat-svg-lg')}</div>
+          <p class="cat-welcome-text">${greeting}</p>
+          <div class="cat-quick-chips">
+            <button type="button" class="cat-chip-btn" data-cat-prompt="¿Cuál es el pasado y participio de go y un ejemplo?">Pasado y participio de go</button>
+            <button type="button" class="cat-chip-btn" data-cat-prompt="¿Cuál es la diferencia entre look, watch y see?">Look vs watch vs see</button>
+            <button type="button" class="cat-chip-btn" data-cat-prompt="¿Cómo funciona la racha diaria y los quizzes?">Cómo funciona la racha</button>
+          </div>
+        </div>`;
+      bindQuickChipButtons(container);
+      return;
+    }
+
+    container.innerHTML = messages
+      .map((msg, idx) => {
+        if (msg.role === 'user') {
+          return `
+            <div class="cat-msg-row cat-msg-user">
+              <div class="cat-bubble cat-bubble-user">${escapeHtml(msg.text)}</div>
+            </div>`;
+        }
+
+        const followupsHtml =
+          Array.isArray(msg.followups) && msg.followups.length && idx === messages.length - 1
+            ? `<div class="cat-followups">${msg.followups
+                .map((q) => `<button type="button" class="cat-chip-btn" data-cat-prompt="${escapeHtml(q)}">${escapeHtml(q)}</button>`)
+                .join('')}</div>`
+            : '';
+
+        const verbBtnHtml = msg.suggestedVerb
+          ? `<button type="button" class="cat-verb-jump-btn" data-cat-verb="${escapeHtml(msg.suggestedVerb)}"><i class="fa-solid fa-book-open"></i> Ver "${escapeHtml(msg.suggestedVerb)}"</button>`
+          : '';
+
+        return `
+          <div class="cat-msg-row cat-msg-bot">
+            <div class="cat-mini-avatar">${createCatHeadSvg('')}</div>
+            <div class="cat-bot-col">
+              <div class="cat-bubble cat-bubble-bot">
+                <div class="cat-bubble-text">${escapeHtml(msg.text)}</div>
+                <div class="cat-bubble-tools">
+                  <button type="button" class="cat-tool-btn" data-cat-speak="${idx}" title="Escuchar respuesta">
+                    <i class="fa-solid fa-volume-high"></i> Escuchar
+                  </button>
+                  ${verbBtnHtml}
+                </div>
+              </div>
+              ${followupsHtml}
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    if (isBusy) {
+      container.insertAdjacentHTML(
+        'beforeend',
+        `<div class="cat-msg-row cat-msg-bot" id="catThinkingRow">
+          <div class="cat-mini-avatar">${createCatHeadSvg('')}</div>
+          <div class="cat-bubble cat-bubble-bot cat-thinking-bubble">
+            <span></span><span></span><span></span>
+          </div>
+        </div>`
+      );
+    }
+
+    bindQuickChipButtons(container);
+    container.querySelectorAll('[data-cat-speak]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const i = parseInt(btn.getAttribute('data-cat-speak'), 10);
+        const target = messages[i];
+        if (target) speakReply(target.text, true);
+      });
+    });
+    container.querySelectorAll('[data-cat-verb]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        focusVerbInCatalog(btn.getAttribute('data-cat-verb'));
+      });
+    });
+
+    container.scrollTop = container.scrollHeight;
+  }
+
+  function bindQuickChipButtons(root) {
+    root.querySelectorAll('[data-cat-prompt]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const q = btn.getAttribute('data-cat-prompt');
+        if (q) sendCatMessage(q, false);
+      });
+    });
+  }
+
+  async function sendCatMessage(rawText, fromVoice) {
+    const text = String(rawText || '').trim();
+    if (!text || isBusy) return;
+
+    const input = document.getElementById('catInput');
+    if (input) {
+      input.value = '';
+      input.style.height = 'auto';
+    }
+
+    messages.push({ role: 'user', text });
+    persistHistory();
+    isBusy = true;
+    setCatState('thinking');
+    renderMessages();
+
+    const user = getAuthUser();
+    const headers = { 'Content-Type': 'application/json' };
+    if (user?.Token && user.Token !== 'demo-jwt-token') {
+      headers.Authorization = `Bearer ${user.Token}`;
+    }
+
+    try {
+      const res = await fetch(`${getAiBaseUrl()}/ai/chat`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          message: text,
+          history: messages.slice(0, -1).slice(-8).map((m) => ({
+            role: m.role === 'bot' ? 'assistant' : 'user',
+            text: m.text,
+          })),
+          context: detectContext(),
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || `Error ${res.status} al consultar IA.`);
+      }
+
+      const replyText = data.reply || 'Aquí estoy para ayudarte.';
+      messages.push({
+        role: 'bot',
+        text: replyText,
+        followups: Array.isArray(data.followups) ? data.followups : [],
+        suggestedVerb: data.suggestedVerb || '',
+      });
+      persistHistory();
+      isBusy = false;
+      renderMessages();
+
+      if (fromVoice || ttsEnabled) {
+        speakReply(replyText, Boolean(fromVoice && speechUnlockedByVoice));
+      } else {
+        setCatState('idle');
+      }
+    } catch (err) {
+      isBusy = false;
+      messages.push({
+        role: 'bot',
+        text: err.message || 'No pude conectarme con el servicio de IA ahora mismo.',
+        followups: [],
+      });
+      persistHistory();
+      setCatState('idle');
+      renderMessages();
+    }
+  }
+
+  function updateVoiceUi() {
+    const micBtn = document.getElementById('catMicBtn');
+    const bar = document.getElementById('catVoiceStatusBar');
+    const langBtn = document.getElementById('catMicLangBtn');
+    if (langBtn) {
+      langBtn.textContent = micLang === 'en-US' ? 'EN' : 'ES';
+      langBtn.title = micLang === 'en-US' ? 'Voz en Inglés (clic para cambiar a Español)' : 'Voz en Español (clic para cambiar a Inglés)';
+    }
+    if (micBtn) {
+      micBtn.classList.toggle('is-listening', isListening);
+      micBtn.title = isListening ? 'Detener micrófono' : 'Hablar por micrófono';
+    }
+    if (bar) {
+      bar.style.display = isListening ? 'flex' : 'none';
+    }
+  }
+
+  function stopListening() {
+    isListening = false;
+    if (recognition) {
+      try {
+        recognition.stop();
+      } catch {}
+    }
+    updateVoiceUi();
+    if (!isBusy) setCatState('idle');
+  }
+
+  function toggleVoiceInput() {
+    if (isListening) {
+      stopListening();
+      return;
+    }
+
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      messages.push({
+        role: 'bot',
+        text: 'Tu navegador actual no soporta reconocimiento de voz Web Speech. Puedes escribirme aquí o abrir VerbMaster en Chrome, Edge o Safari para hablarme por micrófono.',
+        followups: [],
+      });
+      persistHistory();
+      renderMessages();
+      return;
+    }
+
+    stopSpeaking();
+    speechUnlockedByVoice = true;
+
+    try {
+      recognition = new SpeechRec();
+      recognition.lang = micLang;
+      recognition.interimResults = true;
+      recognition.maxAlternatives = 1;
+      recognition.continuous = false;
+
+      let finalTranscript = '';
+      const input = document.getElementById('catInput');
+      const liveHint = document.getElementById('catVoiceTranscript');
+
+      isListening = true;
+      setCatState('listening');
+      updateVoiceUi();
+      if (liveHint) liveHint.textContent = `Escuchando en ${micLang === 'en-US' ? 'inglés' : 'español'}... habla ahora`;
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const chunk = event.results[i][0]?.transcript || '';
+          if (event.results[i].isFinal) finalTranscript += chunk + ' ';
+          else interim += chunk;
+        }
+        const combined = (finalTranscript + interim).trim();
+        if (input) input.value = combined;
+        if (liveHint && combined) liveHint.textContent = `"${combined}"`;
+      };
+
+      recognition.onerror = (ev) => {
+        isListening = false;
+        updateVoiceUi();
+        setCatState('idle');
+        if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+          messages.push({
+            role: 'bot',
+            text: 'El navegador bloqueó el acceso al micrófono. Activa el permiso de micrófono en la barra de dirección para hablar conmigo.',
+            followups: [],
+          });
+          persistHistory();
+          renderMessages();
+        }
+      };
+
+      recognition.onend = () => {
+        const wasListening = isListening;
+        isListening = false;
+        updateVoiceUi();
+        const textToSend = (finalTranscript || input?.value || '').trim();
+        if (wasListening && textToSend) {
+          sendCatMessage(textToSend, true);
+        } else if (!isBusy) {
+          setCatState('idle');
+        }
+      };
+
+      recognition.start();
+    } catch {
+      isListening = false;
+      updateVoiceUi();
+      setCatState('idle');
+    }
+  }
+
+  function toggleCatChat(forceState) {
+    const popover = document.getElementById('catAiPopover');
+    const launcher = document.getElementById('catAiLauncher');
+    if (!popover) return;
+    chatOpen = typeof forceState === 'boolean' ? forceState : !chatOpen;
+    popover.style.display = chatOpen ? 'flex' : 'none';
+    popover.classList.toggle('open', chatOpen);
+    if (launcher) launcher.setAttribute('aria-expanded', String(chatOpen));
+    if (chatOpen) {
+      const notifDropdown = document.getElementById('headerNotifDropdown');
+      if (notifDropdown) notifDropdown.style.display = 'none';
+      renderMessages();
+      setTimeout(() => document.getElementById('catInput')?.focus(), 80);
+    } else {
+      if (isListening) stopListening();
+    }
+  }
+
+  window.openCatAiChat = function (prefillPrompt) {
+    toggleCatChat(true);
+    if (prefillPrompt) sendCatMessage(prefillPrompt, false);
+  };
+
+  function updateTtsBtnUi() {
+    const btn = document.getElementById('catSpeakToggle');
+    if (!btn) return;
+    btn.classList.toggle('is-active', ttsEnabled);
+    btn.innerHTML = ttsEnabled
+      ? '<i class="fa-solid fa-volume-high"></i>'
+      : '<i class="fa-solid fa-volume-xmark"></i>';
+    btn.title = ttsEnabled ? 'Voz automática activada' : 'Activar voz automática';
+  }
+
+  function mountCatAssistant() {
+    if (document.getElementById('catAiLauncher')) return;
+
+    const launcherHtml = `
+      <div class="cat-ai-wrap" id="catAiWrap">
+        <button type="button" id="catAiLauncher" class="glass-pill cat-ai-launcher cat-state-idle" aria-expanded="false" title="Mishi IA — Pregúntame por texto o micrófono">
+          <span class="cat-ears-badge">
+            ${createCatHeadSvg('cat-svg-launcher')}
+            <span class="cat-listening-ring"></span>
+          </span>
+          <span class="cat-launcher-label">
+            <span class="cat-launcher-title">Mishi IA</span>
+            <span class="cat-launcher-sub">Chat & Voz</span>
+          </span>
+        </button>
+      </div>`;
+
+    const homeHeader = document.querySelector('.header');
+    const slimHeader = document.querySelector('.nav-header-slim');
+
+    if (homeHeader) {
+      homeHeader.insertAdjacentHTML('beforeend', launcherHtml);
+      document.getElementById('catAiWrap')?.classList.add('cat-ai-wrap-home');
+    } else if (slimHeader) {
+      const backLink = slimHeader.querySelector('a.glass-pill');
+      if (backLink) {
+        const leftGroup = document.createElement('div');
+        leftGroup.className = 'nav-slim-left-group';
+        slimHeader.insertBefore(leftGroup, backLink);
+        leftGroup.appendChild(backLink);
+        leftGroup.insertAdjacentHTML('beforeend', launcherHtml);
+      } else {
+        slimHeader.insertAdjacentHTML('afterbegin', launcherHtml);
+      }
+    } else {
+      document.body.insertAdjacentHTML('beforeend', launcherHtml);
+      document.getElementById('catAiWrap')?.classList.add('cat-ai-wrap-floating');
+    }
+
+    const popoverHtml = `
+      <div id="catAiPopover" class="cat-ai-popover" style="display: none;" role="dialog" aria-label="Chat con Mishi IA">
+        <div class="cat-popover-header">
+          <div class="cat-header-identity">
+            <div id="catHeaderAvatar" class="cat-header-avatar cat-state-idle">
+              ${createCatHeadSvg('')}
+            </div>
+            <div>
+              <div class="cat-header-title">Mishi IA <span class="cat-gemini-pill">Gemini</span></div>
+              <div id="catStatusSubtitle" class="cat-header-subtitle">Mascota IA · Texto y Voz</div>
+            </div>
+          </div>
+          <div class="cat-header-actions">
+            <button type="button" id="catSpeakToggle" class="cat-icon-btn" title="Activar voz automática">
+              <i class="fa-solid fa-volume-xmark"></i>
+            </button>
+            <button type="button" id="catClearBtn" class="cat-icon-btn" title="Limpiar chat">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+            <button type="button" id="catCloseBtn" class="cat-icon-btn" title="Cerrar">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="catMessages" class="cat-messages"></div>
+
+        <div id="catVoiceStatusBar" class="cat-voice-bar" style="display: none;">
+          <span class="cat-voice-dots"><i></i><i></i><i></i></span>
+          <span id="catVoiceTranscript" class="cat-voice-transcript">Escuchando...</span>
+          <button type="button" id="catVoiceStopBtn" class="cat-voice-stop-btn">Listo</button>
+        </div>
+
+        <form id="catComposerForm" class="cat-composer">
+          <button type="button" id="catMicLangBtn" class="cat-lang-pill" title="Idioma del micrófono">ES</button>
+          <button type="button" id="catMicBtn" class="cat-mic-btn" title="Hablar por micrófono">
+            <i class="fa-solid fa-microphone"></i>
+          </button>
+          <textarea id="catInput" class="cat-input" rows="1" placeholder="Pregúntale a Mishi o usa el micrófono..." maxlength="600"></textarea>
+          <button type="submit" id="catSendBtn" class="cat-send-btn" title="Enviar">
+            <i class="fa-solid fa-arrow-up"></i>
+          </button>
+        </form>
+      </div>`;
+
+    document.body.insertAdjacentHTML('beforeend', popoverHtml);
+
+    document.getElementById('catAiLauncher')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleCatChat();
+    });
+    document.getElementById('catCloseBtn')?.addEventListener('click', () => toggleCatChat(false));
+    document.getElementById('catClearBtn')?.addEventListener('click', () => {
+      stopSpeaking();
+      messages = [];
+      persistHistory();
+      renderMessages();
+    });
+    document.getElementById('catSpeakToggle')?.addEventListener('click', () => {
+      ttsEnabled = !ttsEnabled;
+      localStorage.setItem(TTS_PREF_KEY, String(ttsEnabled));
+      if (!ttsEnabled) stopSpeaking();
+      updateTtsBtnUi();
+    });
+    document.getElementById('catMicBtn')?.addEventListener('click', toggleVoiceInput);
+    document.getElementById('catVoiceStopBtn')?.addEventListener('click', stopListening);
+    document.getElementById('catMicLangBtn')?.addEventListener('click', () => {
+      micLang = micLang === 'es-MX' ? 'en-US' : 'es-MX';
+      localStorage.setItem(MIC_LANG_KEY, micLang);
+      updateVoiceUi();
+    });
+
+    const inputEl = document.getElementById('catInput');
+    inputEl?.addEventListener('input', () => {
+      inputEl.style.height = 'auto';
+      inputEl.style.height = Math.min(inputEl.scrollHeight, 84) + 'px';
+    });
+    inputEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendCatMessage(inputEl.value, false);
+      }
+    });
+
+    document.getElementById('catComposerForm')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendCatMessage(inputEl?.value || '', false);
+    });
+
+    document.getElementById('catAiPopover')?.addEventListener('click', (e) => e.stopPropagation());
+    document.getElementById('notifBtn')?.addEventListener('click', () => {
+      if (chatOpen) toggleCatChat(false);
+    });
+    document.addEventListener('click', () => {
+      if (chatOpen) toggleCatChat(false);
+    });
+
+    document.getElementById('heroCatMascot')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleCatChat(true);
+    });
+
+    updateTtsBtnUi();
+    updateVoiceUi();
+    renderMessages();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountCatAssistant);
+  } else {
+    mountCatAssistant();
+  }
+})();

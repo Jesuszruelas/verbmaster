@@ -2,9 +2,24 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { GoogleGenAI } = require('@google/genai');
 const AiCache = require('../models/AiCache');
-const { verifyJwt } = require('../middleware/auth');
+const { verifyJwt, optionalJwt } = require('../middleware/auth');
 
 const router = express.Router();
+
+const chatRateMap = new Map();
+function checkChatRateLimit(ip) {
+  const now = Date.now();
+  const windowMs = 5 * 60 * 1000;
+  const maxReqs = 30;
+  const entry = chatRateMap.get(ip);
+  if (!entry || now - entry.start > windowMs) {
+    chatRateMap.set(ip, { start: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= maxReqs) return false;
+  entry.count += 1;
+  return true;
+}
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK_MODELS = [DEFAULT_MODEL, 'gemini-3.6-flash', 'gemini-3.8-flash'].filter(
@@ -236,6 +251,72 @@ Regla estricta: cada "sentence" debe contener exactamente un marcador [GAP] y "c
   } catch (err) {
     return res.status(err.status || 500).json({
       message: err.message || 'Error al generar oraciones con Gemini.',
+      code: err.code || 'AI_ERROR',
+    });
+  }
+});
+
+// POST /api/ai/chat (Mascota Gato Gris IA — disponible para alumnos e invitados)
+router.post('/chat', optionalJwt, async (req, res) => {
+  try {
+    const clientIp = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
+    if (!checkChatRateLimit(clientIp)) {
+      return res.status(429).json({
+        message: 'Demasiadas consultas seguidas. Espera un momento e intenta de nuevo.',
+        code: 'RATE_LIMITED',
+      });
+    }
+
+    const body = req.body || {};
+    const message = String(body.message || '').trim().slice(0, 600);
+    if (!message) {
+      return res.status(400).json({ message: 'Escribe o dicta una pregunta para continuar.' });
+    }
+
+    const rawHistory = Array.isArray(body.history) ? body.history.slice(-8) : [];
+    const formattedHistory = rawHistory
+      .map((item) => {
+        if (!item || typeof item !== 'object') return null;
+        const speaker = item.role === 'assistant' || item.role === 'model' ? 'Mishi' : 'Usuario';
+        const txt = String(item.text || '').trim().slice(0, 450);
+        return txt ? `${speaker}: ${txt}` : null;
+      })
+      .filter(Boolean)
+      .join('\n');
+
+    const contextObj = body.context && typeof body.context === 'object' ? body.context : {};
+    const pageCtx = String(contextObj.page || '').trim().slice(0, 60);
+    const activeVerb = String(contextObj.verb || '').trim().slice(0, 40);
+    const userName = req.user?.name || String(contextObj.userName || '').trim().slice(0, 40);
+
+    const systemInstruction = `Eres Mishi, la mascota oficial de VerbMaster: un gato gris curioso, amable y muy inteligente experto en inglés y en la plataforma VerbMaster.
+Tu objetivo es resolver dudas de inglés (verbos regulares e irregulares, tiempos verbales, participios, diferencias de vocabulario, pronunciación aproximada, ejemplos cortos) y dudas sobre cómo usar VerbMaster (Catálogo de verbos, Diccionario, 6 modos de Quizzes, Racha diaria que se reinicia si pasa más de un día sin actividad, Notas personales).
+Reglas de respuesta:
+- Responde SIEMPRE en JSON válido con exactamente las claves:
+  "reply": string (respuesta clara, natural, útil y concisa en español con ejemplos en inglés entre comillas; máximo 450 caracteres para que también se pueda escuchar por voz cómodamente; sin emojis excesivos),
+  "followups": arreglo de 2 o 3 strings cortos con preguntas de seguimiento útiles,
+  "suggestedVerb": string (un verbo base en inglés en minúsculas si la duda trata de un verbo concreto, p.ej. "go", o "" si no aplica).
+- Mantén un tono cercano y profesional acorde a una app moderna tipo iOS.`;
+
+    const prompt = `${userName ? `Estudiante: ${userName}\n` : ''}${pageCtx ? `Página actual: ${pageCtx}\n` : ''}${activeVerb ? `Verbo visible actualmente: ${activeVerb}\n` : ''}${formattedHistory ? `Historial reciente:\n${formattedHistory}\n\n` : ''}Pregunta actual del usuario: "${message}"`;
+
+    const { data, model } = await generateJsonWithGemini({ prompt, systemInstruction });
+    const reply = String(data?.reply || '').trim() || 'Miau, aquí estoy para ayudarte con tus dudas de inglés o de VerbMaster.';
+    const followups = Array.isArray(data?.followups)
+      ? data.followups.map((q) => String(q || '').trim()).filter(Boolean).slice(0, 3)
+      : [];
+    const suggestedVerb = String(data?.suggestedVerb || '').trim().toLowerCase().replace(/[^a-z-]/g, '');
+
+    return res.json({
+      reply,
+      followups,
+      suggestedVerb,
+      model,
+      source: 'gemini-api',
+    });
+  } catch (err) {
+    return res.status(err.status || 500).json({
+      message: err.message || 'Error al consultar al asistente IA.',
       code: err.code || 'AI_ERROR',
     });
   }

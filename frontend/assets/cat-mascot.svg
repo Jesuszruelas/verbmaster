@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="vmCatBg" x1="16" y1="12" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0D3A67"/>
+      <stop offset="100%" stop-color="#007AFF"/>
+    </linearGradient>
+    <linearGradient id="vmCatFur" x1="64" y1="22" x2="64" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9CA3AF"/>
+      <stop offset="100%" stop-color="#6B7280"/>
+    </linearGradient>
+    <linearGradient id="vmCatInnerEar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#F5B8C8"/>
+      <stop offset="100%" stop-color="#E598AE"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#vmCatBg)"/>
+  <rect x="7" y="7" width="114" height="114" rx="29" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
+  <!-- Left & Right Ears -->
+  <path d="M27 61 L23 22 C22.5 18.5 26.8 16.8 29.6 19.2 L52 38 Z" fill="url(#vmCatFur)" stroke="#4B5563" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M31 53 L29 29 L45 41 Z" fill="url(#vmCatInnerEar)" opacity="0.9"/>
+  <path d="M101 61 L105 22 C105.5 18.5 101.2 16.8 98.4 19.2 L76 38 Z" fill="url(#vmCatFur)" stroke="#4B5563" stroke-width="2.2" stroke-linejoin="round"/>
+  <path d="M97 53 L99 29 L83 41 Z" fill="url(#vmCatInnerEar)" opacity="0.9"/>
+  <!-- Cat Head -->
+  <ellipse cx="64" cy="70" rx="40" ry="34" fill="url(#vmCatFur)" stroke="#4B5563" stroke-width="2.2"/>
+  <!-- Forehead Tabby Stripes -->
+  <path d="M64 38 V49" stroke="#4B5563" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M55 40 L57 48" stroke="#4B5563" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M73 40 L71 48" stroke="#4B5563" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Soft Cheeks / Muzzle -->
+  <ellipse cx="64" cy="82" rx="18" ry="12" fill="#E5E7EB" opacity="0.95"/>
+  <!-- Eyes -->
+  <ellipse cx="47" cy="67" rx="6.2" ry="7.2" fill="#1F2937"/>
+  <ellipse cx="81" cy="67" rx="6.2" ry="7.2" fill="#1F2937"/>
+  <circle cx="49" cy="64.5" r="2.2" fill="#FFFFFF"/>
+  <circle cx="83" cy="64.5" r="2.2" fill="#FFFFFF"/>
+  <circle cx="45.2" cy="69.5" r="1.1" fill="#93C5FD"/>
+  <circle cx="79.2" cy="69.5" r="1.1" fill="#93C5FD"/>
+  <!-- Pink Nose & Smile -->
+  <path d="M59.5 76 H68.5 L64 81.5 Z" fill="#F48FB1"/>
+  <path d="M64 81.5 C64 85 59.5 86.5 56.5 84.5" stroke="#374151" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M64 81.5 C64 85 68.5 86.5 71.5 84.5" stroke="#374151" stroke-width="2.2" stroke-linecap="round"/>
+  <!-- Whiskers -->
+  <path d="M22 72 L37 74 M21 80 L37 79" stroke="#E5E7EB" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M106 72 L91 74 M107 80 L91 79" stroke="#E5E7EB" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
