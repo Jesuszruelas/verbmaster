@@ -999,6 +999,166 @@ window.loadVerbAiCoach = async function (verbId) {
     }
 };
 
+// =========================================================
+// Header Notifications Popover (Index)
+// =========================================================
+let headerNotifItems = [];
+
+function normalizeHeaderNotif(n) {
+    return {
+        id: n._id ?? n.Id ?? n.id,
+        tipo: String(n.tipo ?? n.Type ?? n.type ?? 'sistema').toLowerCase(),
+        titulo: n.titulo ?? n.Title ?? n.title ?? 'Aviso de VerbMaster',
+        mensaje: n.mensaje ?? n.Message ?? n.message ?? '',
+        leida: Boolean(n.leida ?? n.IsRead ?? n.isRead ?? false),
+        fechaCreacion: n.fechaCreacion ?? n.CreatedAt ?? n.createdAt
+    };
+}
+
+function updateHeaderNotifBadge() {
+    const unread = headerNotifItems.filter(n => !n.leida).length;
+    const badge = document.getElementById('headerNotifBadge');
+    if (badge) {
+        badge.textContent = unread > 9 ? '9+' : unread;
+        badge.style.display = unread > 0 ? 'flex' : 'none';
+    }
+}
+
+function renderHeaderNotifications() {
+    const listEl = document.getElementById('headerNotifList');
+    if (!listEl) return;
+
+    if (!headerNotifItems.length) {
+        listEl.innerHTML = `
+            <div style="padding:26px 16px; text-align:center; color:#718096; font-size:13px;">
+                <i class="fa-regular fa-bell-slash" style="font-size:22px; opacity:0.5; margin-bottom:6px; display:block;"></i>
+                No tienes notificaciones todavía.
+            </div>
+        `;
+        return;
+    }
+
+    const iconMap = {
+        racha: { cls: 'notif-icon-streak', icon: 'fa-fire-flame-curved' },
+        streak: { cls: 'notif-icon-streak', icon: 'fa-fire-flame-curved' },
+        examen: { cls: 'notif-icon-exam', icon: 'fa-trophy' },
+        exam: { cls: 'notif-icon-exam', icon: 'fa-trophy' },
+        recordatorio: { cls: 'notif-icon-verb', icon: 'fa-book-open' },
+        verb: { cls: 'notif-icon-verb', icon: 'fa-book-open' },
+        sistema: { cls: 'notif-icon-system', icon: 'fa-bell' },
+        system: { cls: 'notif-icon-system', icon: 'fa-bell' }
+    };
+
+    listEl.innerHTML = headerNotifItems.slice(0, 6).map(n => {
+        const meta = iconMap[n.tipo] || iconMap.sistema;
+        const dateLabel = n.fechaCreacion
+            ? new Date(n.fechaCreacion).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })
+            : '';
+        return `
+            <div class="hnd-item ${n.leida ? '' : 'unread'}" onclick="markHeaderNotificationRead('${escapeHtml(String(n.id))}')">
+                <div class="hnd-icon ${meta.cls}"><i class="fa-solid ${meta.icon}"></i></div>
+                <div class="hnd-body">
+                    <div class="hnd-title">
+                        ${!n.leida ? '<span class="notif-unread-dot"></span>' : ''}
+                        <span>${escapeHtml(n.titulo)}</span>
+                    </div>
+                    <div class="hnd-msg">${escapeHtml(n.mensaje)}</div>
+                    ${dateLabel ? `<div class="hnd-time">${escapeHtml(dateLabel)}</div>` : ''}
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+window.setHeaderNotifications = function (items) {
+    headerNotifItems = Array.isArray(items) ? items.map(normalizeHeaderNotif) : [];
+    updateHeaderNotifBadge();
+    renderHeaderNotifications();
+};
+
+if (Array.isArray(window.__pendingHeaderNotifs)) {
+    window.setHeaderNotifications(window.__pendingHeaderNotifs);
+    delete window.__pendingHeaderNotifs;
+}
+
+window.toggleHeaderNotifDropdown = function (e) {
+    if (e) e.stopPropagation();
+    const dd = document.getElementById('headerNotifDropdown');
+    if (!dd) return;
+    const isOpen = dd.style.display === 'block';
+    dd.style.display = isOpen ? 'none' : 'block';
+    if (!isOpen) renderHeaderNotifications();
+};
+
+window.markHeaderNotificationRead = async function (id) {
+    const target = headerNotifItems.find(n => String(n.id) === String(id));
+    if (!target || target.leida) return;
+    target.leida = true;
+    updateHeaderNotifBadge();
+    renderHeaderNotifications();
+
+    const user = getMaiAuthUser();
+    const cfg = window.VERBMASTER_API;
+    if (!user || !cfg) return;
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+
+    try {
+        const stored = cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS);
+        stored.forEach(item => {
+            if (String(item._id ?? item.Id ?? item.id) === String(id)) item.leida = true;
+        });
+        cfg.saveStoredList(`verbmaster_demo_notifs_${uid}`, stored);
+    } catch { }
+
+    if (cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('demo-')) {
+        fetch(`${cfg.NOSQL_NOTIF_BASE}/${encodeURIComponent(id)}/read`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        }).catch(() => {});
+    }
+};
+
+window.markAllHeaderNotificationsRead = async function () {
+    headerNotifItems.forEach(n => { n.leida = true; });
+    updateHeaderNotifBadge();
+    renderHeaderNotifications();
+
+    const user = getMaiAuthUser();
+    const cfg = window.VERBMASTER_API;
+    if (!user || !cfg) return;
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+
+    try {
+        const stored = cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS);
+        stored.forEach(item => { item.leida = true; });
+        cfg.saveStoredList(`verbmaster_demo_notifs_${uid}`, stored);
+    } catch { }
+
+    if (cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        fetch(`${cfg.NOSQL_NOTIF_BASE}/user/${uid}/read-all`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        }).catch(() => {});
+    }
+};
+
+document.addEventListener('click', (e) => {
+    const wrap = document.getElementById('headerNotifWrap');
+    const dd = document.getElementById('headerNotifDropdown');
+    if (dd && wrap && !wrap.contains(e.target)) {
+        dd.style.display = 'none';
+    }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const dd = document.getElementById('headerNotifDropdown');
+        if (dd) dd.style.display = 'none';
+    }
+});
+
 window.submitVerbReport = async function (verbId, verbName) {
     const msgEl = document.getElementById('verbReportMsg');
     const statusEl = document.getElementById('verbReportStatus');
