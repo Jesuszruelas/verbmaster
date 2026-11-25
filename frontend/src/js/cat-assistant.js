@@ -510,14 +510,13 @@
 
     const launcherHtml = `
       <div class="cat-ai-wrap" id="catAiWrap">
-        <button type="button" id="catAiLauncher" class="glass-pill cat-ai-launcher cat-state-idle" aria-expanded="false" title="Mishi IA — Pregúntame por texto o micrófono">
+        <button type="button" id="catAiLauncher" class="glass-pill cat-ai-launcher cat-state-idle" aria-expanded="false" title="Mishi — Pregúntame por texto o micrófono">
           <span class="cat-ears-badge">
             ${createCatHeadSvg('cat-svg-launcher')}
             <span class="cat-listening-ring"></span>
           </span>
           <span class="cat-launcher-label">
-            <span class="cat-launcher-title">Mishi IA</span>
-            <span class="cat-launcher-sub">Chat & Voz</span>
+            <span class="cat-launcher-title">Mishi</span>
           </span>
         </button>
       </div>`;

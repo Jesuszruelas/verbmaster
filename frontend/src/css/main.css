@@ -5161,9 +5161,9 @@ body.dark-mode .ai-action-pill:hover {
 .cat-ai-launcher {
 	display: inline-flex;
 	align-items: center;
-	gap: 9px;
-	padding: 4px 13px 4px 7px !important;
-	height: 40px;
+	gap: 8px;
+	padding: 3px 14px 3px 6px !important;
+	height: 38px;
 	border-radius: 999px;
 	background: rgba(255, 255, 255, 0.16) !important;
 	backdrop-filter: blur(14px);
@@ -5231,23 +5231,16 @@ body.dark-mode .ai-action-pill:hover {
 }
 
 .cat-launcher-label {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	line-height: 1.05;
+	display: inline-flex;
+	align-items: center;
+	line-height: 1;
 }
 
 .cat-launcher-title {
-	font-size: 13px;
+	font-size: 13.5px;
 	font-weight: 700;
 	letter-spacing: -0.1px;
 	color: #ffffff;
-}
-
-.cat-launcher-sub {
-	font-size: 10px;
-	font-weight: 500;
-	color: rgba(255, 255, 255, 0.78);
 }
 
 /* Hero Sitting Grey Cat Mascot on index.html */
