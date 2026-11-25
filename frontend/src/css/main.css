@@ -6420,27 +6420,49 @@ body.dark-mode .clip-feedback-info { color: #7dd3fc; }
 @media (max-width: 960px) {
 	.clips-grid-layout,
 	.clip-exercise-grid {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+	}
+	.clip-stage-panel,
+	.clip-playlist-panel,
+	.clip-card-box {
+		min-width: 0;
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
 	}
 	.clip-stage-panel {
 		order: -1;
 	}
 	.clip-playlist-panel {
 		order: 2;
+		overflow: hidden;
 	}
 	.clip-playlist-scroll {
+		display: flex;
 		flex-direction: row;
 		overflow-x: auto;
+		overflow-y: hidden;
+		-webkit-overflow-scrolling: touch;
+		max-width: 100%;
 		max-height: none;
 		gap: 10px;
 		scroll-snap-type: x mandatory;
-		padding-bottom: 4px;
+		padding: 4px 2px 8px;
 	}
 	.clip-list-item {
-		min-width: 220px;
-		max-width: 245px;
-		flex-shrink: 0;
+		flex: 0 0 225px;
+		width: 225px;
+		min-width: 0;
+		max-width: 225px;
 		scroll-snap-align: start;
+		overflow-wrap: anywhere;
+	}
+	.clip-list-series-tag,
+	.clip-series-tag,
+	.clip-list-quote {
+		overflow-wrap: anywhere;
+		word-break: break-word;
 	}
 }
 
@@ -6458,7 +6480,12 @@ html, body {
 	}
 
 	.clips-hero-header {
-		padding: 88px 14px 40px;
+		padding: calc(84px + env(safe-area-inset-top)) 16px 52px;
+	}
+	.clips-workspace {
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
 	}
 	.clips-hero-header h1 {
 		font-size: 24px !important;
@@ -6524,13 +6551,19 @@ html, body {
 		font-size: 17px !important;
 	}
 	.clip-write-form {
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: 2fr 1fr;
+		gap: 8px;
+	}
+	.clip-write-form input {
+		grid-column: 1 / -1;
 	}
 	.clip-write-form button {
 		width: 100%;
+		min-height: 44px;
 	}
 	.clip-phonetic-row {
-		grid-template-columns: 1fr;
+		grid-template-columns: 1fr 1fr;
 	}
 	.quiz-options-grid {
 		grid-template-columns: 1fr !important;
@@ -6847,11 +6880,58 @@ a,
 
 	/* Clips mobile ergonomics */
 	.clips-hero-header {
-		padding: 68px 14px 30px !important;
+		padding: calc(74px + env(safe-area-inset-top)) 14px 48px !important;
 	}
 
 	.clips-hero-header h1 {
-		font-size: 22px !important;
+		font-size: 21px !important;
+		line-height: 1.2 !important;
+	}
+
+	.clips-hero-header p {
+		font-size: 13px !important;
+		margin: 0 auto !important;
+	}
+
+	.clips-workspace {
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
+		padding: 0 10px !important;
+		margin: -18px auto 28px !important;
+	}
+
+	.clips-filter-bar {
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
+		padding: 2px 0 8px;
+		margin-bottom: 12px;
+	}
+
+	.clips-progress-pill {
+		font-size: 11.5px !important;
+		padding: 5px 8px !important;
+	}
+
+	.clip-playlist-panel,
+	.clip-stage-panel,
+	.clip-card-box {
+		min-width: 0 !important;
+		width: 100% !important;
+		max-width: 100% !important;
+		box-sizing: border-box !important;
+	}
+
+	.clip-card-box {
+		padding: 13px 12px !important;
+	}
+
+	#clipWriteInput,
+	#clipSearchInput {
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
 	}
 
 	.clip-stage-header {
@@ -6869,30 +6949,44 @@ a,
 	.clip-stage-header > div:last-child button {
 		min-height: 42px;
 		justify-content: center;
+		font-size: 12.5px !important;
+		padding: 8px 10px !important;
+	}
+
+	.clip-player-controls {
+		flex-direction: column;
+		align-items: flex-start !important;
+		gap: 6px !important;
 	}
 
 	.clip-quick-choices {
 		display: grid !important;
-		grid-template-columns: repeat(2, 1fr);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px !important;
 	}
 
 	.clip-choice-pill {
 		min-height: 42px;
+		width: 100%;
+		box-sizing: border-box;
 		text-align: center;
 		justify-content: center;
+		padding: 8px 10px;
 	}
 
 	.clip-audio-actions {
 		display: grid !important;
-		grid-template-columns: repeat(2, 1fr);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 8px !important;
 	}
 
 	.clip-audio-actions button {
 		min-height: 40px;
+		width: 100%;
+		box-sizing: border-box;
 		justify-content: center;
 		font-size: 12px !important;
+		padding: 8px 6px !important;
 	}
 
 	.clip-audio-actions button:last-child {
