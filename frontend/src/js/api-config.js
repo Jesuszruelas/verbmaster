@@ -584,4 +584,195 @@
             initDrawer();
         }
     })();
+
+    // Native-style Mobile Swipe-Down-to-Close for Bottom Sheets, Modals & Popovers
+    (function setupMobileSwipeToDismiss() {
+        if (typeof document === 'undefined') return;
+
+        function isInteractiveFormEl(el) {
+            return Boolean(el && el.closest && el.closest('input, textarea, select, option'));
+        }
+
+        function hasScrolledInnerContainer(startTarget, sheetEl) {
+            let cur = startTarget;
+            while (cur && cur !== sheetEl) {
+                if (cur.scrollHeight > cur.clientHeight + 2 && cur.scrollTop > 1) {
+                    return true;
+                }
+                cur = cur.parentElement;
+            }
+            return sheetEl.scrollTop > 1;
+        }
+
+        function resolveSheetTarget(target) {
+            if (!target || !target.closest) return null;
+
+            const dictSheet = target.closest('.dict-modal-content');
+            if (dictSheet) {
+                const overlay = dictSheet.closest('.dict-modal-overlay');
+                return {
+                    sheet: dictSheet,
+                    overlay,
+                    handleEl: target.closest('.dict-modal-header'),
+                    close: () => {
+                        const btn = dictSheet.querySelector('.dict-close-btn');
+                        if (btn) btn.click();
+                        else if (overlay) overlay.style.display = 'none';
+                    }
+                };
+            }
+
+            const teacherBox = target.closest('#teacherModalBox');
+            if (teacherBox) {
+                const overlay = document.getElementById('teacherModalOverlay');
+                return {
+                    sheet: teacherBox,
+                    overlay,
+                    handleEl: null,
+                    close: () => {
+                        if (typeof window.closeTeacherModal === 'function') window.closeTeacherModal();
+                        else if (overlay) overlay.style.display = 'none';
+                    }
+                };
+            }
+
+            const alertCard = target.closest('.cat-auth-alert-card');
+            if (alertCard) {
+                const overlay = document.getElementById('catAuthAlertOverlay');
+                return {
+                    sheet: alertCard,
+                    overlay,
+                    handleEl: alertCard.querySelector('.cat-auth-alert-badge'),
+                    close: () => {
+                        const cancelBtn = document.getElementById('catAuthCancelBtn');
+                        if (cancelBtn) cancelBtn.click();
+                        else if (overlay) overlay.style.display = 'none';
+                    }
+                };
+            }
+
+            const catPopover = target.closest('#catAiPopover');
+            if (catPopover) {
+                return {
+                    sheet: catPopover,
+                    overlay: null,
+                    handleEl: target.closest('.cat-popover-header'),
+                    close: () => {
+                        const closeBtn = document.getElementById('catCloseBtn');
+                        if (closeBtn) closeBtn.click();
+                        else catPopover.style.display = 'none';
+                    }
+                };
+            }
+
+            return null;
+        }
+
+        let activeDrag = null;
+
+        document.addEventListener('touchstart', (e) => {
+            if (window.innerWidth > 768) return;
+            if (!e.touches || e.touches.length !== 1) return;
+
+            const resolved = resolveSheetTarget(e.target);
+            if (!resolved || !resolved.sheet) return;
+
+            const touch = e.touches[0];
+            const rect = resolved.sheet.getBoundingClientRect();
+            const offsetTop = touch.clientY - rect.top;
+            const inTopHandleZone = Boolean(resolved.handleEl) || offsetTop <= 64;
+
+            if (!inTopHandleZone && isInteractiveFormEl(e.target)) return;
+            if (!inTopHandleZone && hasScrolledInnerContainer(e.target, resolved.sheet)) return;
+
+            activeDrag = {
+                ...resolved,
+                startX: touch.clientX,
+                startY: touch.clientY,
+                startTime: Date.now(),
+                dy: 0,
+                dragging: false,
+                aborted: false
+            };
+        }, { passive: true });
+
+        document.addEventListener('touchmove', (e) => {
+            if (!activeDrag || activeDrag.aborted || !e.touches || e.touches.length !== 1) return;
+            const touch = e.touches[0];
+            const dx = touch.clientX - activeDrag.startX;
+            const dy = touch.clientY - activeDrag.startY;
+
+            if (!activeDrag.dragging) {
+                if (dy < 8) {
+                    if (dy < -10 || Math.abs(dx) > 16) activeDrag.aborted = true;
+                    return;
+                }
+                if (Math.abs(dx) > dy * 0.9) {
+                    activeDrag.aborted = true;
+                    return;
+                }
+                activeDrag.dragging = true;
+                activeDrag.sheet.style.transition = 'none';
+                if (activeDrag.overlay) activeDrag.overlay.style.transition = 'none';
+            }
+
+            if (activeDrag.dragging) {
+                e.preventDefault();
+                activeDrag.dy = Math.max(0, dy);
+                activeDrag.sheet.style.transform = `translateY(${activeDrag.dy}px)`;
+                if (activeDrag.overlay) {
+                    activeDrag.overlay.style.opacity = String(Math.max(0.15, 1 - activeDrag.dy / 340));
+                }
+            }
+        }, { passive: false });
+
+        function finishDrag() {
+            if (!activeDrag) return;
+            const drag = activeDrag;
+            activeDrag = null;
+            if (!drag.dragging) return;
+
+            const elapsed = Math.max(16, Date.now() - drag.startTime);
+            const velocity = drag.dy / elapsed;
+            const shouldClose = drag.dy >= 85 || (drag.dy >= 34 && velocity >= 0.42);
+
+            if (shouldClose) {
+                drag.sheet.style.transition = 'transform 0.18s cubic-bezier(0.32, 0.72, 0, 1)';
+                drag.sheet.style.transform = 'translateY(105%)';
+                if (drag.overlay) {
+                    drag.overlay.style.transition = 'opacity 0.18s ease';
+                    drag.overlay.style.opacity = '0';
+                }
+                setTimeout(() => {
+                    try { drag.close(); } catch { }
+                }, 165);
+                setTimeout(() => {
+                    drag.sheet.style.transform = '';
+                    drag.sheet.style.transition = '';
+                    if (drag.overlay) {
+                        drag.overlay.style.opacity = '';
+                        drag.overlay.style.transition = '';
+                    }
+                }, 520);
+            } else {
+                drag.sheet.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)';
+                drag.sheet.style.transform = 'translateY(0)';
+                if (drag.overlay) {
+                    drag.overlay.style.transition = 'opacity 0.2s ease';
+                    drag.overlay.style.opacity = '1';
+                }
+                setTimeout(() => {
+                    drag.sheet.style.transform = '';
+                    drag.sheet.style.transition = '';
+                    if (drag.overlay) {
+                        drag.overlay.style.opacity = '';
+                        drag.overlay.style.transition = '';
+                    }
+                }, 230);
+            }
+        }
+
+        document.addEventListener('touchend', finishDrag, { passive: true });
+        document.addEventListener('touchcancel', finishDrag, { passive: true });
+    })();
 })();

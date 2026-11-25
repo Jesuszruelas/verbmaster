@@ -6782,17 +6782,50 @@ a,
 		border-radius: 24px 24px 0 0 !important;
 		padding: 18px 16px calc(22px + env(safe-area-inset-bottom)) !important;
 		animation: vmSlideUpSheet 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+		overscroll-behavior: contain;
 	}
 
 	.dict-modal-content::before,
-	.verb-detail-modal-content::before {
+	.verb-detail-modal-content::before,
+	.cat-auth-alert-card::before {
 		content: '';
 		display: block;
 		width: 40px;
 		height: 4px;
 		border-radius: 999px;
-		background: rgba(148, 163, 184, 0.5);
+		background: rgba(148, 163, 184, 0.55);
 		margin: 0 auto 12px;
+	}
+
+	#teacherModalOverlay {
+		align-items: flex-end !important;
+	}
+
+	#teacherModalBox {
+		width: 100% !important;
+		max-width: 100% !important;
+		max-height: 88dvh !important;
+		border-radius: 24px 24px 0 0 !important;
+		padding: 18px 16px calc(22px + env(safe-area-inset-bottom)) !important;
+		overscroll-behavior: contain;
+	}
+
+	.cat-popover-header {
+		position: relative;
+		padding-top: 18px !important;
+		touch-action: none;
+	}
+
+	.cat-popover-header::before {
+		content: '';
+		position: absolute;
+		top: 7px;
+		left: 50%;
+		transform: translateX(-50%);
+		width: 38px;
+		height: 4px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.48);
 	}
 
 	/* Dictionary form ergonomic sizing */
