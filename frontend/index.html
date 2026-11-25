@@ -45,7 +45,7 @@
         style="color: white; text-decoration: none;">
         <i class="fa-solid fa-gear"></i>
       </a>
-      <div id="userStatus" class="glass-pill" style="color: white; font-weight: 500;" data-i18n="user-guest">
+      <div id="userStatus" class="glass-pill" style="color: white; font-weight: 500; cursor: pointer;" title="Iniciar sesión" onclick="if(!localStorage.getItem('verbmaster_user')) window.location.href='pages/login.html'" data-i18n="user-guest">
         Invitado
       </div>
     </div>
@@ -67,7 +67,7 @@
       <div class="filters-container">
         <div class="filter-group" id="tenseFilterGroup">
           <button class="filter-main-btn active" id="tenseMainBtn" onclick="toggleFilterMenu('tense')">
-            <span id="tenseLabel" data-i18n="filter-past">Pasado</span>
+            <span id="tenseLabel" data-i18n="filter-past">Pasado</span> <i class="fa-solid fa-chevron-down"></i>
           </button>
           <div class="filter-dropdown" id="tenseDropdown">
             <button class="filter-opt" data-tense="todos" data-i18n="filter-all">Todos</button>
@@ -202,14 +202,24 @@
                 ${avatarHtml} ${displayName}
             </a>
           `;
+          statusEl.removeAttribute('data-i18n');
+          statusEl.onclick = null;
+          statusEl.style.cursor = '';
+          statusEl.title = '';
           statusEl.classList.add('glass-pill');
           statusEl.style.background = ''; // Allow glass-pill to take over
         } catch (e) {
           console.error('Error parsing user data', e);
           statusEl.textContent = 'Invitado';
+          statusEl.style.cursor = 'pointer';
+          statusEl.title = 'Iniciar sesión';
+          statusEl.onclick = () => { window.location.href = 'pages/login.html'; };
         }
       } else {
         statusEl.textContent = 'Invitado';
+        statusEl.style.cursor = 'pointer';
+        statusEl.title = 'Iniciar sesión';
+        statusEl.onclick = () => { window.location.href = 'pages/login.html'; };
       }
     });
   </script>
