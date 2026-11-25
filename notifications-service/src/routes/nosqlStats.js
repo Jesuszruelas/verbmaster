@@ -6,6 +6,7 @@ const StudyNote = require('../models/StudyNote');
 const DictionaryCache = require('../models/DictionaryCache');
 const LearningEvent = require('../models/LearningEvent');
 const SupportTicket = require('../models/SupportTicket');
+const AiCache = require('../models/AiCache');
 const { verifyJwt } = require('../middleware/auth');
 
 const router = express.Router();
@@ -32,6 +33,7 @@ router.get('/stats', verifyJwt, async (req, res) => {
       learningEventsCount,
       supportTicketsCount,
       openTicketsCount,
+      aiCacheCount,
     ] = await Promise.all([
       Notification.countDocuments(),
       QuizAttempt.countDocuments(),
@@ -40,6 +42,7 @@ router.get('/stats', verifyJwt, async (req, res) => {
       LearningEvent.countDocuments(),
       SupportTicket.countDocuments(),
       SupportTicket.countDocuments({ estado: { $ne: 'resuelto' } }),
+      AiCache.countDocuments(),
     ]);
 
     return res.json({
@@ -52,6 +55,7 @@ router.get('/stats', verifyJwt, async (req, res) => {
         { name: 'dictionary_cache', count: dictionaryCacheCount, ttl: '30 días sin consulta' },
         { name: 'learning_events', count: learningEventsCount, ttl: '180 días (fechaCreacion)' },
         { name: 'support_tickets', count: supportTicketsCount, ttl: 'Permanente', openCount: openTicketsCount },
+        { name: 'ai_cache', count: aiCacheCount, ttl: '90 días sin uso' },
       ],
       totalDocuments:
         notificationsCount +
@@ -59,7 +63,8 @@ router.get('/stats', verifyJwt, async (req, res) => {
         studyNotesCount +
         dictionaryCacheCount +
         learningEventsCount +
-        supportTicketsCount,
+        supportTicketsCount +
+        aiCacheCount,
     });
   } catch (err) {
     return res.status(500).json({ message: 'Error al consultar métricas NoSQL.', error: err.message });

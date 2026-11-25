@@ -271,6 +271,27 @@
         return { word: cleanWord, phonetic, audioUrl, meanings, source: 'external-api' };
     }
 
+    async function requestAiExplain(payload) {
+        const user = getSessionUser();
+        const token = user ? (user.Token || user.token || '') : '';
+        if (!token || token === 'demo-jwt-token') {
+            throw new Error('Inicia sesión con tu cuenta real para consultar a Gemini IA.');
+        }
+        const res = await fetch(`${NOSQL_BASE}/ai/explain-quiz-error`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+            throw new Error(data.message || 'No se pudo obtener la explicación de IA.');
+        }
+        return data;
+    }
+
     window.VERBMASTER_API = {
         isLocalHost,
         shouldTryBackend,
@@ -288,6 +309,7 @@
         appendDemoAudit,
         sanitizeUserSession,
         trackLearningEvent,
+        requestAiExplain,
         fetchDictionaryEntry
     };
 })();

@@ -1253,16 +1253,22 @@ window.loadQuizReview = async function () {
                 </div>
                 <div id="attempt-details-${escapeNotifHtml(id)}" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid rgba(128,128,128,0.16);">
                     ${answers.length === 0 ? '<div style="font-size:13px; color:#718096;">Sin detalle de preguntas en este intento.</div>' : answers.map((r, qIdx) => `
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; margin-bottom:6px; font-size:13px; background:${r.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
-                            <div>
-                                <strong>#${qIdx + 1} ${escapeNotifHtml(r.verbName || '')}</strong>
-                                <span style="opacity:0.75;">${r.prompt ? '— ' + escapeNotifHtml(r.prompt) : ''}</span>
-                                <div style="margin-top:2px;">
-                                    Tu respuesta: <b>${escapeNotifHtml(r.userAnswer || '-')}</b>
-                                    ${!r.isCorrect ? ` · Correcta: <b style="color:#16a34a;">${escapeNotifHtml(r.correctAnswer)}</b>` : ''}
+                        <div style="padding:8px 10px; border-radius:10px; margin-bottom:6px; font-size:13px; background:${r.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
+                            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                                <div>
+                                    <strong>#${qIdx + 1} ${escapeNotifHtml(r.verbName || '')}</strong>
+                                    <span style="opacity:0.75;">${r.prompt ? '— ' + escapeNotifHtml(r.prompt) : ''}</span>
+                                    <div style="margin-top:2px;">
+                                        Tu respuesta: <b>${escapeNotifHtml(r.userAnswer || '-')}</b>
+                                        ${!r.isCorrect ? ` · Correcta: <b style="color:#16a34a;">${escapeNotifHtml(r.correctAnswer)}</b>` : ''}
+                                    </div>
+                                </div>
+                                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                                    ${!r.isCorrect ? `<button type="button" onclick="explainReviewError(${idx}, ${qIdx}, this)" class="btn-secondary-ios" style="padding:4px 9px; font-size:11.5px; color:#5856D6;">✨ Explicar</button>` : ''}
+                                    <i class="fa-solid ${r.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${r.isCorrect ? '#16a34a' : '#dc2626'}; font-size:16px;"></i>
                                 </div>
                             </div>
-                            <i class="fa-solid ${r.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${r.isCorrect ? '#16a34a' : '#dc2626'}; font-size:16px;"></i>
+                            <div id="rev-ai-${idx}-${qIdx}" style="display:none; margin-top:6px; padding:8px; border-radius:8px; background:rgba(88,86,214,0.08); font-size:12.5px; line-height:1.45;"></div>
                         </div>
                     `).join('')}
                 </div>
@@ -1275,6 +1281,39 @@ window.toggleAttemptDetails = function (id) {
     const el = document.getElementById(`attempt-details-${id}`);
     if (!el) return;
     el.style.display = el.style.display === 'none' ? 'block' : 'none';
+};
+
+window.explainReviewError = async function (attemptIdx, qIdx, btnEl) {
+    const att = cachedQuizAttempts[attemptIdx];
+    const ans = att && Array.isArray(att.respuestas) ? att.respuestas[qIdx] : null;
+    const box = document.getElementById(`rev-ai-${attemptIdx}-${qIdx}`);
+    const cfg = window.VERBMASTER_API;
+    if (!ans || !box || !cfg || !cfg.requestAiExplain) return;
+
+    box.style.display = 'block';
+    box.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Consultando a Gemini IA...`;
+    if (btnEl) btnEl.disabled = true;
+
+    try {
+        const data = await cfg.requestAiExplain({
+            mode: att.modo || 'formas',
+            verbName: ans.verbName,
+            translation: ans.translation,
+            prompt: ans.prompt,
+            userAnswer: ans.userAnswer,
+            correctAnswer: ans.correctAnswer
+        });
+        const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
+        box.innerHTML = `
+            <div><strong>${escapeNotifHtml(badge)}:</strong> ${escapeNotifHtml(data.explanation || '')}</div>
+            ${data.rule ? `<div style="margin-top:3px;"><b>Regla:</b> ${escapeNotifHtml(data.rule)}</div>` : ''}
+            ${data.mnemonic ? `<div style="margin-top:3px; color:#5856D6;"><b>Truco:</b> ${escapeNotifHtml(data.mnemonic)}</div>` : ''}
+        `;
+    } catch (err) {
+        box.innerHTML = `<span style="color:#d97706;">${escapeNotifHtml(err.message || 'No se pudo consultar la IA.')}</span>`;
+    } finally {
+        if (btnEl) btnEl.disabled = false;
+    }
 };
 
 // =========================================================

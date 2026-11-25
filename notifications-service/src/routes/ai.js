@@ -1,0 +1,244 @@
+const express = require('express');
+const mongoose = require('mongoose');
+const { GoogleGenAI } = require('@google/genai');
+const AiCache = require('../models/AiCache');
+const { verifyJwt } = require('../middleware/auth');
+
+const router = express.Router();
+
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const FALLBACK_MODELS = [DEFAULT_MODEL, 'gemini-3.8-flash', 'gemini-2.5-flash'].filter(
+  (v, i, arr) => Boolean(v) && arr.indexOf(v) === i
+);
+
+function isMongoReady() {
+  return mongoose.connection.readyState === 1;
+}
+
+function parseJsonResponse(rawText) {
+  const cleaned = String(rawText || '')
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  return JSON.parse(cleaned);
+}
+
+async function generateJsonWithGemini({ prompt, systemInstruction }) {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) {
+    const err = new Error('GEMINI_API_KEY no está configurada en el servidor.');
+    err.status = 503;
+    err.code = 'AI_NOT_CONFIGURED';
+    throw err;
+  }
+
+  const ai = new GoogleGenAI({ apiKey });
+  let lastError = null;
+
+  for (const modelName of FALLBACK_MODELS) {
+    try {
+      const response = await ai.models.generateContent({
+        model: modelName,
+        contents: prompt,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          temperature: 0.4,
+        },
+      });
+      const parsed = parseJsonResponse(response.text);
+      return { data: parsed, model: modelName };
+    } catch (err) {
+      lastError = err;
+      const msg = String(err && err.message ? err.message : '');
+      const status = err && (err.status || err.statusCode);
+      // Only try next model if this specific model ID isn't available; stop on quota/auth errors
+      if (status === 429 || /quota|rate limit|resource_exhausted/i.test(msg)) {
+        const rateErr = new Error('Se alcanzó el límite gratuito temporal de Gemini API. Intenta de nuevo en unos momentos.');
+        rateErr.status = 429;
+        rateErr.code = 'AI_RATE_LIMIT';
+        throw rateErr;
+      }
+      if (status === 401 || status === 403 || /api key not valid|permission/i.test(msg)) {
+        const authErr = new Error('La GEMINI_API_KEY configurada no es válida o no tiene permisos.');
+        authErr.status = 502;
+        authErr.code = 'AI_AUTH_ERROR';
+        throw authErr;
+      }
+    }
+  }
+
+  throw lastError || new Error('No se pudo obtener respuesta de Gemini API.');
+}
+
+async function getOrComputeCached({ cacheKey, feature, prompt, systemInstruction }) {
+  if (isMongoReady()) {
+    const cached = await AiCache.findOneAndUpdate(
+      { cacheKey },
+      { $inc: { hitCount: 1 }, $set: { lastUsedAt: new Date() } },
+      { new: true }
+    ).lean();
+
+    if (cached && cached.payload) {
+      return {
+        ...cached.payload,
+        source: 'mongodb-cache',
+        model: cached.model,
+        hitCount: cached.hitCount,
+      };
+    }
+  }
+
+  const { data, model } = await generateJsonWithGemini({ prompt, systemInstruction });
+
+  if (isMongoReady()) {
+    try {
+      await AiCache.findOneAndUpdate(
+        { cacheKey },
+        {
+          $setOnInsert: {
+            cacheKey,
+            feature,
+            model,
+            payload: data,
+            createdAt: new Date(),
+          },
+          $inc: { hitCount: 1 },
+          $set: { lastUsedAt: new Date() },
+        },
+        { upsert: true }
+      );
+    } catch { }
+  }
+
+  return {
+    ...data,
+    source: 'gemini-api',
+    model,
+    hitCount: 1,
+  };
+}
+
+// GET /api/ai/status
+router.get('/status', (req, res) => {
+  res.json({
+    configured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
+    model: DEFAULT_MODEL,
+    freeTierMode: true,
+    mongoCache: isMongoReady(),
+  });
+});
+
+// POST /api/ai/explain-quiz-error
+router.post('/explain-quiz-error', verifyJwt, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const verbName = String(body.verbName || '').trim();
+    const translation = String(body.translation || '').trim();
+    const promptTxt = String(body.prompt || '').trim();
+    const userAnswer = String(body.userAnswer || '').trim();
+    const correctAnswer = String(body.correctAnswer || '').trim();
+    const mode = String(body.mode || 'formas').trim();
+
+    if (!correctAnswer) {
+      return res.status(400).json({ message: 'Se requiere la respuesta correcta para explicarla.' });
+    }
+
+    const cacheKey = `explain:${mode}:${verbName.toLowerCase()}:${userAnswer.toLowerCase()}:${correctAnswer.toLowerCase()}:${promptTxt.toLowerCase().slice(0, 60)}`;
+    const systemInstruction =
+      'Eres un profesor amable de inglés para hispanohablantes en la plataforma VerbMaster. Responde SIEMPRE en JSON válido con las claves: "explanation" (explicación breve en español de máximo 2 frases), "rule" (regla gramatical concreta en 1 frase) y "mnemonic" (truco rápido para recordarlo).';
+
+    const prompt = `Modo de quiz: ${mode}
+Verbo: ${verbName || 'N/A'} (${translation || 'sin traducción'})
+Pregunta: ${promptTxt || 'Conjugación del verbo'}
+Respuesta del alumno: "${userAnswer || '(en blanco)'}"
+Respuesta correcta: "${correctAnswer}"
+Explica de forma clara y motivadora por qué la respuesta correcta es "${correctAnswer}" y cómo evitar el error.`;
+
+    const result = await getOrComputeCached({
+      cacheKey,
+      feature: 'quiz_explain',
+      prompt,
+      systemInstruction,
+    });
+
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({
+      message: err.message || 'Error al generar explicación con Gemini.',
+      code: err.code || 'AI_ERROR',
+    });
+  }
+});
+
+// POST /api/ai/verb-coach
+router.post('/verb-coach', verifyJwt, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const verbName = String(body.verbName || '').trim();
+    if (!verbName) {
+      return res.status(400).json({ message: 'Se requiere verbName.' });
+    }
+
+    const cacheKey = `coach:${verbName.toLowerCase()}`;
+    const systemInstruction =
+      'Eres un coach de inglés para hispanohablantes. Responde SIEMPRE en JSON válido con las claves: "summary" (uso principal en 1 frase), "collocations" (arreglo de 3 frases cortas o phrasal verbs comunes en inglés con su significado en español), "commonMistake" (error típico de hispanohablantes con este verbo) y "memoryTrick" (truco corto para memorizar sus formas).';
+
+    const prompt = `Verbo en inglés: "${verbName}"
+Presente: ${body.present || verbName}
+Pasado: ${body.past || ''}
+Participio: ${body.participle || ''}
+Futuro: ${body.future || ''}
+Traducción: ${body.translation || ''}`;
+
+    const result = await getOrComputeCached({
+      cacheKey,
+      feature: 'verb_coach',
+      prompt,
+      systemInstruction,
+    });
+
+    return res.json(result);
+  } catch (err) {
+    return res.status(err.status || 500).json({
+      message: err.message || 'Error al consultar coach IA.',
+      code: err.code || 'AI_ERROR',
+    });
+  }
+});
+
+// POST /api/ai/generate-sentences
+router.post('/generate-sentences', verifyJwt, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const verbName = String(body.verbName || '').trim();
+    if (!verbName) {
+      return res.status(400).json({ message: 'Selecciona un verbo primero.' });
+    }
+
+    const count = Math.min(5, Math.max(1, parseInt(body.count || '3', 10)));
+    const systemInstruction =
+      'Eres un diseñador de ejercicios de inglés. Responde SIEMPRE en JSON válido con la clave "sentences", que es un arreglo de objetos con: "sentence" (oración en inglés natural que DEBE incluir literalmente el marcador [GAP] en el lugar del verbo), "correctWord" (la forma exacta del verbo que va dentro de [GAP]) y "translation" (traducción natural al español).';
+
+    const prompt = `Genera ${count} oraciones de práctica distintas para el verbo "${verbName}" (${body.translation || ''}).
+Formas del verbo -> Presente: ${body.present || verbName}, Pasado: ${body.past || ''}, Participio: ${body.participle || ''}.
+Nivel sugerido: ${body.level || 'comun'}.
+Regla estricta: cada "sentence" debe contener exactamente un marcador [GAP] y "correctWord" debe ser la palabra exacta que reemplaza [GAP].`;
+
+    const { data, model } = await generateJsonWithGemini({ prompt, systemInstruction });
+    const sentences = Array.isArray(data.sentences)
+      ? data.sentences.filter((s) => s && typeof s.sentence === 'string' && s.sentence.includes('[GAP]') && s.correctWord)
+      : [];
+
+    return res.json({ sentences, model, source: 'gemini-api' });
+  } catch (err) {
+    return res.status(err.status || 500).json({
+      message: err.message || 'Error al generar oraciones con Gemini.',
+      code: err.code || 'AI_ERROR',
+    });
+  }
+});
+
+module.exports = router;

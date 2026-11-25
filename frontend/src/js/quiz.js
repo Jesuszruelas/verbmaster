@@ -1208,14 +1208,20 @@ function showResults() {
                 <strong style="font-size:14px;"><i class="fa-solid fa-list-check" style="color:#007AFF;"></i> Detalle guardado en MongoDB (${quizAttemptAnswers.length})</strong>
                 <a href="profile.html?tab=review" style="font-size:12.5px; color:#007AFF; font-weight:600; text-decoration:none;">Ver historial completo →</a>
             </div>
-            <div style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
-                ${quizAttemptAnswers.map(a => `
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; font-size:12.5px; background:${a.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
-                        <div style="min-width:0;">
-                            <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${a.verbName || a.prompt || 'Pregunta'}</div>
-                            <div style="opacity:0.8;">Tu resp: <b>${a.userAnswer || '-'}</b> ${!a.isCorrect ? `· Correcta: <b style="color:#16a34a;">${a.correctAnswer}</b>` : ''}</div>
+            <div style="max-height:240px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; scrollbar-width:none;">
+                ${quizAttemptAnswers.map((a, idx) => `
+                    <div style="padding:8px 10px; border-radius:10px; font-size:12.5px; background:${a.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                            <div style="min-width:0;">
+                                <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${a.verbName || a.prompt || 'Pregunta'}</div>
+                                <div style="opacity:0.85;">Tu resp: <b>${a.userAnswer || '-'}</b> ${!a.isCorrect ? `· Correcta: <b style="color:#16a34a;">${a.correctAnswer}</b>` : ''}</div>
+                            </div>
+                            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+                                ${!a.isCorrect ? `<button type="button" onclick="explainQuizResultError(${idx}, this)" style="border:none; background:rgba(88,86,214,0.15); color:#5856D6; font-size:11.5px; font-weight:700; padding:4px 9px; border-radius:8px; cursor:pointer;">✨ Explicar</button>` : ''}
+                                <i class="fa-solid ${a.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${a.isCorrect ? '#16a34a' : '#dc2626'};"></i>
+                            </div>
                         </div>
-                        <i class="fa-solid ${a.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${a.isCorrect ? '#16a34a' : '#dc2626'}; flex-shrink:0;"></i>
+                        <div id="quiz-ai-exp-${idx}" style="display:none; margin-top:6px; padding:8px; border-radius:8px; background:rgba(88,86,214,0.08); font-size:12px; line-height:1.45;"></div>
                     </div>
                 `).join('')}
             </div>
@@ -1747,5 +1753,37 @@ window.submitQuizReport = async function (e) {
         setTimeout(() => closeQuizReportModal(), 1300);
     } finally {
         if (btn) btn.disabled = false;
+    }
+};
+
+window.explainQuizResultError = async function (idx, btnEl) {
+    const ans = quizAttemptAnswers[idx];
+    const box = document.getElementById(`quiz-ai-exp-${idx}`);
+    const cfg = window.VERBMASTER_API;
+    if (!ans || !box || !cfg || !cfg.requestAiExplain) return;
+
+    box.style.display = 'block';
+    box.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Consultando a Gemini IA...`;
+    if (btnEl) btnEl.disabled = true;
+
+    try {
+        const data = await cfg.requestAiExplain({
+            mode: currentMode,
+            verbName: ans.verbName,
+            translation: ans.translation,
+            prompt: ans.prompt,
+            userAnswer: ans.userAnswer,
+            correctAnswer: ans.correctAnswer
+        });
+        const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
+        box.innerHTML = `
+            <div><strong>${badge}:</strong> ${data.explanation || ''}</div>
+            ${data.rule ? `<div style="margin-top:3px;"><b>Regla:</b> ${data.rule}</div>` : ''}
+            ${data.mnemonic ? `<div style="margin-top:3px; color:#5856D6;"><b>Truco:</b> ${data.mnemonic}</div>` : ''}
+        `;
+    } catch (err) {
+        box.innerHTML = `<span style="color:#d97706;">${err.message || 'No se pudo consultar la IA.'}</span>`;
+    } finally {
+        if (btnEl) btnEl.disabled = false;
     }
 };

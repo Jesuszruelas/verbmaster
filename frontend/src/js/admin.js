@@ -1212,3 +1212,60 @@ window.deleteAdminTicket = async function (id) {
         }).catch(() => {});
     }
 };
+
+window.suggestSentenceWithAi = async function () {
+    const verbId = Number(document.getElementById('sVerbId')?.value || 0);
+    const hint = document.getElementById('aiSentenceHint');
+    const btn = document.getElementById('btnAiSuggestSentence');
+    const verb = adminVerbs.find(v => (v.IdVerb ?? v.idVerb) === verbId);
+    const cfg = window.VERBMASTER_API;
+    const user = getAdminUser();
+    const token = user ? (user.Token || user.token || '') : '';
+
+    if (!verb || !hint) return;
+    hint.style.display = 'block';
+    if (!token || token === 'demo-jwt-token') {
+        hint.style.color = '#d97706';
+        hint.textContent = 'Inicia sesión con tu cuenta Admin real para usar Gemini IA.';
+        return;
+    }
+
+    if (btn) btn.disabled = true;
+    hint.style.color = '#5856D6';
+    hint.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generando oración con Gemini IA...';
+
+    try {
+        const res = await fetch(`${cfg.NOSQL_BASE}/ai/generate-sentences`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                verbName: verb.NameVerb ?? verb.nameVerb,
+                translation: verb.Translation ?? verb.translation,
+                present: verb.Present ?? verb.present,
+                past: verb.Past ?? verb.past,
+                participle: verb.Participle ?? verb.participle,
+                level: verb.Level ?? verb.level ?? 'comun',
+                count: 1
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || 'No se pudo generar la oración.');
+
+        const first = Array.isArray(data.sentences) ? data.sentences[0] : null;
+        if (!first) throw new Error('La IA no devolvió una oración con [GAP].');
+
+        document.getElementById('sSentence').value = first.sentence;
+        document.getElementById('sCorrectWord').value = first.correctWord;
+        document.getElementById('sTranslation').value = first.translation || '';
+        hint.style.color = '#16a34a';
+        hint.textContent = '✓ Oración generada por Gemini IA. Revisa y guarda en PostgreSQL.';
+    } catch (err) {
+        hint.style.color = '#d97706';
+        hint.textContent = err.message || 'Error al generar con Gemini IA.';
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+};

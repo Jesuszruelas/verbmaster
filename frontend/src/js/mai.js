@@ -632,12 +632,17 @@ async function openVerbDetail(verbId) {
                 <button type="button" onclick="toggleVerbQuickNoteBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
                     <i class="fa-solid fa-note-sticky" style="color:#AF52DE;"></i> Mi Nota / Mazo
                 </button>
+                <button type="button" onclick="loadVerbAiCoach(${verb.id})" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px; color:#5856D6;">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> Tips IA
+                </button>
                 <button type="button" onclick="toggleVerbReportBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
                     <i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar error
                 </button>
             </div>
             <a href="pages/profile.html?tab=notebook" style="font-size:12px; color:#007AFF; text-decoration:none; font-weight:600;">Ver mi cuaderno →</a>
         </div>
+
+        <div id="verbAiCoachBox" style="display:none; margin-top:10px; background:rgba(88,86,214,0.08); border:1px solid rgba(88,86,214,0.22); border-radius:12px; padding:12px; font-size:13px;"></div>
 
         <div id="verbQuickNoteBox" style="display:none; margin-top:10px; background:rgba(175,82,222,0.06); border:1px solid rgba(175,82,222,0.18); border-radius:12px; padding:12px;">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
@@ -916,7 +921,9 @@ window.saveVerbQuickNote = async function (verbId, verbName) {
 window.toggleVerbQuickNoteBox = function () {
     const box = document.getElementById('verbQuickNoteBox');
     const rBox = document.getElementById('verbReportBox');
+    const aBox = document.getElementById('verbAiCoachBox');
     if (rBox) rBox.style.display = 'none';
+    if (aBox) aBox.style.display = 'none';
     if (!box) return;
     box.style.display = box.style.display === 'none' ? 'block' : 'none';
 };
@@ -924,9 +931,72 @@ window.toggleVerbQuickNoteBox = function () {
 window.toggleVerbReportBox = function () {
     const box = document.getElementById('verbReportBox');
     const nBox = document.getElementById('verbQuickNoteBox');
+    const aBox = document.getElementById('verbAiCoachBox');
     if (nBox) nBox.style.display = 'none';
+    if (aBox) aBox.style.display = 'none';
     if (!box) return;
     box.style.display = box.style.display === 'none' ? 'block' : 'none';
+};
+
+window.loadVerbAiCoach = async function (verbId) {
+    const box = document.getElementById('verbAiCoachBox');
+    const nBox = document.getElementById('verbQuickNoteBox');
+    const rBox = document.getElementById('verbReportBox');
+    if (nBox) nBox.style.display = 'none';
+    if (rBox) rBox.style.display = 'none';
+    if (!box) return;
+
+    if (box.style.display !== 'none' && box.dataset.loaded === String(verbId)) {
+        box.style.display = 'none';
+        return;
+    }
+
+    const verb = verbs.find(v => v.id === verbId);
+    const user = getMaiAuthUser();
+    const token = user ? (user.Token || user.token || '') : '';
+    const cfg = window.VERBMASTER_API;
+
+    box.style.display = 'block';
+    if (!token || token === 'demo-jwt-token') {
+        box.innerHTML = `<span style="color:#d97706;">Inicia sesión con tu cuenta para consultar a Gemini IA.</span>`;
+        return;
+    }
+
+    box.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Consultando coach Gemini IA...`;
+    try {
+        const res = await fetch(`${cfg.NOSQL_BASE}/ai/verb-coach`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({
+                verbName: verb.verb,
+                present: verb.present,
+                past: verb.past,
+                participle: verb.participle,
+                future: verb.future,
+                translation: verb.translation
+            })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || 'No se pudo consultar a Gemini IA.');
+
+        box.dataset.loaded = String(verbId);
+        const colls = Array.isArray(data.collocations) ? data.collocations : [];
+        const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
+        box.innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="color:#5856D6;"><i class="fa-solid fa-wand-magic-sparkles"></i> Coach IA (${escapeHtml(badge)})</strong>
+            </div>
+            ${data.summary ? `<div style="margin-bottom:6px;">${escapeHtml(data.summary)}</div>` : ''}
+            ${colls.length ? `<div style="margin-bottom:6px;"><b>Expresiones útiles:</b><ul style="margin:4px 0 0 18px; padding:0;">${colls.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>` : ''}
+            ${data.commonMistake ? `<div style="margin-bottom:4px;"><b>Error común:</b> ${escapeHtml(data.commonMistake)}</div>` : ''}
+            ${data.memoryTrick ? `<div style="color:#5856D6;"><b>Truco:</b> ${escapeHtml(data.memoryTrick)}</div>` : ''}
+        `;
+    } catch (err) {
+        box.innerHTML = `<span style="color:#d97706;">${escapeHtml(err.message || 'Error al consultar IA.')}</span>`;
+    }
 };
 
 window.submitVerbReport = async function (verbId, verbName) {

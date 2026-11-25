@@ -10,6 +10,7 @@ const dictionaryCacheRouter = require('./routes/dictionaryCache');
 const learningEventsRouter = require('./routes/learningEvents');
 const supportTicketsRouter = require('./routes/supportTickets');
 const nosqlStatsRouter = require('./routes/nosqlStats');
+const aiRouter = require('./routes/ai');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -66,6 +67,7 @@ app.use('/api/dictionary', dictionaryCacheRouter);
 app.use('/api/learning-events', learningEventsRouter);
 app.use('/api/support-tickets', supportTicketsRouter);
 app.use('/api/nosql', nosqlStatsRouter);
+app.use('/api/ai', aiRouter);
 
 async function start() {
   await connectMongoDB();
