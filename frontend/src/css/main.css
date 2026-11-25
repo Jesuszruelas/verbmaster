@@ -4220,6 +4220,22 @@ body.dark-mode .contact-form textarea::placeholder {
 	max-width: 640px !important;
 	max-height: 88vh;
 	overflow-y: auto;
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+.verb-detail-modal-content::-webkit-scrollbar,
+.dict-modal-content::-webkit-scrollbar,
+#dictMeaningsBox::-webkit-scrollbar {
+	display: none;
+	width: 0;
+	height: 0;
+}
+
+.dict-modal-content,
+#dictMeaningsBox {
+	scrollbar-width: none;
+	-ms-overflow-style: none;
 }
 
 .verb-detail-hero {

@@ -627,12 +627,19 @@ async function openVerbDetail(verbId) {
             </div>
         </div>
 
-        <div class="sentences-section-title" style="margin-top:18px;">
-            <i class="fa-solid fa-note-sticky" style="color:#AF52DE;"></i>
-            <span>Mi Nota / Mazo Personal (MongoDB)</span>
-            <a href="pages/profile.html?tab=notebook" style="margin-left:auto; font-size:12px; color:#007AFF; text-decoration:none; font-weight:600;">Ver mi cuaderno →</a>
+        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid rgba(128,128,128,0.16);">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <button type="button" onclick="toggleVerbQuickNoteBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
+                    <i class="fa-solid fa-note-sticky" style="color:#AF52DE;"></i> Mi Nota / Mazo
+                </button>
+                <button type="button" onclick="toggleVerbReportBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
+                    <i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar error
+                </button>
+            </div>
+            <a href="pages/profile.html?tab=notebook" style="font-size:12px; color:#007AFF; text-decoration:none; font-weight:600;">Ver mi cuaderno →</a>
         </div>
-        <div id="verbQuickNoteBox" style="background:rgba(175,82,222,0.06); border:1px solid rgba(175,82,222,0.18); border-radius:12px; padding:12px;">
+
+        <div id="verbQuickNoteBox" style="display:none; margin-top:10px; background:rgba(175,82,222,0.06); border:1px solid rgba(175,82,222,0.18); border-radius:12px; padding:12px;">
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
                 <input type="text" id="quickNoteDeck" class="form-input" placeholder="Mazo (ej: Irregulares)" value="General" style="padding:8px 10px; font-size:13px;">
                 <input type="text" id="quickNoteExample" class="form-input" placeholder="Tu ejemplo propio (opcional)" style="padding:8px 10px; font-size:13px;">
@@ -640,21 +647,17 @@ async function openVerbDetail(verbId) {
             <textarea id="quickNoteContent" class="form-input" rows="2" placeholder="Escribe un truco o nota para recordar '${escapeHtml(verb.verb)}'..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; resize:vertical;"></textarea>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px; flex-wrap:wrap;">
                 <span id="quickNoteStatus" style="font-size:12px; color:#718096;"></span>
-                <div style="display:flex; gap:8px;">
-                    <button type="button" onclick="toggleVerbReportBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
-                        <i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar error
-                    </button>
-                    <button type="button" onclick="saveVerbQuickNote(${verb.id}, '${escapeHtml(verb.verb)}')" class="btn-primary-ios" style="padding:6px 14px; font-size:12.5px;">
-                        <i class="fa-solid fa-bookmark"></i> Guardar nota
-                    </button>
-                </div>
+                <button type="button" onclick="saveVerbQuickNote(${verb.id}, '${escapeHtml(verb.verb)}')" class="btn-primary-ios" style="padding:6px 14px; font-size:12.5px;">
+                    <i class="fa-solid fa-bookmark"></i> Guardar nota
+                </button>
             </div>
-            <div id="verbReportBox" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed rgba(128,128,128,0.25);">
-                <input type="text" id="verbReportMsg" class="form-input" placeholder="Describe el error en este verbo o traducción..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; margin-bottom:6px;">
-                <div style="display:flex; justify-content:flex-end; gap:8px; align-items:center;">
-                    <span id="verbReportStatus" style="font-size:12px;"></span>
-                    <button type="button" onclick="submitVerbReport(${verb.id}, '${escapeHtml(verb.verb)}')" class="btn-primary-ios" style="padding:6px 12px; font-size:12px; background:#f59e0b;">Enviar reporte</button>
-                </div>
+        </div>
+
+        <div id="verbReportBox" style="display:none; margin-top:10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.22); border-radius:12px; padding:12px;">
+            <input type="text" id="verbReportMsg" class="form-input" placeholder="Describe el error en este verbo o traducción..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+                <span id="verbReportStatus" style="font-size:12px;"></span>
+                <button type="button" onclick="submitVerbReport(${verb.id}, '${escapeHtml(verb.verb)}')" class="btn-primary-ios" style="padding:6px 12px; font-size:12px; background:#f59e0b;">Enviar reporte</button>
             </div>
         </div>
 
@@ -910,8 +913,18 @@ window.saveVerbQuickNote = async function (verbId, verbName) {
     }
 };
 
+window.toggleVerbQuickNoteBox = function () {
+    const box = document.getElementById('verbQuickNoteBox');
+    const rBox = document.getElementById('verbReportBox');
+    if (rBox) rBox.style.display = 'none';
+    if (!box) return;
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+};
+
 window.toggleVerbReportBox = function () {
     const box = document.getElementById('verbReportBox');
+    const nBox = document.getElementById('verbQuickNoteBox');
+    if (nBox) nBox.style.display = 'none';
     if (!box) return;
     box.style.display = box.style.display === 'none' ? 'block' : 'none';
 };
