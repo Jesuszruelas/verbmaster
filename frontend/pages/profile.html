@@ -10,8 +10,8 @@
     <link rel="icon" type="image/png" href="../assets/Verb.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="../src/js/translations.js?v=20261119" charset="utf-8"></script>
-    <script src="../src/js/api-config.js?v=20261119" charset="utf-8"></script>
+    <script src="../src/js/translations.js?v=20261124" charset="utf-8"></script>
+    <script src="../src/js/api-config.js?v=20261124" charset="utf-8"></script>
 </head>
 
 <body class="profile-page">
@@ -74,6 +74,15 @@
                 <li class="menu-item" data-tab="history">
                     <i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="profile-tab-history">Historial de
                         Exámenes</span>
+                </li>
+                <li class="menu-item" data-tab="review">
+                    <i class="fa-solid fa-list-check"></i> <span>Revisión de Quizzes</span>
+                </li>
+                <li class="menu-item" data-tab="notebook">
+                    <i class="fa-solid fa-note-sticky"></i> <span>Mi Cuaderno</span>
+                </li>
+                <li class="menu-item" data-tab="activity">
+                    <i class="fa-solid fa-calendar-days"></i> <span>Actividad y Reportes</span>
                 </li>
                 <!-- Teacher Module Link (Hidden by default) -->
                 <li class="menu-item" data-tab="teacher" id="teacherTabItem" style="display:none;">
@@ -277,6 +286,131 @@
                 </div>
             </section>
 
+            <!-- Quiz Review Tab (MongoDB quiz_attempts) -->
+            <section id="review" class="tab-content">
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#007AFF,#00C7BE); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
+                            <i class="fa-solid fa-list-check" style="color:white; font-size:19px;"></i>
+                        </div>
+                        <div>
+                            <h2 style="margin:0; font-size:22px;">Revisión de Quizzes</h2>
+                            <p style="margin:0; font-size:13px; color:#718096;">Detalle pregunta por pregunta almacenado en MongoDB Atlas</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-secondary-ios" onclick="loadQuizReview()"><i class="fa-solid fa-rotate"></i> Actualizar</button>
+                </div>
+
+                <div class="stat-grid stat-grid-3">
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-file-pen" style="color:#007AFF;"></i></div>
+                        <div class="stat-info"><h4>Intentos Detallados</h4><div class="stat-value" id="reviewTotalAttempts">0</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-bullseye" style="color:#34C759;"></i></div>
+                        <div class="stat-info"><h4>Precisión Promedio</h4><div class="stat-value" id="reviewAvgAccuracy">0%</div></div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon" style="background:rgba(255,59,48,0.1);"><i class="fa-solid fa-triangle-exclamation" style="color:#FF3B30;"></i></div>
+                        <div class="stat-info"><h4>Verbos por Reforzar</h4><div class="stat-value" id="reviewWeakCount">0</div></div>
+                    </div>
+                </div>
+
+                <div id="reviewWeakVerbsBox" class="stat-card" style="display:none; margin-bottom:18px;">
+                    <h4 style="margin:0 0 10px; font-size:14px;"><i class="fa-solid fa-dumbbell" style="color:#FF9500;"></i> Verbos con más errores</h4>
+                    <div id="reviewWeakVerbsChips" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+                </div>
+
+                <div id="quizAttemptsList">
+                    <div style="text-align:center; padding:40px; color:#718096;">
+                        <i class="fa-solid fa-spinner fa-spin"></i> Cargando revisiones...
+                    </div>
+                </div>
+            </section>
+
+            <!-- Study Notebook & Decks Tab (MongoDB study_notes) -->
+            <section id="notebook" class="tab-content">
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#AF52DE,#5856D6); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
+                            <i class="fa-solid fa-note-sticky" style="color:white; font-size:19px;"></i>
+                        </div>
+                        <div>
+                            <h2 style="margin:0; font-size:22px;">Mi Cuaderno y Mazos</h2>
+                            <p style="margin:0; font-size:13px; color:#718096;">Notas personales, trucos mnemotécnicos y ejemplos propios en MongoDB</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-primary-ios" onclick="openNoteModal()">
+                        <i class="fa-solid fa-plus"></i> Nueva Nota
+                    </button>
+                </div>
+
+                <div class="admin-toolbar" style="margin-bottom:16px;">
+                    <div class="admin-filters-left">
+                        <input type="text" id="noteSearchInput" class="admin-search-input" placeholder="Buscar por verbo, nota o etiqueta..." oninput="renderStudyNotes()">
+                        <select id="noteDeckFilter" class="admin-select" onchange="renderStudyNotes()">
+                            <option value="all">Todos los mazos</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="studyNotesGrid" class="notes-cards-grid">
+                    <div style="text-align:center; padding:40px; color:#718096;">
+                        <i class="fa-solid fa-spinner fa-spin"></i> Cargando cuaderno...
+                    </div>
+                </div>
+            </section>
+
+            <!-- Activity Heatmap & My Support Tickets Tab (MongoDB learning_events + support_tickets) -->
+            <section id="activity" class="tab-content">
+                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                    <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="background:linear-gradient(135deg,#34C759,#00C7BE); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
+                            <i class="fa-solid fa-calendar-days" style="color:white; font-size:19px;"></i>
+                        </div>
+                        <div>
+                            <h2 style="margin:0; font-size:22px;">Actividad y Reportes</h2>
+                            <p style="margin:0; font-size:13px; color:#718096;">Mapa de actividad (90 días) y seguimiento de tickets en MongoDB Atlas</p>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-secondary-ios" onclick="loadActivityAndTickets()"><i class="fa-solid fa-rotate"></i> Actualizar</button>
+                </div>
+
+                <div class="stat-card" style="margin-bottom:20px;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                        <h3 style="margin:0; font-size:16px;"><i class="fa-solid fa-fire" style="color:#34C759;"></i> Mapa de Estudio (Últimos 90 días)</h3>
+                        <span id="activityTotalEventsBadge" class="notif-engine-pill">0 eventos registrados</span>
+                    </div>
+                    <div id="activityHeatmap" class="activity-heatmap-grid"></div>
+                    <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px; margin-top:10px; font-size:11px; color:#718096;">
+                        <span>Menos</span>
+                        <span class="hm-cell hm-lvl-0"></span>
+                        <span class="hm-cell hm-lvl-1"></span>
+                        <span class="hm-cell hm-lvl-2"></span>
+                        <span class="hm-cell hm-lvl-3"></span>
+                        <span class="hm-cell hm-lvl-4"></span>
+                        <span>Más</span>
+                    </div>
+                </div>
+
+                <div class="stat-card" style="margin-bottom:20px;">
+                    <h3 style="margin:0 0 12px; font-size:16px;"><i class="fa-solid fa-timeline" style="color:#007AFF;"></i> Línea de Tiempo Reciente</h3>
+                    <div id="learningTimelineList" style="display:flex; flex-direction:column; gap:8px;">
+                        <div style="text-align:center; padding:24px; color:#718096;">Sin eventos recientes.</div>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+                        <h3 style="margin:0; font-size:16px;"><i class="fa-solid fa-envelope-open-text" style="color:#FF9500;"></i> Mis Reportes y Mensajes</h3>
+                        <a href="contacto.html" class="btn-secondary-ios" style="text-decoration:none; font-size:12.5px; padding:6px 12px;"><i class="fa-solid fa-plus"></i> Nuevo mensaje</a>
+                    </div>
+                    <div id="myTicketsList" style="display:flex; flex-direction:column; gap:10px;">
+                        <div style="text-align:center; padding:24px; color:#718096;">No has enviado reportes aún.</div>
+                    </div>
+                </div>
+            </section>
+
             <!-- Notifications Tab -->
             <section id="notifications" class="tab-content">
                 <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
@@ -444,7 +578,52 @@
             </div>
         </div>
     </footer>
-    <script src="../src/js/profile.js?v=20261119" charset="utf-8"></script>
+    <!-- Modal Crear / Editar Nota de Estudio (MongoDB study_notes) -->
+    <div id="studyNoteModal" class="dict-modal-overlay" style="display:none;" onclick="if(event.target===this) closeNoteModal()">
+        <div class="dict-modal-content" style="max-width:520px;">
+            <div class="dict-modal-header">
+                <h2 id="studyNoteModalTitle" style="margin:0;">Nueva Nota de Estudio</h2>
+                <button onclick="closeNoteModal()" class="dict-close-btn">&times;</button>
+            </div>
+            <form id="studyNoteForm" onsubmit="submitStudyNoteForm(event)">
+                <input type="hidden" id="noteEditId">
+                <div class="admin-form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Título</label>
+                        <input type="text" id="noteTitle" class="form-input" placeholder="Ej: Truco para Speak / Spoke" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Mazo / Carpeta</label>
+                        <input type="text" id="noteDeck" class="form-input" placeholder="Ej: Examen Viernes" value="General">
+                    </div>
+                </div>
+                <div class="admin-form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Verbo (opcional)</label>
+                        <input type="text" id="noteVerbName" class="form-input" placeholder="Ej: speak">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Etiquetas (separadas por coma)</label>
+                        <input type="text" id="noteTags" class="form-input" placeholder="irregular, B1, repaso">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Nota / Explicación personal</label>
+                    <textarea id="noteContent" class="form-input" rows="3" placeholder="Escribe tu nota o regla para recordarlo..." required></textarea>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Ejemplo propio (opcional)</label>
+                    <input type="text" id="noteExample" class="form-input" placeholder="Ej: I spoke with my team yesterday.">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                    <button type="button" class="btn-secondary-ios" onclick="closeNoteModal()">Cancelar</button>
+                    <button type="submit" class="btn-primary-ios">Guardar Nota</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../src/js/profile.js?v=20261124" charset="utf-8"></script>
 
     <style>
         /* Teacher module card grid — prevent overflow */
@@ -531,6 +710,61 @@
         body.dark-mode #teacherModalBox table td { color: #f2f2f7 !important; border-bottom-color: #2c2c2e !important; }
         body.dark-mode #teacherModalBox table tr:hover td { background: #2c2c2e !important; }
         body.dark-mode #teacherModalBox div[style*="background:#f8fafc"] { background: #2c2c2e !important; }
+
+        /* ─── NoSQL Profile Modules (Review, Notebook, Heatmap) ─── */
+        .notes-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 14px;
+        }
+        .study-note-card {
+            background: rgba(255,255,255,0.85);
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
+        }
+        .study-note-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.06); }
+        body.dark-mode .study-note-card { background: #1c1c1e; border-color: #2c2c2e; color: #f2f2f7; }
+        .attempt-card {
+            background: rgba(255,255,255,0.85);
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        body.dark-mode .attempt-card { background: #1c1c1e; border-color: #2c2c2e; color: #f2f2f7; }
+        .activity-heatmap-grid {
+            display: grid;
+            grid-template-columns: repeat(15, 1fr);
+            gap: 5px;
+        }
+        @media (max-width: 600px) {
+            .activity-heatmap-grid { grid-template-columns: repeat(10, 1fr); }
+        }
+        .hm-cell {
+            width: 100%;
+            aspect-ratio: 1;
+            min-width: 12px;
+            max-width: 20px;
+            border-radius: 4px;
+            background: #e2e8f0;
+            display: inline-block;
+        }
+        body.dark-mode .hm-cell { background: #2c2c2e; }
+        .hm-lvl-0 { background: #e2e8f0; }
+        .hm-lvl-1 { background: #bbf7d0; }
+        .hm-lvl-2 { background: #4ade80; }
+        .hm-lvl-3 { background: #16a34a; }
+        .hm-lvl-4 { background: #15803d; }
+        body.dark-mode .hm-lvl-0 { background: #2c2c2e; }
+        body.dark-mode .hm-lvl-1 { background: #14532d; }
+        body.dark-mode .hm-lvl-2 { background: #15803d; }
+        body.dark-mode .hm-lvl-3 { background: #22c55e; }
+        body.dark-mode .hm-lvl-4 { background: #4ade80; }
     </style>
     <script src="../src/js/teacher-modules.js" charset="utf-8"></script>
 </body>

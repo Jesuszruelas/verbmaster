@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
   <link rel="icon" type="image/png" href="../assets/Verb.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <script src="../src/js/api-config.js?v=20261124" charset="utf-8"></script>
   <style>
     /* Custom Styles for Simulator */
     body {
@@ -316,11 +317,11 @@
 
         <div class="partition-item p-future">
           <div class="partition-head">
-            <span><b>MongoDB Atlas TTL:</b> notifications (90 días)</span>
-            <span>Índice activo</span>
+            <span><b>MongoDB Atlas TTL:</b> notifications (90 días) · dictionary_cache (30d) · learning_events (180d)</span>
+            <span id="mongoLiveBadge">Índice activo</span>
           </div>
           <div class="progress-track"><div class="progress-fill" style="width: 100%; background:#10b981;"></div></div>
-          <p style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">expireAfterSeconds: 7,776,000 s en fechaCreacion</p>
+          <p id="mongoLiveSummary" style="font-size:0.75rem; color:#94a3b8; margin-top:4px;">6 colecciones activas en MongoDB Atlas: notifications, quiz_attempts, study_notes, dictionary_cache, learning_events, support_tickets</p>
         </div>
         
         <button class="action-btn" style="background: rgba(255,255,255,0.1); margin-top:20px;" onclick="simulateDataLoad()">
@@ -387,10 +388,34 @@
       }, 20);
     }
 
-    // Initialize initial backup log for realism
-    window.onload = () => {
+    // Initialize initial backup log for realism & load live MongoDB Atlas stats
+    window.onload = async () => {
       executeBackup('Full');
-    }
+      try {
+        const cfg = window.VERBMASTER_API;
+        const userStr = localStorage.getItem('verbmaster_user');
+        let user = null;
+        if (userStr) {
+          try { user = JSON.parse(decodeURIComponent(atob(userStr))); }
+          catch { try { user = JSON.parse(userStr); } catch { } }
+        }
+        const token = user ? (user.Token || user.token || '') : '';
+        if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+          const res = await fetch(`${cfg.NOSQL_BASE}/nosql/stats`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          if (res.ok) {
+            const stats = await res.json();
+            const badge = document.getElementById('mongoLiveBadge');
+            const sum = document.getElementById('mongoLiveSummary');
+            if (badge) badge.textContent = `${stats.totalDocuments || 0} docs en vivo`;
+            if (sum && Array.isArray(stats.collections)) {
+              sum.textContent = stats.collections.map(c => `${c.name}: ${c.count}`).join(' · ');
+            }
+          }
+        }
+      } catch { }
+    };
   </script>
 </body>
 </html>

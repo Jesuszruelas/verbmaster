@@ -9,6 +9,10 @@ let sentencePool = []; // For "completar" mode
 let lives = 3;
 let timeLeft = 60;
 let timeInterval = null;
+let quizAttemptAnswers = [];
+let quizStartTime = Date.now();
+let questionStartTime = Date.now();
+let currentQuizLevel = 'todos';
 
 // SpeechSynthesis for quizzes
 let quizEnglishVoice = null;
@@ -126,7 +130,10 @@ function saveQuizState() {
         currentQuestionIndex: currentQuestionIndex,
         score: score,
         lives: lives,
-        timeLeft: timeLeft
+        timeLeft: timeLeft,
+        quizAttemptAnswers: quizAttemptAnswers,
+        quizStartTime: quizStartTime,
+        currentQuizLevel: currentQuizLevel
     };
     localStorage.setItem(`verbmaster_quiz_state_${currentMode}`, JSON.stringify(state));
 }
@@ -161,6 +168,9 @@ function checkAndRestoreQuizState(mode) {
         score = state.score || 0;
         lives = state.lives || 3;
         timeLeft = state.timeLeft || 60;
+        quizAttemptAnswers = Array.isArray(state.quizAttemptAnswers) ? state.quizAttemptAnswers : [];
+        quizStartTime = state.quizStartTime || Date.now();
+        currentQuizLevel = state.currentQuizLevel || 'todos';
 
         // Setup UI
         document.getElementById('quizMenu').classList.add('hidden');
@@ -224,6 +234,13 @@ function showMainMenu() {
             "⚠️ ¿Estás seguro de que deseas volver al menú principal?\nTu progreso actual se guardará automáticamente." :
             "⚠️ Are you sure you want to return to the main menu?\nYour current progress will be saved automatically.");
         if (!confirmExit) return;
+        if (window.VERBMASTER_API && window.VERBMASTER_API.trackLearningEvent) {
+            window.VERBMASTER_API.trackLearningEvent('quiz_abandon', 'quiz', {
+                mode: currentMode,
+                answeredCount: quizAttemptAnswers.length,
+                score
+            });
+        }
     }
 
     clearQuizState(); // Clear state to ensure reset on re-entry
@@ -427,6 +444,18 @@ function proceedStart(level) {
 
     currentQuestionIndex = 0;
     score = 0;
+    quizAttemptAnswers = [];
+    quizStartTime = Date.now();
+    questionStartTime = Date.now();
+    currentQuizLevel = level || 'todos';
+
+    if (window.VERBMASTER_API && window.VERBMASTER_API.trackLearningEvent) {
+        window.VERBMASTER_API.trackLearningEvent('quiz_start', 'quiz', {
+            mode: currentMode,
+            level: currentQuizLevel,
+            totalQuestions: quizVerbs.length
+        });
+    }
 
     document.getElementById('quizMenu').classList.add('hidden');
     document.getElementById('quizInterface').classList.remove('hidden');
@@ -507,6 +536,18 @@ window.changeTimeAttackDuration = function (seconds, btnElement) {
     // Restart the Quiz from question 1
     currentQuestionIndex = 0;
     score = 0;
+    quizAttemptAnswers = [];
+    quizStartTime = Date.now();
+    questionStartTime = Date.now();
+    currentQuizLevel = level || 'todos';
+
+    if (window.VERBMASTER_API && window.VERBMASTER_API.trackLearningEvent) {
+        window.VERBMASTER_API.trackLearningEvent('quiz_start', 'quiz', {
+            mode: currentMode,
+            level: currentQuizLevel,
+            totalQuestions: quizVerbs.length
+        });
+    }
     showQuestion();
 };
 
@@ -567,8 +608,11 @@ function showQuestion() {
     currentQuestion = {
         verb: verb,
         targetForm: targetForm,
+        promptForm: promptForm,
+        prompt: `${verb.nameVerb} (${verb[promptForm]} -> ${targetForm})`,
         correctAnswer: verb[targetForm]
     };
+    questionStartTime = Date.now();
 
     const labels = {
         present: t('form-present') || 'Presente',
@@ -614,9 +658,14 @@ function showCompletarQuestion() {
     const sentenceParts = sentence.split('[GAP]');
 
     currentQuestion = {
+        verbId: item.verbId || item.VerbId || null,
+        verbName: item.verbName || item.VerbName || correctWord,
+        prompt: sentence.replace('[GAP]', '____'),
+        targetForm: 'completar',
         correctAnswer: correctWord,
         translation: translation
     };
+    questionStartTime = Date.now();
 
     const questionHtml = `
         <div class="question-content">
@@ -650,6 +699,7 @@ function showArrastrarQuestion() {
     currentQuestion = {
         matches: pool.map(v => ({ id: v.id, english: v.nameVerb, spanish: v.translation.split(',')[0].trim() }))
     };
+    questionStartTime = Date.now();
 
     const shuffledEnglish = [...currentQuestion.matches].sort(() => 0.5 - Math.random());
     const shuffledSpanish = [...currentQuestion.matches].sort(() => 0.5 - Math.random());
@@ -838,8 +888,21 @@ function checkAnswer() {
 
     const correct = currentQuestion.correctAnswer.toLowerCase();
     const correctAnswer = currentQuestion.correctAnswer;
+    const isCorrectAnswer = input === correct;
 
-    if (input === correct) {
+    quizAttemptAnswers.push({
+        verbId: currentQuestion.verb ? currentQuestion.verb.id : (currentQuestion.verbId || null),
+        verbName: currentQuestion.verb ? currentQuestion.verb.nameVerb : (currentQuestion.verbName || ''),
+        translation: currentQuestion.verb ? currentQuestion.verb.translation : (currentQuestion.translation || ''),
+        prompt: currentQuestion.prompt || '',
+        targetForm: currentQuestion.targetForm || currentMode,
+        userAnswer: inputInput.value.trim(),
+        correctAnswer: correctAnswer,
+        isCorrect: isCorrectAnswer,
+        timeSpentMs: Math.max(0, Date.now() - (questionStartTime || Date.now()))
+    });
+
+    if (isCorrectAnswer) {
         score++;
         feedback.innerHTML = `<span class="feedback-correct">✨ ${t('quiz-correct')}</span>`;
         feedback.className = "quiz-feedback feedback-correct";
@@ -1047,13 +1110,32 @@ function checkArrastrarResult() {
 
     // Calculate how many verbs were matched in this round
     let matchesMade = 0;
+    const elapsedMs = Math.max(0, Date.now() - (questionStartTime || Date.now()));
     slots.forEach(slot => {
         const correctId = slot.dataset.id;
         const filledId = slot.dataset.filledId;
-        if (correctId === filledId) {
+        const matchObj = (currentQuestion && currentQuestion.matches)
+            ? currentQuestion.matches.find(m => String(m.id) === String(correctId))
+            : null;
+        const chosenObj = (currentQuestion && currentQuestion.matches)
+            ? currentQuestion.matches.find(m => String(m.id) === String(filledId))
+            : null;
+        const isRight = correctId === filledId;
+        if (isRight) {
             matchesMade++;
             score++; // Increase global score by 1 for every correct verb match
         }
+        quizAttemptAnswers.push({
+            verbId: Number(correctId) || null,
+            verbName: matchObj ? matchObj.english : '',
+            translation: matchObj ? matchObj.spanish : '',
+            prompt: matchObj ? `Relacionar: ${matchObj.spanish}` : 'Arrastrar',
+            targetForm: 'arrastrar',
+            userAnswer: chosenObj ? chosenObj.english : '',
+            correctAnswer: matchObj ? matchObj.english : '',
+            isCorrect: isRight,
+            timeSpentMs: Math.round(elapsedMs / Math.max(1, slots.length))
+        });
     });
 
     const allCorrect = matchesMade === slots.length;
@@ -1120,6 +1202,26 @@ function showResults() {
         if (child.id !== 'quizResultsCard') child.style.display = 'none';
     });
 
+    const reviewHtml = quizAttemptAnswers.length > 0 ? `
+        <div style="margin-top:20px; text-align:left; border-top:1px solid rgba(0,0,0,0.08); padding-top:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <strong style="font-size:14px;"><i class="fa-solid fa-list-check" style="color:#007AFF;"></i> Detalle guardado en MongoDB (${quizAttemptAnswers.length})</strong>
+                <a href="profile.html?tab=review" style="font-size:12.5px; color:#007AFF; font-weight:600; text-decoration:none;">Ver historial completo →</a>
+            </div>
+            <div style="max-height:190px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;">
+                ${quizAttemptAnswers.map(a => `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; font-size:12.5px; background:${a.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
+                        <div style="min-width:0;">
+                            <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${a.verbName || a.prompt || 'Pregunta'}</div>
+                            <div style="opacity:0.8;">Tu resp: <b>${a.userAnswer || '-'}</b> ${!a.isCorrect ? `· Correcta: <b style="color:#16a34a;">${a.correctAnswer}</b>` : ''}</div>
+                        </div>
+                        <i class="fa-solid ${a.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${a.isCorrect ? '#16a34a' : '#dc2626'}; flex-shrink:0;"></i>
+                    </div>
+                `).join('')}
+            </div>
+        </div>
+    ` : '';
+
     resultsContainer.style.display = 'block';
     resultsContainer.innerHTML = `
         <div class="results-card animate-in">
@@ -1131,7 +1233,8 @@ function showResults() {
                 <span class="score-total">/ ${quizVerbs.length}</span>
             </div>
             <div class="results-rank">${rank}</div>
-            <button onclick="retryQuiz()" class="btn-check-premium" style="margin-top: 30px;">
+            ${reviewHtml}
+            <button onclick="retryQuiz()" class="btn-check-premium" style="margin-top: 24px;">
                 ${t('quiz-try-again') || 'Intentar de nuevo'}
             </button>
             <div style="text-align: left;">
@@ -1155,6 +1258,8 @@ window.retryQuiz = function () {
     score = 0;
     currentQuestionIndex = 0;
     isChecking = false;
+    quizAttemptAnswers = [];
+    quizStartTime = Date.now();
 
     const container = document.getElementById('quizInterface');
     const resultsContainer = document.getElementById('quizResultsCard');
@@ -1282,8 +1387,61 @@ async function saveQuizResult() {
     const obfuscatedLocal = btoa(encodeURIComponent(JSON.stringify(user)));
     localStorage.setItem('verbmaster_user', obfuscatedLocal);
 
-    // --- Sync Stats and History with Backend ---
+    // --- Sync Detailed Quiz Attempt with MongoDB Atlas (NoSQL) ---
+    const durationSec = Math.max(1, Math.round((Date.now() - (quizStartTime || Date.now())) / 1000));
+    const attemptPayload = {
+        usuarioId: user.Id || user.id,
+        userName: user.Name || user.name || 'Estudiante',
+        modo: currentMode,
+        modoLabel: modeLabel,
+        nivel: currentQuizLevel || 'todos',
+        tiempoGramatical: typeof selectedTense !== 'undefined' ? selectedTense : 'pasado',
+        puntaje: score,
+        totalPreguntas: totalQuestions,
+        porcentaje: Math.round(percentage * 100),
+        aprobado: passed,
+        duracionSegundos: durationSec,
+        respuestas: quizAttemptAnswers,
+        metadata: {
+            livesRemaining: currentMode === 'supervivencia' ? lives : null,
+            timeRemaining: currentMode === 'timeattack' ? timeLeft : null
+        },
+        fechaCreacion: new Date().toISOString()
+    };
+
+    try {
+        const uid = user.Id || user.id;
+        const localAttemptsKey = `verbmaster_demo_attempts_${uid}`;
+        const localAttempts = JSON.parse(localStorage.getItem(localAttemptsKey) || '[]');
+        localAttempts.unshift({ _id: `local-att-${Date.now()}`, ...attemptPayload });
+        localStorage.setItem(localAttemptsKey, JSON.stringify(localAttempts.slice(0, 50)));
+    } catch { }
+
     const cfg = window.VERBMASTER_API;
+    if (cfg && cfg.trackLearningEvent) {
+        cfg.trackLearningEvent('quiz_complete', 'quiz', {
+            mode: currentMode,
+            modeLabel,
+            score: scoreStr,
+            porcentaje: Math.round(percentage * 100),
+            durationSec
+        });
+    }
+
+    if (cfg && cfg.shouldTryNotifBackend) {
+        const token = user.Token || user.token || '';
+        if (token && token !== 'demo-jwt-token') {
+            fetch(`${cfg.NOSQL_BASE}/quiz-attempts`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(attemptPayload)
+            }).catch(err => console.warn('MongoDB QuizAttempt sync skipped:', err));
+        }
+    }
+
     if (cfg && !cfg.shouldTryBackend) return;
     try {
         const sqlBase = (cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api';
@@ -1482,3 +1640,116 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }, true); // Use capture phase to intercept before inline onclicks
 });
+
+// =========================================================
+// Reportar Error en Pregunta (SupportTickets en MongoDB)
+// =========================================================
+window.openQuizReportModal = function () {
+    const modal = document.getElementById('quizReportModal');
+    const preview = document.getElementById('quizReportContextPreview');
+    const statusEl = document.getElementById('quizReportStatus');
+    const msgEl = document.getElementById('quizReportMessage');
+    if (!modal) return;
+
+    if (statusEl) statusEl.style.display = 'none';
+    if (msgEl) msgEl.value = '';
+
+    const verbName = currentQuestion && currentQuestion.verb
+        ? currentQuestion.verb.nameVerb
+        : (currentQuestion && currentQuestion.verbName) || 'N/A';
+    const promptTxt = (currentQuestion && currentQuestion.prompt) || `Modo: ${currentMode}`;
+    const expectedTxt = (currentQuestion && currentQuestion.correctAnswer) || '';
+
+    if (preview) {
+        preview.innerHTML = `<b>Modo:</b> ${currentMode} · <b>Verbo:</b> ${verbName}<br><b>Pregunta:</b> ${promptTxt}${expectedTxt ? `<br><b>Respuesta esperada:</b> ${expectedTxt}` : ''}`;
+    }
+
+    modal.style.display = 'flex';
+    setTimeout(() => modal.classList.add('show'), 10);
+};
+
+window.closeQuizReportModal = function () {
+    const modal = document.getElementById('quizReportModal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    setTimeout(() => { modal.style.display = 'none'; }, 250);
+};
+
+window.submitQuizReport = async function (e) {
+    e.preventDefault();
+    const msgEl = document.getElementById('quizReportMessage');
+    const statusEl = document.getElementById('quizReportStatus');
+    const btn = document.getElementById('quizReportSubmitBtn');
+    const msg = (msgEl ? msgEl.value : '').trim();
+    if (!msg) return;
+
+    const user = getAuthUser() || {};
+    const cfg = window.VERBMASTER_API;
+    const token = user.Token || user.token || '';
+    const verbId = currentQuestion && currentQuestion.verb ? currentQuestion.verb.id : (currentQuestion && currentQuestion.verbId) || null;
+    const verbName = currentQuestion && currentQuestion.verb ? currentQuestion.verb.nameVerb : (currentQuestion && currentQuestion.verbName) || '';
+
+    const payload = {
+        usuarioId: user.Id || user.id || null,
+        nombre: user.Name || user.name || 'Estudiante',
+        email: user.Email || user.email || 'sin-correo@verbmaster.com',
+        categoria: 'error_quiz',
+        asunto: `Reporte en Quiz (${currentMode})${verbName ? ' - ' + verbName : ''}`,
+        mensaje: msg,
+        contexto: {
+            quizMode: currentMode,
+            verbId,
+            verbName,
+            prompt: (currentQuestion && currentQuestion.prompt) || '',
+            expectedAnswer: (currentQuestion && currentQuestion.correctAnswer) || '',
+            pageUrl: window.location.pathname
+        }
+    };
+
+    if (btn) btn.disabled = true;
+
+    try {
+        // Local backup
+        if (cfg) {
+            const localTickets = cfg.getStoredList('verbmaster_demo_tickets', []);
+            localTickets.unshift({
+                _id: `local-tkt-${Date.now()}`,
+                ...payload,
+                estado: 'abierto',
+                respuestas: [],
+                fechaCreacion: new Date().toISOString()
+            });
+            cfg.saveStoredList('verbmaster_demo_tickets', localTickets.slice(0, 80));
+        }
+
+        if (cfg && cfg.shouldTryNotifBackend) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (token && token !== 'demo-jwt-token') headers['Authorization'] = `Bearer ${token}`;
+            await fetch(`${cfg.NOSQL_BASE}/support-tickets`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(payload)
+            });
+        }
+
+        if (cfg && cfg.trackLearningEvent) {
+            cfg.trackLearningEvent('ticket_sent', 'quiz', { categoria: 'error_quiz', verbName });
+        }
+
+        if (statusEl) {
+            statusEl.style.display = 'block';
+            statusEl.style.color = '#16a34a';
+            statusEl.textContent = '✓ Reporte guardado en MongoDB Atlas. ¡Gracias por ayudarnos a mejorar!';
+        }
+        setTimeout(() => closeQuizReportModal(), 1300);
+    } catch (err) {
+        if (statusEl) {
+            statusEl.style.display = 'block';
+            statusEl.style.color = '#d97706';
+            statusEl.textContent = '✓ Reporte guardado localmente.';
+        }
+        setTimeout(() => closeQuizReportModal(), 1300);
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+};

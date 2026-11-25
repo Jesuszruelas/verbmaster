@@ -23,6 +23,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     await loadExamHistory();
     await updateLevelStats();
     await loadNotifications();
+    loadQuizReview();
+    loadStudyNotes();
+    loadActivityAndTickets();
 
     // Auto-switch to teacher panel if user is a teacher (after initTabs)
     const schoolRole = localStorage.getItem('verbmaster_school_role') || user.SchoolRole;
@@ -391,6 +394,10 @@ window.switchTab = function (tabId) {
 
     const content = document.getElementById(tabId);
     if (content) content.classList.add('active');
+
+    if (tabId === 'review' && typeof loadQuizReview === 'function') loadQuizReview();
+    if (tabId === 'notebook' && typeof loadStudyNotes === 'function') loadStudyNotes();
+    if (tabId === 'activity' && typeof loadActivityAndTickets === 'function') loadActivityAndTickets();
 };
 
 function initDarkMode() {
@@ -1129,3 +1136,500 @@ window.deleteNotification = async function (id) {
         removeLocal();
     }
 };
+
+// =========================================================
+// 1. Quiz Attempts Review (MongoDB quiz_attempts)
+// =========================================================
+let cachedQuizAttempts = [];
+
+window.loadQuizReview = async function () {
+    const user = getAuthUser();
+    const listEl = document.getElementById('quizAttemptsList');
+    if (!user || !listEl) return;
+
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+    let attempts = [];
+    let weakVerbs = [];
+
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        try {
+            const res = await fetch(`${cfg.NOSQL_BASE}/quiz-attempts/user/${uid}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                attempts = Array.isArray(data.attempts) ? data.attempts : [];
+                weakVerbs = Array.isArray(data.weakVerbs) ? data.weakVerbs : [];
+            }
+        } catch { }
+    }
+
+    if (attempts.length === 0) {
+        try {
+            const local = JSON.parse(localStorage.getItem(`verbmaster_demo_attempts_${uid}`) || '[]');
+            if (Array.isArray(local)) attempts = local;
+        } catch { }
+        const failedCounts = {};
+        attempts.forEach(a => {
+            (a.respuestas || []).forEach(r => {
+                if (!r.isCorrect && r.verbName) failedCounts[r.verbName] = (failedCounts[r.verbName] || 0) + 1;
+            });
+        });
+        weakVerbs = Object.entries(failedCounts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 8)
+            .map(([verbName, errors]) => ({ verbName, errors }));
+    }
+
+    cachedQuizAttempts = attempts;
+    const totalEl = document.getElementById('reviewTotalAttempts');
+    const avgEl = document.getElementById('reviewAvgAccuracy');
+    const weakCountEl = document.getElementById('reviewWeakCount');
+    if (totalEl) totalEl.textContent = attempts.length;
+    if (avgEl) {
+        const avg = attempts.length > 0
+            ? Math.round(attempts.reduce((s, a) => s + Number(a.porcentaje || 0), 0) / attempts.length)
+            : 0;
+        avgEl.textContent = `${avg}%`;
+    }
+    if (weakCountEl) weakCountEl.textContent = weakVerbs.length;
+
+    const weakBox = document.getElementById('reviewWeakVerbsBox');
+    const weakChips = document.getElementById('reviewWeakVerbsChips');
+    if (weakBox && weakChips) {
+        if (weakVerbs.length > 0) {
+            weakBox.style.display = 'block';
+            weakChips.innerHTML = weakVerbs.map(w => `
+                <span class="badge-pill badge-irregular">${escapeNotifHtml(w.verbName)} · ${w.errors} error(es)</span>
+            `).join('');
+        } else {
+            weakBox.style.display = 'none';
+        }
+    }
+
+    if (attempts.length === 0) {
+        listEl.innerHTML = `
+            <div style="text-align:center; padding:40px 20px; color:#718096; background:rgba(0,0,0,0.02); border-radius:16px;">
+                <i class="fa-solid fa-clipboard-question" style="font-size:30px; opacity:0.5; margin-bottom:10px;"></i>
+                <div>Aún no tienes intentos detallados. Completa un quiz para revisar aquí cada respuesta.</div>
+            </div>
+        `;
+        return;
+    }
+
+    listEl.innerHTML = attempts.map((att, idx) => {
+        const id = att._id || `att-${idx}`;
+        const pct = Math.round(Number(att.porcentaje || 0));
+        const dateStr = att.fechaCreacion ? new Date(att.fechaCreacion).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' }) : '';
+        const answers = Array.isArray(att.respuestas) ? att.respuestas : [];
+        return `
+            <div class="attempt-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <div style="font-weight:700; font-size:15px;">${escapeNotifHtml(att.modoLabel || att.modo)} <span class="notif-data-chip">${escapeNotifHtml(att.nivel || 'todos')}</span></div>
+                        <div style="font-size:12px; color:#718096; margin-top:3px;">
+                            <i class="fa-regular fa-clock"></i> ${escapeNotifHtml(dateStr)} · ${att.duracionSegundos || 0}s
+                        </div>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span class="score-badge ${pct >= 70 ? 'score-high' : pct >= 60 ? 'score-mid' : 'score-low'}">${att.puntaje}/${att.totalPreguntas} (${pct}%)</span>
+                        <button type="button" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;" onclick="toggleAttemptDetails('${escapeNotifHtml(id)}')">
+                            <i class="fa-solid fa-eye"></i> Respuestas (${answers.length})
+                        </button>
+                    </div>
+                </div>
+                <div id="attempt-details-${escapeNotifHtml(id)}" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid rgba(128,128,128,0.16);">
+                    ${answers.length === 0 ? '<div style="font-size:13px; color:#718096;">Sin detalle de preguntas en este intento.</div>' : answers.map((r, qIdx) => `
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; margin-bottom:6px; font-size:13px; background:${r.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
+                            <div>
+                                <strong>#${qIdx + 1} ${escapeNotifHtml(r.verbName || '')}</strong>
+                                <span style="opacity:0.75;">${r.prompt ? '— ' + escapeNotifHtml(r.prompt) : ''}</span>
+                                <div style="margin-top:2px;">
+                                    Tu respuesta: <b>${escapeNotifHtml(r.userAnswer || '-')}</b>
+                                    ${!r.isCorrect ? ` · Correcta: <b style="color:#16a34a;">${escapeNotifHtml(r.correctAnswer)}</b>` : ''}
+                                </div>
+                            </div>
+                            <i class="fa-solid ${r.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${r.isCorrect ? '#16a34a' : '#dc2626'}; font-size:16px;"></i>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }).join('');
+};
+
+window.toggleAttemptDetails = function (id) {
+    const el = document.getElementById(`attempt-details-${id}`);
+    if (!el) return;
+    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+};
+
+// =========================================================
+// 2. Study Notebook & Custom Decks (MongoDB study_notes)
+// =========================================================
+let cachedStudyNotes = [];
+
+window.loadStudyNotes = async function () {
+    const user = getAuthUser();
+    const grid = document.getElementById('studyNotesGrid');
+    if (!user || !grid) return;
+
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+    let notes = [];
+    let loadedFromServer = false;
+
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        try {
+            const res = await fetch(`${cfg.NOSQL_BASE}/study-notes/user/${uid}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                const data = await res.json();
+                notes = Array.isArray(data.notes) ? data.notes : [];
+                loadedFromServer = true;
+            }
+        } catch { }
+    }
+
+    if (!loadedFromServer && cfg) {
+        notes = cfg.getStoredList(`verbmaster_demo_notes_${uid}`, [
+            {
+                _id: 'demo-note-1',
+                usuarioId: uid,
+                verbName: 'speak',
+                titulo: 'Recordar speak / spoke / spoken',
+                contenido: 'Cambia la vocal a "o" en pasado y agrega -n en participio.',
+                ejemploPropio: 'We spoke in English during class.',
+                mazo: 'Irregulares Clave',
+                etiquetas: ['irregular', 'intermedio'],
+                favorito: true,
+                fechaActualizacion: new Date().toISOString()
+            }
+        ]);
+    }
+
+    cachedStudyNotes = notes;
+    populateNoteDeckFilter();
+    renderStudyNotes();
+};
+
+function populateNoteDeckFilter() {
+    const select = document.getElementById('noteDeckFilter');
+    if (!select) return;
+    const prev = select.value || 'all';
+    const decks = [...new Set(cachedStudyNotes.map(n => n.mazo || 'General'))];
+    select.innerHTML = `<option value="all">Todos los mazos (${cachedStudyNotes.length})</option>` +
+        decks.map(d => `<option value="${escapeNotifHtml(d)}">${escapeNotifHtml(d)}</option>`).join('');
+    if ([...select.options].some(o => o.value === prev)) select.value = prev;
+}
+
+window.renderStudyNotes = function () {
+    const grid = document.getElementById('studyNotesGrid');
+    if (!grid) return;
+    const search = (document.getElementById('noteSearchInput')?.value || '').trim().toLowerCase();
+    const deck = document.getElementById('noteDeckFilter')?.value || 'all';
+
+    const filtered = cachedStudyNotes.filter(n => {
+        const matchDeck = deck === 'all' || (n.mazo || 'General') === deck;
+        const haystack = `${n.titulo || ''} ${n.contenido || ''} ${n.verbName || ''} ${n.ejemploPropio || ''} ${(n.etiquetas || []).join(' ')}`.toLowerCase();
+        return matchDeck && (!search || haystack.includes(search));
+    });
+
+    if (!filtered.length) {
+        grid.innerHTML = `
+            <div style="grid-column:1/-1; text-align:center; padding:40px 20px; color:#718096; background:rgba(0,0,0,0.02); border-radius:16px;">
+                <i class="fa-regular fa-note-sticky" style="font-size:30px; opacity:0.5; margin-bottom:10px;"></i>
+                <div>No tienes notas con este filtro. Crea una nueva o guarda una desde cualquier verbo del catálogo.</div>
+            </div>
+        `;
+        return;
+    }
+
+    grid.innerHTML = filtered.map(n => {
+        const id = String(n._id || n.id);
+        const tags = Array.isArray(n.etiquetas) ? n.etiquetas : [];
+        return `
+            <div class="study-note-card">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                    <span class="notif-data-chip">${escapeNotifHtml(n.mazo || 'General')}</span>
+                    <div style="display:flex; gap:6px;">
+                        <button type="button" class="btn-icon-action" title="Favorito" onclick="toggleNoteFavorite('${escapeNotifHtml(id)}')" style="color:${n.favorito ? '#f59e0b' : '#94a3b8'};">
+                            <i class="fa-${n.favorito ? 'solid' : 'regular'} fa-star"></i>
+                        </button>
+                        <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" onclick="openNoteModal('${escapeNotifHtml(id)}')"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteStudyNote('${escapeNotifHtml(id)}')"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+                <div style="font-weight:700; font-size:15px;">${escapeNotifHtml(n.titulo)}</div>
+                ${n.verbName ? `<div style="font-size:12px; color:#007AFF; font-weight:600;"><i class="fa-solid fa-book"></i> Verbo: ${escapeNotifHtml(n.verbName)}</div>` : ''}
+                <div style="font-size:13.5px; line-height:1.45; opacity:0.9;">${escapeNotifHtml(n.contenido)}</div>
+                ${n.ejemploPropio ? `<div style="font-size:12.5px; font-style:italic; color:#64748b; background:rgba(0,122,255,0.06); padding:8px 10px; border-radius:8px;">"${escapeNotifHtml(n.ejemploPropio)}"</div>` : ''}
+                ${tags.length ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:auto;">${tags.map(tg => `<span style="font-size:11px; padding:2px 7px; border-radius:999px; background:rgba(175,82,222,0.12); color:#9333ea;">#${escapeNotifHtml(tg)}</span>`).join('')}</div>` : ''}
+            </div>
+        `;
+    }).join('');
+};
+
+window.openNoteModal = function (id = null) {
+    const modal = document.getElementById('studyNoteModal');
+    const titleEl = document.getElementById('studyNoteModalTitle');
+    document.getElementById('noteEditId').value = id || '';
+
+    if (id) {
+        const n = cachedStudyNotes.find(x => String(x._id || x.id) === String(id));
+        if (!n) return;
+        titleEl.textContent = 'Editar Nota';
+        document.getElementById('noteTitle').value = n.titulo || '';
+        document.getElementById('noteDeck').value = n.mazo || 'General';
+        document.getElementById('noteVerbName').value = n.verbName || '';
+        document.getElementById('noteTags').value = (n.etiquetas || []).join(', ');
+        document.getElementById('noteContent').value = n.contenido || '';
+        document.getElementById('noteExample').value = n.ejemploPropio || '';
+    } else {
+        titleEl.textContent = 'Nueva Nota de Estudio';
+        document.getElementById('studyNoteForm').reset();
+        document.getElementById('noteDeck').value = 'General';
+    }
+    modal.style.display = 'flex';
+    setTimeout(() => modal.classList.add('show'), 10);
+};
+
+window.closeNoteModal = function () {
+    const modal = document.getElementById('studyNoteModal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    setTimeout(() => { modal.style.display = 'none'; }, 250);
+};
+
+window.submitStudyNoteForm = async function (e) {
+    e.preventDefault();
+    const user = getAuthUser();
+    if (!user) return;
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+    const editId = document.getElementById('noteEditId').value;
+
+    const payload = {
+        titulo: document.getElementById('noteTitle').value.trim(),
+        mazo: document.getElementById('noteDeck').value.trim() || 'General',
+        verbName: document.getElementById('noteVerbName').value.trim(),
+        etiquetas: document.getElementById('noteTags').value.split(',').map(s => s.trim()).filter(Boolean),
+        contenido: document.getElementById('noteContent').value.trim(),
+        ejemploPropio: document.getElementById('noteExample').value.trim()
+    };
+
+    const saveLocal = (savedDoc = null) => {
+        if (editId) {
+            const idx = cachedStudyNotes.findIndex(x => String(x._id || x.id) === String(editId));
+            if (idx >= 0) cachedStudyNotes[idx] = { ...cachedStudyNotes[idx], ...payload, ...(savedDoc || {}), fechaActualizacion: new Date().toISOString() };
+        } else {
+            cachedStudyNotes.unshift(savedDoc || { _id: `local-note-${Date.now()}`, usuarioId: uid, ...payload, favorito: false, fechaActualizacion: new Date().toISOString() });
+        }
+        if (cfg) cfg.saveStoredList(`verbmaster_demo_notes_${uid}`, cachedStudyNotes);
+        populateNoteDeckFilter();
+        renderStudyNotes();
+        closeNoteModal();
+    };
+
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        try {
+            const url = editId ? `${cfg.NOSQL_BASE}/study-notes/${encodeURIComponent(editId)}` : `${cfg.NOSQL_BASE}/study-notes`;
+            const res = await fetch(url, {
+                method: editId ? 'PUT' : 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                const saved = await res.json();
+                saveLocal(saved);
+                if (!editId && cfg.trackLearningEvent) cfg.trackLearningEvent('note_created', 'perfil', { mazo: payload.mazo, verbName: payload.verbName });
+                return;
+            }
+        } catch { }
+    }
+    saveLocal();
+};
+
+window.toggleNoteFavorite = async function (id) {
+    const user = getAuthUser();
+    if (!user) return;
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+    const target = cachedStudyNotes.find(x => String(x._id || x.id) === String(id));
+    if (!target) return;
+    target.favorito = !target.favorito;
+    if (cfg) cfg.saveStoredList(`verbmaster_demo_notes_${uid}`, cachedStudyNotes);
+    renderStudyNotes();
+
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('local-') && !String(id).startsWith('demo-')) {
+        fetch(`${cfg.NOSQL_BASE}/study-notes/${encodeURIComponent(id)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            body: JSON.stringify({ favorito: target.favorito })
+        }).catch(() => {});
+    }
+};
+
+window.deleteStudyNote = async function (id) {
+    if (!confirm('¿Eliminar esta nota?')) return;
+    const user = getAuthUser();
+    if (!user) return;
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+
+    cachedStudyNotes = cachedStudyNotes.filter(x => String(x._id || x.id) !== String(id));
+    if (cfg) cfg.saveStoredList(`verbmaster_demo_notes_${uid}`, cachedStudyNotes);
+    populateNoteDeckFilter();
+    renderStudyNotes();
+
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('local-') && !String(id).startsWith('demo-')) {
+        fetch(`${cfg.NOSQL_BASE}/study-notes/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        }).catch(() => {});
+    }
+};
+
+// =========================================================
+// 3. Activity Heatmap & My Support Tickets (MongoDB)
+// =========================================================
+window.loadActivityAndTickets = async function () {
+    const user = getAuthUser();
+    if (!user) return;
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+
+    let summary = null;
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        try {
+            const res = await fetch(`${cfg.NOSQL_BASE}/learning-events/user/${uid}/summary`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) summary = await res.json();
+        } catch { }
+    }
+
+    if (!summary && cfg) {
+        const localEvents = cfg.getStoredList(`verbmaster_demo_events_${uid}`, []);
+        const heatmap = {};
+        localEvents.forEach(ev => {
+            const day = new Date(ev.fechaCreacion).toISOString().slice(0, 10);
+            heatmap[day] = (heatmap[day] || 0) + 1;
+        });
+        summary = { recentEvents: localEvents.slice(0, 20), heatmap, totalEvents: localEvents.length };
+    }
+
+    renderActivitySummary(summary || { recentEvents: [], heatmap: {}, totalEvents: 0 });
+
+    // Load User Support Tickets
+    let tickets = [];
+    let ticketsFromServer = false;
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        try {
+            const res = await fetch(`${cfg.NOSQL_BASE}/support-tickets/user/${uid}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                tickets = await res.json();
+                ticketsFromServer = true;
+            }
+        } catch { }
+    }
+    if (!ticketsFromServer && cfg) {
+        tickets = cfg.getStoredList('verbmaster_demo_tickets', []).filter(t => String(t.usuarioId) === String(uid));
+    }
+    renderMyTickets(tickets);
+};
+
+function renderActivitySummary(summary) {
+    const badge = document.getElementById('activityTotalEventsBadge');
+    const heatmapEl = document.getElementById('activityHeatmap');
+    const timelineEl = document.getElementById('learningTimelineList');
+    if (badge) badge.textContent = `${summary.totalEvents || 0} eventos registrados`;
+
+    if (heatmapEl) {
+        const hm = summary.heatmap || {};
+        const cells = [];
+        const today = new Date();
+        for (let i = 89; i >= 0; i--) {
+            const d = new Date(today);
+            d.setDate(today.getDate() - i);
+            const iso = d.toISOString().slice(0, 10);
+            const count = hm[iso] || 0;
+            const lvl = count === 0 ? 0 : count <= 2 ? 1 : count <= 5 ? 2 : count <= 9 ? 3 : 4;
+            cells.push(`<span class="hm-cell hm-lvl-${lvl}" title="${iso}: ${count} actividad(es)"></span>`);
+        }
+        heatmapEl.innerHTML = cells.join('');
+    }
+
+    if (timelineEl) {
+        const evs = Array.isArray(summary.recentEvents) ? summary.recentEvents : [];
+        if (!evs.length) {
+            timelineEl.innerHTML = `<div style="text-align:center; padding:24px; color:#718096;">Explora verbos, busca en el diccionario o haz un quiz para ver tu línea de tiempo.</div>`;
+        } else {
+            const labels = {
+                verb_view: { icon: 'fa-book-open', color: '#007AFF', txt: 'Consultó verbo' },
+                dictionary_lookup: { icon: 'fa-magnifying-glass', color: '#5856D6', txt: 'Buscó en diccionario' },
+                quiz_start: { icon: 'fa-play', color: '#FF9500', txt: 'Inició quiz' },
+                quiz_complete: { icon: 'fa-trophy', color: '#34C759', txt: 'Completó quiz' },
+                quiz_abandon: { icon: 'fa-door-open', color: '#ef4444', txt: 'Pausó/Salió de quiz' },
+                note_created: { icon: 'fa-note-sticky', color: '#AF52DE', txt: 'Creó nota de estudio' },
+                verb_learned: { icon: 'fa-circle-check', color: '#16a34a', txt: 'Marcó verbo aprendido' },
+                ticket_sent: { icon: 'fa-flag', color: '#f59e0b', txt: 'Envió reporte/mensaje' }
+            };
+            timelineEl.innerHTML = evs.slice(0, 12).map(ev => {
+                const meta = labels[ev.tipo] || { icon: 'fa-bolt', color: '#007AFF', txt: ev.tipo };
+                const det = ev.detalles || {};
+                const extra = det.verbName || det.word || det.modeLabel || det.asunto || '';
+                const dt = ev.fechaCreacion ? new Date(ev.fechaCreacion).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '';
+                return `
+                    <div style="display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; background:rgba(128,128,128,0.06); font-size:13px;">
+                        <i class="fa-solid ${meta.icon}" style="color:${meta.color}; width:18px; text-align:center;"></i>
+                        <span style="font-weight:600;">${escapeNotifHtml(meta.txt)}</span>
+                        ${extra ? `<span class="notif-data-chip">${escapeNotifHtml(extra)}</span>` : ''}
+                        <span style="margin-left:auto; font-size:11.5px; color:#718096;">${escapeNotifHtml(dt)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+    }
+}
+
+function renderMyTickets(tickets) {
+    const box = document.getElementById('myTicketsList');
+    if (!box) return;
+    if (!Array.isArray(tickets) || !tickets.length) {
+        box.innerHTML = `<div style="text-align:center; padding:24px; color:#718096;">No has enviado reportes o mensajes todavía.</div>`;
+        return;
+    }
+    box.innerHTML = tickets.map(tkt => {
+        const estadoBadge = tkt.estado === 'resuelto'
+            ? 'background:rgba(52,199,89,0.16); color:#15803d;'
+            : tkt.estado === 'en_revision'
+                ? 'background:rgba(255,149,0,0.16); color:#b45309;'
+                : 'background:rgba(0,122,255,0.14); color:#0369a1;';
+        const replies = Array.isArray(tkt.respuestas) ? tkt.respuestas : [];
+        return `
+            <div style="border:1px solid rgba(128,128,128,0.2); border-radius:12px; padding:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <strong style="font-size:14px;">${escapeNotifHtml(tkt.asunto)}</strong>
+                    <span style="font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:999px; ${estadoBadge}">${escapeNotifHtml(tkt.estado || 'abierto')}</span>
+                </div>
+                <div style="font-size:13px; color:#64748b; margin-top:4px;">${escapeNotifHtml(tkt.mensaje)}</div>
+                ${replies.length ? `
+                    <div style="margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(52,199,89,0.08); font-size:12.5px;">
+                        ${replies.map(r => `<div><b>${escapeNotifHtml(r.autorNombre)}:</b> ${escapeNotifHtml(r.mensaje)}</div>`).join('')}
+                    </div>
+                ` : ''}
+            </div>
+        `;
+    }).join('');
+}

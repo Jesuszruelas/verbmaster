@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab');
-    if (tabParam && ['verbs', 'sentences', 'users', 'audit'].includes(tabParam)) {
+    if (tabParam && ['verbs', 'sentences', 'users', 'audit', 'nosql', 'tickets'].includes(tabParam)) {
         switchAdminTab(tabParam);
     }
 
@@ -75,7 +75,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         loadAdminVerbs(),
         loadAdminSentences(),
         loadAdminUsers(),
-        loadAuditLogs()
+        loadAuditLogs(),
+        loadAdminNoSqlAnalytics(),
+        loadAdminTickets()
     ]);
 });
 
@@ -108,6 +110,8 @@ window.switchAdminTab = function (tabId) {
     document.querySelectorAll('.tab-content').forEach(sec => {
         sec.classList.toggle('active', sec.id === `tab-${tabId}`);
     });
+    if (tabId === 'nosql' && typeof loadAdminNoSqlAnalytics === 'function') loadAdminNoSqlAnalytics();
+    if (tabId === 'tickets' && typeof loadAdminTickets === 'function') loadAdminTickets();
 };
 
 window.adminLogout = function () {
@@ -894,4 +898,317 @@ window.renderAuditLogs = function () {
             </tr>
         `;
     }).join('');
+};
+
+// =========================================================
+// TAB 5: ANALITICA NOSQL (MongoDB Atlas)
+// =========================================================
+window.loadAdminNoSqlAnalytics = async function () {
+    const cfg = window.VERBMASTER_API;
+    const user = getAdminUser();
+    const token = user ? (user.Token || user.token || '') : '';
+    const nosqlBase = (cfg && cfg.NOSQL_BASE) || 'http://127.0.0.1:4000/api';
+
+    let statsData = null;
+    let dictData = null;
+    let attemptsData = null;
+    let eventsData = null;
+
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        const headers = { 'Authorization': `Bearer ${token}` };
+        const [r1, r2, r3, r4] = await Promise.allSettled([
+            fetch(`${nosqlBase}/nosql/stats`, { headers }).then(r => r.ok ? r.json() : null),
+            fetch(`${nosqlBase}/dictionary/stats/top`, { headers }).then(r => r.ok ? r.json() : null),
+            fetch(`${nosqlBase}/quiz-attempts/admin/recent`, { headers }).then(r => r.ok ? r.json() : null),
+            fetch(`${nosqlBase}/learning-events/admin/analytics`, { headers }).then(r => r.ok ? r.json() : null)
+        ]);
+        if (r1.status === 'fulfilled') statsData = r1.value;
+        if (r2.status === 'fulfilled') dictData = r2.value;
+        if (r3.status === 'fulfilled') attemptsData = r3.value;
+        if (r4.status === 'fulfilled') eventsData = r4.value;
+    }
+
+    // Fallback local demo data if offline
+    if (!statsData && cfg) {
+        const localTickets = cfg.getStoredList('verbmaster_demo_tickets', []);
+        statsData = {
+            collections: [
+                { name: 'notifications', count: cfg.DEMO_NOTIFICATIONS.length, ttl: '90 días' },
+                { name: 'quiz_attempts', count: 0, ttl: 'Permanente' },
+                { name: 'study_notes', count: 0, ttl: 'Permanente' },
+                { name: 'dictionary_cache', count: 0, ttl: '30 días' },
+                { name: 'learning_events', count: 0, ttl: '180 días' },
+                { name: 'support_tickets', count: localTickets.length, ttl: 'Permanente' }
+            ],
+            totalDocuments: cfg.DEMO_NOTIFICATIONS.length + localTickets.length
+        };
+    }
+
+    const totalDocsEl = document.getElementById('kpiMongoTotalDocs');
+    const dictCountEl = document.getElementById('kpiDictCachedCount');
+    const eventsTotalEl = document.getElementById('kpiLearningEventsTotal');
+    if (totalDocsEl) totalDocsEl.textContent = statsData ? (statsData.totalDocuments || 0) : 0;
+    if (dictCountEl) dictCountEl.textContent = dictData ? (dictData.totalCached || 0) : 0;
+    if (eventsTotalEl) eventsTotalEl.textContent = eventsData ? (eventsData.totalEvents || 0) : 0;
+
+    const colList = document.getElementById('mongoCollectionsList');
+    if (colList) {
+        const cols = (statsData && Array.isArray(statsData.collections)) ? statsData.collections : [];
+        colList.innerHTML = cols.length ? cols.map(c => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:10px; background:rgba(128,128,128,0.06);">
+                <div><code>${escapeHtml(c.name)}</code> <span style="font-size:11.5px; color:#718096;">· ${escapeHtml(c.ttl)}</span></div>
+                <span class="badge-pill badge-insert">${c.count} docs</span>
+            </div>
+        `).join('') : '<div style="color:#718096;">Sin datos de colecciones.</div>';
+    }
+
+    const dictList = document.getElementById('topDictWordsList');
+    if (dictList) {
+        const topWords = (dictData && Array.isArray(dictData.topWords)) ? dictData.topWords : [];
+        dictList.innerHTML = topWords.length ? topWords.slice(0, 8).map((w, i) => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-radius:10px; background:rgba(128,128,128,0.06);">
+                <div><strong>#${i + 1} ${escapeHtml(w.word)}</strong> <span style="font-size:12px; color:#718096;">${escapeHtml(w.phonetic || '')}</span></div>
+                <span class="badge-pill badge-user">${w.searchCount} búsqueda(s)</span>
+            </div>
+        `).join('') : '<div style="color:#718096;">Aún no hay búsquedas cacheadas en MongoDB.</div>';
+    }
+
+    const failedList = document.getElementById('topFailedVerbsList');
+    if (failedList) {
+        const topFailed = (attemptsData && Array.isArray(attemptsData.topFailedVerbs)) ? attemptsData.topFailedVerbs : [];
+        failedList.innerHTML = topFailed.length ? topFailed.slice(0, 8).map(v => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-radius:10px; background:rgba(255,59,48,0.06);">
+                <strong>${escapeHtml(v.verbName)}</strong>
+                <span class="badge-pill badge-irregular">${v.errors} fallo(s)</span>
+            </div>
+        `).join('') : '<div style="color:#718096;">Aún no hay fallos registrados en quizzes.</div>';
+    }
+
+    const evList = document.getElementById('eventsBreakdownList');
+    if (evList) {
+        const byType = (eventsData && Array.isArray(eventsData.byType)) ? eventsData.byType : [];
+        const peak = (eventsData && Array.isArray(eventsData.peakHours)) ? eventsData.peakHours : [];
+        let html = byType.length ? byType.map(e => `
+            <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-radius:10px; background:rgba(128,128,128,0.06);">
+                <code>${escapeHtml(e.tipo)}</code>
+                <span class="badge-pill badge-update">${e.count}</span>
+            </div>
+        `).join('') : '<div style="color:#718096;">Sin eventos de telemetría todavía.</div>';
+
+        if (peak.length) {
+            html += `<div style="margin-top:6px; font-size:12px; color:#718096;"><b>Horas pico (UTC):</b> ${peak.map(p => `${String(p.hourUtc).padStart(2, '0')}:00 (${p.count})`).join(' · ')}</div>`;
+        }
+        evList.innerHTML = html;
+    }
+};
+
+// =========================================================
+// TAB 6: BUZON Y REPORTES (MongoDB support_tickets)
+// =========================================================
+let adminTickets = [];
+
+window.loadAdminTickets = async function () {
+    const cfg = window.VERBMASTER_API;
+    const user = getAdminUser();
+    const token = user ? (user.Token || user.token || '') : '';
+    const nosqlBase = (cfg && cfg.NOSQL_BASE) || 'http://127.0.0.1:4000/api';
+
+    let loadedFromServer = false;
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        try {
+            const res = await fetch(`${nosqlBase}/support-tickets`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            if (res.ok) {
+                adminTickets = await res.json();
+                loadedFromServer = true;
+            }
+        } catch { }
+    }
+
+    if (!loadedFromServer && cfg) {
+        adminTickets = cfg.getStoredList('verbmaster_demo_tickets', []);
+    }
+
+    updateTicketsKpis();
+    renderAdminTickets();
+};
+
+function updateTicketsKpis() {
+    const total = adminTickets.length;
+    const resolved = adminTickets.filter(t => t.estado === 'resuelto').length;
+    const open = total - resolved;
+
+    const totalEl = document.getElementById('kpiTicketsTotal');
+    const openEl = document.getElementById('kpiTicketsOpen');
+    const resEl = document.getElementById('kpiTicketsResolved');
+    const badgeEl = document.getElementById('adminOpenTicketsBadge');
+
+    if (totalEl) totalEl.textContent = total;
+    if (openEl) openEl.textContent = open;
+    if (resEl) resEl.textContent = resolved;
+    if (badgeEl) {
+        badgeEl.textContent = open;
+        badgeEl.style.display = open > 0 ? 'inline-block' : 'none';
+    }
+}
+
+window.renderAdminTickets = function () {
+    const tbody = document.getElementById('adminTicketsTableBody');
+    if (!tbody) return;
+
+    const search = (document.getElementById('ticketSearchInput')?.value || '').trim().toLowerCase();
+    const statusFilter = document.getElementById('ticketStatusFilter')?.value || 'all';
+    const catFilter = document.getElementById('ticketCategoryFilter')?.value || 'all';
+
+    const filtered = adminTickets.filter(t => {
+        const matchStatus = statusFilter === 'all' || t.estado === statusFilter;
+        const matchCat = catFilter === 'all' || t.categoria === catFilter;
+        const hay = `${t.nombre || ''} ${t.email || ''} ${t.asunto || ''} ${t.mensaje || ''}`.toLowerCase();
+        return matchStatus && matchCat && (!search || hay.includes(search));
+    });
+
+    if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#718096;">No hay tickets o reportes registrados.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(t => {
+        const id = String(t._id || t.id);
+        const dateStr = t.fechaCreacion ? new Date(t.fechaCreacion).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+        const badgeCls = t.estado === 'resuelto' ? 'badge-insert' : t.estado === 'en_revision' ? 'badge-update' : 'badge-user';
+        const repliesCount = Array.isArray(t.respuestas) ? t.respuestas.length : 0;
+        return `
+            <tr>
+                <td style="white-space:nowrap; font-size:12.5px;">${escapeHtml(dateStr)}</td>
+                <td>
+                    <div style="font-weight:600;">${escapeHtml(t.nombre)}</div>
+                    <div style="font-size:11.5px; color:#718096;">${escapeHtml(t.email)}</div>
+                </td>
+                <td><code>${escapeHtml(t.categoria || 'contacto')}</code></td>
+                <td style="max-width:300px;">
+                    <div style="font-weight:600;">${escapeHtml(t.asunto)}</div>
+                    <div style="font-size:12px; color:#718096; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(t.mensaje)}</div>
+                    ${repliesCount ? `<span style="font-size:11px; color:#16a34a;"><i class="fa-solid fa-reply"></i> ${repliesCount} respuesta(s)</span>` : ''}
+                </td>
+                <td><span class="badge-pill ${badgeCls}">${escapeHtml(t.estado || 'abierto')}</span></td>
+                <td style="text-align:center; white-space:nowrap;">
+                    <button class="btn-icon-action btn-icon-edit" title="Ver y Responder" onclick="openTicketModal('${escapeHtml(id)}')"><i class="fa-solid fa-reply"></i></button>
+                    <button class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteAdminTicket('${escapeHtml(id)}')"><i class="fa-solid fa-trash"></i></button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+};
+
+window.openTicketModal = function (id) {
+    const modal = document.getElementById('ticketReplyModal');
+    const detailsEl = document.getElementById('ticketModalDetails');
+    const tkt = adminTickets.find(x => String(x._id || x.id) === String(id));
+    if (!modal || !tkt) return;
+
+    document.getElementById('ticketReplyId').value = id;
+    document.getElementById('ticketReplyStatus').value = tkt.estado || 'abierto';
+    document.getElementById('ticketReplyMessage').value = '';
+
+    const ctx = tkt.contexto && typeof tkt.contexto === 'object' ? tkt.contexto : {};
+    const ctxParts = [];
+    if (ctx.quizMode) ctxParts.push(`Quiz: ${ctx.quizMode}`);
+    if (ctx.verbName) ctxParts.push(`Verbo: ${ctx.verbName}`);
+    if (ctx.expectedAnswer) ctxParts.push(`Esperada: ${ctx.expectedAnswer}`);
+    if (ctx.prompt) ctxParts.push(`Pregunta: ${ctx.prompt}`);
+
+    const replies = Array.isArray(tkt.respuestas) ? tkt.respuestas : [];
+    detailsEl.innerHTML = `
+        <div style="background:rgba(0,122,255,0.06); padding:12px; border-radius:12px; margin-bottom:10px;">
+            <div style="font-weight:700; font-size:15px;">${escapeHtml(tkt.asunto)}</div>
+            <div style="font-size:12px; color:#718096; margin:4px 0 8px;">De: ${escapeHtml(tkt.nombre)} (${escapeHtml(tkt.email)}) · Categoría: <code>${escapeHtml(tkt.categoria)}</code></div>
+            <div style="white-space:pre-wrap;">${escapeHtml(tkt.mensaje)}</div>
+            ${ctxParts.length ? `<div style="margin-top:8px; font-size:12px; color:#0369a1;"><b>Contexto:</b> ${escapeHtml(ctxParts.join(' · '))}</div>` : ''}
+        </div>
+        ${replies.length ? `
+            <div style="display:flex; flex-direction:column; gap:6px; max-height:140px; overflow-y:auto;">
+                ${replies.map(r => `<div style="padding:8px 10px; border-radius:8px; background:rgba(52,199,89,0.1); font-size:12.5px;"><b>${escapeHtml(r.autorNombre)}:</b> ${escapeHtml(r.mensaje)}</div>`).join('')}
+            </div>
+        ` : ''}
+    `;
+
+    modal.style.display = 'flex';
+    setTimeout(() => modal.classList.add('show'), 10);
+};
+
+window.closeTicketModal = function () {
+    const modal = document.getElementById('ticketReplyModal');
+    if (!modal) return;
+    modal.classList.remove('show');
+    setTimeout(() => { modal.style.display = 'none'; }, 250);
+};
+
+window.submitTicketReply = async function (e) {
+    e.preventDefault();
+    const id = document.getElementById('ticketReplyId').value;
+    const estado = document.getElementById('ticketReplyStatus').value;
+    const mensaje = document.getElementById('ticketReplyMessage').value.trim();
+
+    const cfg = window.VERBMASTER_API;
+    const user = getAdminUser();
+    const token = user ? (user.Token || user.token || '') : '';
+    const nosqlBase = (cfg && cfg.NOSQL_BASE) || 'http://127.0.0.1:4000/api';
+
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('local-')) {
+        try {
+            const res = await fetch(`${nosqlBase}/support-tickets/${encodeURIComponent(id)}/reply`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                body: JSON.stringify({ estado, mensaje })
+            });
+            if (res.ok) {
+                const updated = await res.json();
+                const idx = adminTickets.findIndex(x => String(x._id || x.id) === String(id));
+                if (idx >= 0) adminTickets[idx] = updated;
+                updateTicketsKpis();
+                renderAdminTickets();
+                closeTicketModal();
+                return;
+            }
+        } catch { }
+    }
+
+    const idx = adminTickets.findIndex(x => String(x._id || x.id) === String(id));
+    if (idx >= 0) {
+        adminTickets[idx].estado = estado;
+        if (mensaje) {
+            adminTickets[idx].respuestas = adminTickets[idx].respuestas || [];
+            adminTickets[idx].respuestas.push({
+                autorNombre: (user && (user.Name || user.name)) || 'Administrador',
+                autorRol: 'Admin',
+                mensaje,
+                fecha: new Date().toISOString()
+            });
+        }
+        if (cfg) cfg.saveStoredList('verbmaster_demo_tickets', adminTickets);
+    }
+    updateTicketsKpis();
+    renderAdminTickets();
+    closeTicketModal();
+};
+
+window.deleteAdminTicket = async function (id) {
+    if (!confirm('¿Eliminar este ticket?')) return;
+    const cfg = window.VERBMASTER_API;
+    const user = getAdminUser();
+    const token = user ? (user.Token || user.token || '') : '';
+    const nosqlBase = (cfg && cfg.NOSQL_BASE) || 'http://127.0.0.1:4000/api';
+
+    adminTickets = adminTickets.filter(x => String(x._id || x.id) !== String(id));
+    if (cfg) cfg.saveStoredList('verbmaster_demo_tickets', adminTickets);
+    updateTicketsKpis();
+    renderAdminTickets();
+
+    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('local-')) {
+        fetch(`${nosqlBase}/support-tickets/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        }).catch(() => {});
+    }
 };

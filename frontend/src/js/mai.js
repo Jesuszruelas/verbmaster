@@ -482,6 +482,41 @@ async function searchDictionaryAPI(word) {
         document.getElementById('dictWord').textContent = data.word;
         document.getElementById('dictPhonetic').textContent = data.phonetic || 'N/A';
 
+        const metaBadge = document.getElementById('dictMetaBadge');
+        if (metaBadge) {
+            const countTxt = data.searchCount ? ` · ${data.searchCount} búsqueda(s)` : '';
+            const sourceTxt = data.source === 'mongodb-cache'
+                ? 'Caché MongoDB Atlas'
+                : (data.source === 'external-api-cached' ? 'Guardado en MongoDB Atlas' : 'Diccionario');
+            metaBadge.innerHTML = `<span class="notif-engine-pill"><i class="fa-solid fa-bolt"></i> ${escapeHtml(sourceTxt + countTxt)}</span>`;
+        }
+
+        const meaningsBox = document.getElementById('dictMeaningsBox');
+        if (meaningsBox) {
+            const meanings = Array.isArray(data.meanings) ? data.meanings : [];
+            if (meanings.length > 0) {
+                meaningsBox.innerHTML = meanings.map(m => `
+                    <div style="margin-bottom:10px; padding-top:8px; border-top:1px solid rgba(128,128,128,0.16);">
+                        <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:#007AFF; margin-bottom:4px;">${escapeHtml(m.partOfSpeech || 'definición')}</div>
+                        ${(m.definitions || []).map(d => `
+                            <div style="font-size:13px; margin-bottom:4px; line-height:1.4;">• ${escapeHtml(d.definition)}</div>
+                            ${d.example ? `<div style="font-size:12px; color:#718096; font-style:italic; margin-left:10px; margin-bottom:4px;">"${escapeHtml(d.example)}"</div>` : ''}
+                        `).join('')}
+                        ${(m.synonyms && m.synonyms.length) ? `<div style="font-size:11.5px; color:#64748b; margin-top:4px;"><b>Sinónimos:</b> ${escapeHtml(m.synonyms.join(', '))}</div>` : ''}
+                    </div>
+                `).join('');
+            } else {
+                meaningsBox.innerHTML = '';
+            }
+        }
+
+        if (window.VERBMASTER_API && window.VERBMASTER_API.trackLearningEvent) {
+            window.VERBMASTER_API.trackLearningEvent('dictionary_lookup', 'diccionario', {
+                word: data.word,
+                source: data.source || 'api'
+            });
+        }
+
         if (data.audioUrl) {
             btnPlay.style.display = 'flex';
             btnPlay.onclick = () => {
@@ -592,6 +627,37 @@ async function openVerbDetail(verbId) {
             </div>
         </div>
 
+        <div class="sentences-section-title" style="margin-top:18px;">
+            <i class="fa-solid fa-note-sticky" style="color:#AF52DE;"></i>
+            <span>Mi Nota / Mazo Personal (MongoDB)</span>
+            <a href="pages/profile.html?tab=notebook" style="margin-left:auto; font-size:12px; color:#007AFF; text-decoration:none; font-weight:600;">Ver mi cuaderno →</a>
+        </div>
+        <div id="verbQuickNoteBox" style="background:rgba(175,82,222,0.06); border:1px solid rgba(175,82,222,0.18); border-radius:12px; padding:12px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                <input type="text" id="quickNoteDeck" class="form-input" placeholder="Mazo (ej: Irregulares)" value="General" style="padding:8px 10px; font-size:13px;">
+                <input type="text" id="quickNoteExample" class="form-input" placeholder="Tu ejemplo propio (opcional)" style="padding:8px 10px; font-size:13px;">
+            </div>
+            <textarea id="quickNoteContent" class="form-input" rows="2" placeholder="Escribe un truco o nota para recordar '${escapeHtml(verb.verb)}'..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; resize:vertical;"></textarea>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px; flex-wrap:wrap;">
+                <span id="quickNoteStatus" style="font-size:12px; color:#718096;"></span>
+                <div style="display:flex; gap:8px;">
+                    <button type="button" onclick="toggleVerbReportBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
+                        <i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar error
+                    </button>
+                    <button type="button" onclick="saveVerbQuickNote(${verb.id}, '${escapeHtml(verb.verb)}')" class="btn-primary-ios" style="padding:6px 14px; font-size:12.5px;">
+                        <i class="fa-solid fa-bookmark"></i> Guardar nota
+                    </button>
+                </div>
+            </div>
+            <div id="verbReportBox" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed rgba(128,128,128,0.25);">
+                <input type="text" id="verbReportMsg" class="form-input" placeholder="Describe el error en este verbo o traducción..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; margin-bottom:6px;">
+                <div style="display:flex; justify-content:flex-end; gap:8px; align-items:center;">
+                    <span id="verbReportStatus" style="font-size:12px;"></span>
+                    <button type="button" onclick="submitVerbReport(${verb.id}, '${escapeHtml(verb.verb)}')" class="btn-primary-ios" style="padding:6px 12px; font-size:12px; background:#f59e0b;">Enviar reporte</button>
+                </div>
+            </div>
+        </div>
+
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:18px;">
             <button id="verbLearnedBtn" type="button" onclick="toggleVerbLearned(${verb.id})" class="btn-learned-toggle ${learnedVerbIds.has(verb.id) ? 'is-learned' : ''}">
                 <i class="fa-solid ${learnedVerbIds.has(verb.id) ? 'fa-circle-check' : 'fa-bookmark'}"></i>
@@ -609,8 +675,13 @@ async function openVerbDetail(verbId) {
     modal.style.display = 'flex';
     setTimeout(() => modal.classList.add('show'), 10);
 
-    // Fetch sentences & dictionary IPA in parallel
+    // Track verb view in MongoDB learning_events
     const cfg = window.VERBMASTER_API;
+    if (cfg && cfg.trackLearningEvent) {
+        cfg.trackLearningEvent('verb_view', 'catalogo', { verbId: verb.id, verbName: verb.verb, level: verb.level });
+    }
+
+    // Fetch sentences & dictionary IPA in parallel
     const sqlBase = (cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api';
     const lookupWord = (verb.verb || '').split('/')[0].trim();
     const [sentencesRes, dictRes] = await Promise.allSettled([
@@ -709,7 +780,13 @@ async function toggleVerbLearned(verbId) {
     const sqlBase = (cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api';
 
     const applyLearnedUi = (totalLearnedCount = null) => {
-        if (nextStatus === 'Aprendido') learnedVerbIds.add(verbId);
+        if (nextStatus === 'Aprendido') {
+            learnedVerbIds.add(verbId);
+            if (cfg && cfg.trackLearningEvent) {
+                const v = verbs.find(x => x.id === verbId);
+                cfg.trackLearningEvent('verb_learned', 'catalogo', { verbId, verbName: v ? v.verb : '' });
+            }
+        }
         else learnedVerbIds.delete(verbId);
 
         localStorage.setItem(`verbmaster_learned_${uid}`, JSON.stringify([...learnedVerbIds]));
@@ -750,3 +827,150 @@ async function toggleVerbLearned(verbId) {
 
     applyLearnedUi();
 }
+
+window.saveVerbQuickNote = async function (verbId, verbName) {
+    const user = getMaiAuthUser();
+    if (!user) {
+        window.location.href = 'pages/login.html';
+        return;
+    }
+
+    const contentEl = document.getElementById('quickNoteContent');
+    const deckEl = document.getElementById('quickNoteDeck');
+    const exEl = document.getElementById('quickNoteExample');
+    const statusEl = document.getElementById('quickNoteStatus');
+
+    const contenido = (contentEl ? contentEl.value : '').trim();
+    const mazo = (deckEl ? deckEl.value : '').trim() || 'General';
+    const ejemploPropio = (exEl ? exEl.value : '').trim();
+
+    if (!contenido) {
+        if (statusEl) {
+            statusEl.style.color = '#e53e3e';
+            statusEl.textContent = 'Escribe una nota primero.';
+        }
+        return;
+    }
+
+    const uid = user.Id || user.id;
+    const token = user.Token || user.token || '';
+    const cfg = window.VERBMASTER_API;
+    const payload = {
+        verbId,
+        verbName,
+        titulo: `Verbo: ${verbName}`,
+        contenido,
+        ejemploPropio,
+        mazo,
+        etiquetas: [verbName],
+        color: '#AF52DE'
+    };
+
+    try {
+        if (cfg) {
+            const notesKey = `verbmaster_demo_notes_${uid}`;
+            const notes = cfg.getStoredList(notesKey, []);
+            notes.unshift({
+                _id: `local-note-${Date.now()}`,
+                usuarioId: uid,
+                ...payload,
+                favorito: false,
+                fechaCreacion: new Date().toISOString(),
+                fechaActualizacion: new Date().toISOString()
+            });
+            cfg.saveStoredList(notesKey, notes);
+        }
+
+        if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+            await fetch(`${cfg.NOSQL_BASE}/study-notes`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify(payload)
+            });
+        }
+
+        if (cfg && cfg.trackLearningEvent) {
+            cfg.trackLearningEvent('note_created', 'catalogo', { verbId, verbName, mazo });
+        }
+
+        if (contentEl) contentEl.value = '';
+        if (exEl) exEl.value = '';
+        if (statusEl) {
+            statusEl.style.color = '#16a34a';
+            statusEl.textContent = `✓ Guardada en tu mazo "${mazo}".`;
+        }
+    } catch {
+        if (statusEl) {
+            statusEl.style.color = '#d97706';
+            statusEl.textContent = '✓ Guardada localmente.';
+        }
+    }
+};
+
+window.toggleVerbReportBox = function () {
+    const box = document.getElementById('verbReportBox');
+    if (!box) return;
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+};
+
+window.submitVerbReport = async function (verbId, verbName) {
+    const msgEl = document.getElementById('verbReportMsg');
+    const statusEl = document.getElementById('verbReportStatus');
+    const msg = (msgEl ? msgEl.value : '').trim();
+    if (!msg) return;
+
+    const user = getMaiAuthUser() || {};
+    const cfg = window.VERBMASTER_API;
+    const token = user.Token || user.token || '';
+    const payload = {
+        usuarioId: user.Id || user.id || null,
+        nombre: user.Name || user.name || 'Visitante',
+        email: user.Email || user.email || 'sin-correo@verbmaster.com',
+        categoria: 'error_verbo',
+        asunto: `Reporte sobre verbo "${verbName}"`,
+        mensaje: msg,
+        contexto: { verbId, verbName, pageUrl: window.location.pathname }
+    };
+
+    try {
+        if (cfg) {
+            const list = cfg.getStoredList('verbmaster_demo_tickets', []);
+            list.unshift({
+                _id: `local-tkt-${Date.now()}`,
+                ...payload,
+                estado: 'abierto',
+                respuestas: [],
+                fechaCreacion: new Date().toISOString()
+            });
+            cfg.saveStoredList('verbmaster_demo_tickets', list.slice(0, 80));
+        }
+
+        if (cfg && cfg.shouldTryNotifBackend) {
+            const headers = { 'Content-Type': 'application/json' };
+            if (token && token !== 'demo-jwt-token') headers['Authorization'] = `Bearer ${token}`;
+            await fetch(`${cfg.NOSQL_BASE}/support-tickets`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(payload)
+            });
+        }
+
+        if (cfg && cfg.trackLearningEvent) {
+            cfg.trackLearningEvent('ticket_sent', 'catalogo', { categoria: 'error_verbo', verbName });
+        }
+
+        if (msgEl) msgEl.value = '';
+        if (statusEl) {
+            statusEl.style.color = '#16a34a';
+            statusEl.textContent = '✓ Reporte enviado.';
+        }
+    } catch {
+        if (statusEl) {
+            statusEl.style.color = '#d97706';
+            statusEl.textContent = '✓ Guardado localmente.';
+        }
+    }
+};

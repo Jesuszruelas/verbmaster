@@ -18,13 +18,13 @@ graph TD
     subgraph Capa de Servicios ["2. Capa de Servicios (APIs REST)"]
         Ctrl1["ASP.NET Core 8: Auth / Verbs / Sentences / UserVerbs / History / Admin"]:::service
         Ctrl2["ASP.NET Core 8: DictionaryController"]:::service
-        Ctrl3["Node.js + Express: Notifications API"]:::service
+        Ctrl3["Node.js + Express: NoSQL API (MongoDB)"]:::service
     end
 
     subgraph Capa de Procesos ["3. Capa de Procesamiento y Seguridad"]
         Logic1["EF Core (Npgsql) + Auditoría"]:::logic
         Logic2["JWT Bearer + BCrypt + x-internal-key"]:::logic
-        Logic3["Mongoose ODM + TTL Index (90 días)"]:::logic
+        Logic3["Mongoose ODM + TTL (notifications, dict_cache, events) + Quiz/Notes/Tickets"]:::logic
     end
 
     subgraph Capa de Recursos ["4. Capa de Datos en la Nube"]
@@ -49,4 +49,4 @@ graph TD
 
 ## 2. Capa de Servicios y Procesamiento
 - **Backend Relacional (ASP.NET Core 8 / C#):** Gestiona autenticación JWT + BCrypt, Catálogo 1 (`verb`), Catálogo 2 (`VerbSentences`), progreso N:M (`UserVerbs`), evaluaciones (`ExamHistory`) y bitácora (`AuditLogs`), además del proxy a Free Dictionary API.
-- **Microservicio No-SQL (Node.js + Express + Mongoose):** Gestiona la colección `notifications` con esquema flexible (`datos`), consulta por usuario con índice compuesto y limpieza automática TTL de 90 días.
+- **Microservicio No-SQL (Node.js + Express + Mongoose):** Gestiona 6 colecciones en MongoDB Atlas: `notifications` (TTL 90d), `quiz_attempts` (detalle pregunta por pregunta), `study_notes` (cuaderno y mazos personales), `dictionary_cache` (caché con TTL 30d y ranking), `learning_events` (telemetría y heatmap con TTL 180d) y `support_tickets` (contacto y reportes con respuestas).

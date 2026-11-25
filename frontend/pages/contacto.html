@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
   <link rel="icon" type="image/png" href="../assets/Verb.png">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+  <script src="../src/js/api-config.js?v=20261124" charset="utf-8"></script>
 </head>
 <body>
   <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
@@ -35,17 +36,23 @@
       <h2><i class="fa-solid fa-paper-plane"></i> Envíanos un Mensaje</h2>
       <p style="margin-bottom: 20px;">¿Tienes alguna pregunta, sugerencia o problema? Completa el siguiente formulario y te responderemos lo antes posible.</p>
       
-      <form class="contact-form" onsubmit="handleContactSubmit(event)">
-        <input type="text" placeholder="Tu nombre" required>
-        <input type="email" placeholder="Tu correo electrónico" required>
-        <input type="text" placeholder="Asunto" required>
-        <textarea placeholder="Escribe tu mensaje aquí..."></textarea>
-        <button type="submit" class="btn-contact">
+      <form class="contact-form" id="contactForm" onsubmit="handleContactSubmit(event)">
+        <input type="text" id="contactName" placeholder="Tu nombre" required>
+        <input type="email" id="contactEmail" placeholder="Tu correo electrónico" required>
+        <select id="contactCategory" style="padding: 14px 16px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 15px; background: inherit; color: inherit;">
+          <option value="contacto">Consulta general</option>
+          <option value="soporte">Soporte técnico</option>
+          <option value="sugerencia">Sugerencia de mejora</option>
+          <option value="error_verbo">Reportar error en verbo o quiz</option>
+        </select>
+        <input type="text" id="contactSubject" placeholder="Asunto" required>
+        <textarea id="contactMessage" placeholder="Escribe tu mensaje aquí..." required></textarea>
+        <button type="submit" id="contactSubmitBtn" class="btn-contact">
           <i class="fa-solid fa-paper-plane"></i> Enviar Mensaje
         </button>
       </form>
       <div id="contactSuccess" style="display: none; background: #f0fff4; border: 1px solid #c6f6d5; color: #38a169; padding: 16px; border-radius: 12px; margin-top: 20px; font-weight: 600; text-align: center;">
-        <i class="fa-solid fa-circle-check"></i> ¡Mensaje enviado con éxito! Te responderemos pronto.
+        <i class="fa-solid fa-circle-check"></i> ¡Mensaje enviado y guardado en nuestra base de soporte! Te responderemos pronto.
       </div>
     </div>
 
@@ -74,20 +81,91 @@
   </footer>
 
   <script>
-    function handleContactSubmit(e) {
+    function getContactAuthUser() {
+      const userStr = localStorage.getItem('verbmaster_user');
+      if (!userStr) return null;
+      try { return JSON.parse(decodeURIComponent(atob(userStr))); }
+      catch { try { return JSON.parse(userStr); } catch { return null; } }
+    }
+
+    async function handleContactSubmit(e) {
       e.preventDefault();
       const form = e.target;
       const success = document.getElementById('contactSuccess');
+      const btn = document.getElementById('contactSubmitBtn');
+      const user = getContactAuthUser();
+      const cfg = window.VERBMASTER_API;
+
+      const payload = {
+        usuarioId: user ? (user.Id || user.id) : null,
+        nombre: document.getElementById('contactName').value.trim(),
+        email: document.getElementById('contactEmail').value.trim(),
+        categoria: document.getElementById('contactCategory').value || 'contacto',
+        asunto: document.getElementById('contactSubject').value.trim(),
+        mensaje: document.getElementById('contactMessage').value.trim(),
+        contexto: { pageUrl: window.location.pathname }
+      };
+
+      if (btn) btn.disabled = true;
+
+      try {
+        if (cfg) {
+          const localTickets = cfg.getStoredList('verbmaster_demo_tickets', []);
+          localTickets.unshift({
+            _id: `local-tkt-${Date.now()}`,
+            ...payload,
+            estado: 'abierto',
+            respuestas: [],
+            fechaCreacion: new Date().toISOString()
+          });
+          cfg.saveStoredList('verbmaster_demo_tickets', localTickets.slice(0, 80));
+        }
+
+        if (cfg && cfg.shouldTryNotifBackend) {
+          const headers = { 'Content-Type': 'application/json' };
+          const token = user ? (user.Token || user.token || '') : '';
+          if (token && token !== 'demo-jwt-token') {
+            headers['Authorization'] = `Bearer ${token}`;
+          }
+          await fetch(`${cfg.NOSQL_BASE}/support-tickets`, {
+            method: 'POST',
+            headers,
+            body: JSON.stringify(payload)
+          });
+        }
+
+        if (cfg && cfg.trackLearningEvent) {
+          cfg.trackLearningEvent('ticket_sent', 'contacto', { categoria: payload.categoria, asunto: payload.asunto });
+        }
+      } catch (err) {
+        console.warn('Ticket guardado localmente:', err);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+
       form.style.display = 'none';
       success.style.display = 'block';
       setTimeout(() => {
         form.reset();
+        const u = getContactAuthUser();
+        if (u) {
+          document.getElementById('contactName').value = u.Name || u.name || '';
+          document.getElementById('contactEmail').value = u.Email || u.email || '';
+        }
         form.style.display = 'flex';
         success.style.display = 'none';
-      }, 4000);
+      }, 3500);
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+      const u = getContactAuthUser();
+      if (u) {
+        const n = document.getElementById('contactName');
+        const em = document.getElementById('contactEmail');
+        if (n && !n.value) n.value = u.Name || u.name || '';
+        if (em && !em.value) em.value = u.Email || u.email || '';
+      }
+
       const btn = document.getElementById('darkModeToggle');
       const applyTheme = (isDark) => {
         document.body.classList.toggle('dark-mode', isDark);

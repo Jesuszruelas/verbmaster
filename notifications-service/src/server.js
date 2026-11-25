@@ -4,6 +4,12 @@ const cors = require('cors');
 const mongoose = require('mongoose');
 const { connectMongoDB } = require('./config/db');
 const notificationsRouter = require('./routes/notifications');
+const quizAttemptsRouter = require('./routes/quizAttempts');
+const studyNotesRouter = require('./routes/studyNotes');
+const dictionaryCacheRouter = require('./routes/dictionaryCache');
+const learningEventsRouter = require('./routes/learningEvents');
+const supportTicketsRouter = require('./routes/supportTickets');
+const nosqlStatsRouter = require('./routes/nosqlStats');
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -54,6 +60,12 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/notifications', notificationsRouter);
+app.use('/api/quiz-attempts', quizAttemptsRouter);
+app.use('/api/study-notes', studyNotesRouter);
+app.use('/api/dictionary', dictionaryCacheRouter);
+app.use('/api/learning-events', learningEventsRouter);
+app.use('/api/support-tickets', supportTicketsRouter);
+app.use('/api/nosql', nosqlStatsRouter);
 
 async function start() {
   await connectMongoDB();

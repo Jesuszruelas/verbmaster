@@ -12,6 +12,7 @@
 
     const SQL_BASE = customSqlBase || (isLocalHost ? 'http://127.0.0.1:5000/api' : PROD_SQL_BASE);
     const NOSQL_NOTIF_BASE = customNotifBase || (isLocalHost ? 'http://127.0.0.1:4000/api/notifications' : PROD_NOTIF_BASE);
+    const NOSQL_BASE = NOSQL_NOTIF_BASE.replace(/\/notifications\/?$/, '');
     const shouldTryBackend = true;
     const shouldTryNotifBackend = true;
 
@@ -159,9 +160,67 @@
         return copy;
     }
 
+    function getSessionUser() {
+        const userStr = localStorage.getItem('verbmaster_user');
+        if (!userStr) return null;
+        try { return JSON.parse(decodeURIComponent(atob(userStr))); }
+        catch { try { return JSON.parse(userStr); } catch { return null; } }
+    }
+
+    async function trackLearningEvent(tipo, modulo = 'catalogo', detalles = {}) {
+        const user = getSessionUser();
+        if (!user) return;
+        const uid = user.Id || user.id;
+        const token = user.Token || user.token || '';
+        const evt = {
+            _id: `local-evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            usuarioId: uid,
+            userName: user.Name || user.name || 'Estudiante',
+            tipo,
+            modulo,
+            detalles,
+            fechaCreacion: new Date().toISOString()
+        };
+
+        try {
+            const key = `verbmaster_demo_events_${uid}`;
+            const list = getStoredList(key, []);
+            list.unshift(evt);
+            saveStoredList(key, list.slice(0, 150));
+        } catch { }
+
+        if (shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+            try {
+                await fetch(`${NOSQL_BASE}/learning-events`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ tipo, modulo, detalles, userName: evt.userName })
+                });
+            } catch { }
+        }
+    }
+
     async function fetchDictionaryEntry(word) {
         const cleanWord = String(word || '').trim();
         if (!cleanWord) throw new Error('Ingresa una palabra válida.');
+
+        if (shouldTryNotifBackend) {
+            try {
+                const res = await fetch(`${NOSQL_BASE}/dictionary/${encodeURIComponent(cleanWord)}`);
+                if (res.ok) return await res.json();
+                if (res.status === 404) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.message || `No se encontraron resultados para '${cleanWord}'.`);
+                }
+            } catch (err) {
+                if (err && err.message && err.message.includes('No se encontraron resultados')) {
+                    throw err;
+                }
+            }
+        }
 
         if (shouldTryBackend) {
             try {
@@ -195,11 +254,21 @@
         if (Array.isArray(firstEntry.phonetics)) {
             for (const p of firstEntry.phonetics) {
                 if (!phonetic && p && p.text) phonetic = p.text;
-                if (p && p.audio) audioUrl = p.audio;
+                if (p && p.audio && !audioUrl) audioUrl = p.audio;
             }
         }
 
-        return { word: cleanWord, phonetic, audioUrl };
+        const meanings = Array.isArray(firstEntry.meanings)
+            ? firstEntry.meanings.slice(0, 4).map(m => ({
+                partOfSpeech: m.partOfSpeech || '',
+                definitions: Array.isArray(m.definitions)
+                    ? m.definitions.slice(0, 3).map(d => ({ definition: d.definition || '', example: d.example || '' }))
+                    : [],
+                synonyms: Array.isArray(m.synonyms) ? m.synonyms.slice(0, 5) : []
+            }))
+            : [];
+
+        return { word: cleanWord, phonetic, audioUrl, meanings, source: 'external-api' };
     }
 
     window.VERBMASTER_API = {
@@ -208,6 +277,7 @@
         shouldTryNotifBackend,
         SQL_BASE,
         NOSQL_NOTIF_BASE,
+        NOSQL_BASE,
         DEMO_VERBS,
         DEMO_SENTENCES,
         DEMO_USERS,
@@ -217,6 +287,7 @@
         saveStoredList,
         appendDemoAudit,
         sanitizeUserSession,
+        trackLearningEvent,
         fetchDictionaryEntry
     };
 })();

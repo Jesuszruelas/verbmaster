@@ -31,12 +31,44 @@ function verifyJwt(req, res, next) {
     req.user = {
       id: parseInt(decoded.id, 10),
       role: roleClaim,
+      name: decoded.sub || decoded.name || 'Usuario',
+      email: decoded.email || '',
       raw: decoded,
     };
     return next();
   } catch (err) {
     return res.status(401).json({ message: 'Token JWT inválido o expirado.' });
   }
+}
+
+function optionalJwt(req, res, next) {
+  const secret = JWT_SECRET();
+  const authHeader = req.headers.authorization || '';
+  if (!secret || !authHeader.startsWith('Bearer ')) {
+    req.user = null;
+    return next();
+  }
+  const token = authHeader.slice(7).trim();
+  try {
+    const decoded = jwt.verify(token, secret, {
+      issuer: JWT_ISSUER(),
+      audience: JWT_AUDIENCE(),
+    });
+    const roleClaim =
+      decoded.role ||
+      decoded['http://schemas.microsoft.com/ws/2008/06/identity/claims/role'] ||
+      'User';
+    req.user = {
+      id: parseInt(decoded.id, 10),
+      role: roleClaim,
+      name: decoded.sub || decoded.name || 'Usuario',
+      email: decoded.email || '',
+      raw: decoded,
+    };
+  } catch {
+    req.user = null;
+  }
+  return next();
 }
 
 function verifyInternalKey(req, res, next) {
@@ -62,4 +94,4 @@ function verifyInternalOrAdmin(req, res, next) {
   });
 }
 
-module.exports = { verifyJwt, verifyInternalKey, verifyInternalOrAdmin };
+module.exports = { verifyJwt, optionalJwt, verifyInternalKey, verifyInternalOrAdmin };
