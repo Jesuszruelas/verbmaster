@@ -7095,6 +7095,24 @@ a,
 		min-height: 44px;
 	}
 
+	/* Keep mobile navbar visible above Dictionary sheet so tabs remain reachable */
+	#dictionaryModal.dict-modal-overlay {
+		z-index: 3400 !important;
+		align-items: flex-end !important;
+		justify-content: center !important;
+		padding: 12px 10px calc(78px + env(safe-area-inset-bottom)) !important;
+		box-sizing: border-box !important;
+	}
+
+	#dictionaryModal .dict-modal-content {
+		width: 100% !important;
+		max-width: 500px !important;
+		max-height: calc(88dvh - 84px - env(safe-area-inset-bottom)) !important;
+		border-radius: 24px !important;
+		padding: 18px 16px !important;
+		overflow-y: auto;
+	}
+
 	/* Mishi AI sheet sits cleanly above mobile tab bar */
 	.cat-ai-popover {
 		top: auto !important;

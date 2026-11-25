@@ -218,6 +218,27 @@ test.describe('VerbMaster Frontend E2E', () => {
       expect(navAnim.transition).toContain('transform');
       expect(navAnim.prefetchCount).toBeGreaterThanOrEqual(2);
 
+      // Opening Dictionary via mobile navbar keeps navbar visible above the modal and sits cleanly above it
+      await page.locator('#vmTabDictBtn').click();
+      await expect(page.locator('#dictionaryModal')).toBeVisible();
+      const dictAboveNav = await page.evaluate(() => {
+        const modal = document.getElementById('dictionaryModal');
+        const content = modal?.querySelector('.dict-modal-content');
+        const bar = document.getElementById('vmMobileTabBar');
+        const cRect = content?.getBoundingClientRect();
+        const bRect = bar?.getBoundingClientRect();
+        return {
+          modalZ: Number(getComputedStyle(modal).zIndex),
+          barZ: Number(getComputedStyle(bar).zIndex),
+          contentBottom: cRect ? cRect.bottom : 9999,
+          barTop: bRect ? bRect.top : 0,
+        };
+      });
+      expect(dictAboveNav.barZ).toBeGreaterThan(dictAboveNav.modalZ);
+      expect(dictAboveNav.contentBottom).toBeLessThanOrEqual(dictAboveNav.barTop + 2);
+      await page.locator('#vmTabHomeBtn').click();
+      await expect(page.locator('#dictionaryModal')).toBeHidden();
+
       // Navigate via navbar to Clips and Quizzes without getting stuck
       await page.locator('#vmTabClipsBtn').click();
       await page.waitForURL('**/pages/clips.html');

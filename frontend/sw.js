@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'verbmaster-pwa-v3-20261125x';
+const CACHE_VERSION = 'verbmaster-pwa-v3-20261125y';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -6,7 +6,7 @@ const SHELL_ASSETS = [
   '/assets/cat-mascot.svg',
   '/assets/icon-192.png',
   '/assets/icon-512.png',
-  '/src/css/main.css?v=20261125w',
+  '/src/css/main.css?v=20261125y',
   '/src/css/ios-dark-mode.css?v=20261125v',
   '/src/js/theme-init.js?v=20261125v',
   '/src/js/translations.js?v=20261125v',
@@ -17,7 +17,7 @@ const SHELL_ASSETS = [
   '/src/js/mai.js?v=20261125v',
   '/src/js/quiz.js?v=20261125v',
   '/src/js/clips.js?v=20261125w',
-  '/src/js/cat-assistant.js?v=20261125v',
+  '/src/js/cat-assistant.js?v=20261125y',
   '/src/js/profile.js?v=20261125v',
   '/src/js/auth.js?v=20261125v',
   '/pages/quizz.html',

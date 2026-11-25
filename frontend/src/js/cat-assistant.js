@@ -1124,6 +1124,10 @@
     document.getElementById('vmTabHomeBtn')?.addEventListener('click', (e) => {
       if (isHome) {
         e.preventDefault();
+        const dm = document.getElementById('dictionaryModal');
+        if (dm && dm.style.display !== 'none' && typeof window.closeDictionaryModal === 'function') {
+          window.closeDictionaryModal();
+        }
         positionTabIndicator(0, true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -1161,14 +1165,24 @@
 
     document.getElementById('vmTabDictBtn')?.addEventListener('click', () => {
       if (typeof window.openDictionaryModal === 'function') {
+        const dictModal = document.getElementById('dictionaryModal');
+        const isAlreadyOpen = dictModal && dictModal.style.display !== 'none' && dictModal.classList.contains('show');
+        barEl?.classList.remove('is-hidden');
+        if (isAlreadyOpen && typeof window.closeDictionaryModal === 'function') {
+          window.closeDictionaryModal();
+          positionTabIndicator(activeIdx, true);
+          return;
+        }
         positionTabIndicator(3, true);
         window.openDictionaryModal();
         const closeBtn = document.getElementById('closeDictModalBtn');
-        const dictModal = document.getElementById('dictionaryModal');
         const restoreHomeTab = () => positionTabIndicator(activeIdx, true);
         closeBtn?.addEventListener('click', restoreHomeTab, { once: true });
         dictModal?.addEventListener('click', (ev) => {
-          if (ev.target === dictModal) restoreHomeTab();
+          if (ev.target === dictModal) {
+            if (typeof window.closeDictionaryModal === 'function') window.closeDictionaryModal();
+            restoreHomeTab();
+          }
         }, { once: true });
       } else {
         navigateViaTab(3, `${homeHref}?open=dict`);
