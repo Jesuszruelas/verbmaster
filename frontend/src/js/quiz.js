@@ -1241,8 +1241,40 @@ function initDragAndDrop() {
         clearOverStates();
     }
 
-    // Touch Drag State (for iOS Safari & Android touch screens)
+    // Touch Drag State (for iOS Safari & Android touch screens) - GPU transform + cached hitboxes via rAF
     let touchState = null;
+
+    function hitTestDropTarget(x, y, dropRects) {
+        for (let i = 0; i < dropRects.length; i++) {
+            const entry = dropRects[i];
+            const r = entry.rect;
+            if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    function setHoverDropEl(nextEl) {
+        if (!touchState || touchState.hoverEl === nextEl) return;
+        if (touchState.hoverEl) touchState.hoverEl.classList.remove('over');
+        if (nextEl) nextEl.classList.add('over');
+        touchState.hoverEl = nextEl;
+    }
+
+    function flushTouchDragFrame() {
+        if (!touchState || !touchState.dragging) return;
+        touchState.rafId = 0;
+        const x = touchState.latestX;
+        const y = touchState.latestY;
+        if (touchState.ghost) {
+            const tx = x - touchState.offsetX;
+            const ty = y - touchState.offsetY;
+            touchState.ghost.style.transform = `translate3d(${tx}px, ${ty}px, 0) scale(1.06)`;
+        }
+        const hit = hitTestDropTarget(x, y, touchState.dropRects);
+        setHoverDropEl(hit ? hit.el : null);
+    }
 
     function onTouchStartItem(e) {
         if (isChecking) return;
@@ -1254,11 +1286,16 @@ function initDragAndDrop() {
             item,
             startX: touch.clientX,
             startY: touch.clientY,
+            latestX: touch.clientX,
+            latestY: touch.clientY,
             offsetX: touch.clientX - rect.left,
             offsetY: touch.clientY - rect.top,
             width: rect.width,
             dragging: false,
-            ghost: null
+            ghost: null,
+            rafId: 0,
+            hoverEl: null,
+            dropRects: []
         };
     }
 
@@ -1268,14 +1305,33 @@ function initDragAndDrop() {
         const dx = touch.clientX - touchState.startX;
         const dy = touch.clientY - touchState.startY;
 
-        if (!touchState.dragging && Math.hypot(dx, dy) > 8) {
+        if (!touchState.dragging && (dx * dx + dy * dy) > 36) {
             touchState.dragging = true;
             clearSelection();
+
+            const dropRects = [];
+            slots.forEach((slotEl) => {
+                const r = slotEl.getBoundingClientRect();
+                dropRects.push({
+                    type: 'slot',
+                    el: slotEl,
+                    rect: { left: r.left - 6, right: r.right + 6, top: r.top - 6, bottom: r.bottom + 6 }
+                });
+            });
+            const srcRect = source.getBoundingClientRect();
+            dropRects.push({
+                type: 'source',
+                el: source,
+                rect: { left: srcRect.left, right: srcRect.right, top: srcRect.top, bottom: srcRect.bottom }
+            });
+            touchState.dropRects = dropRects;
+
             const ghost = touchState.item.cloneNode(true);
             ghost.classList.add('drag-touch-ghost');
             ghost.style.width = `${touchState.width}px`;
-            ghost.style.left = `${touch.clientX - touchState.offsetX}px`;
-            ghost.style.top = `${touch.clientY - touchState.offsetY}px`;
+            const initTx = touch.clientX - touchState.offsetX;
+            const initTy = touch.clientY - touchState.offsetY;
+            ghost.style.transform = `translate3d(${initTx}px, ${initTy}px, 0) scale(1.06)`;
             document.body.appendChild(ghost);
             touchState.ghost = ghost;
             touchState.item.classList.add('dragging');
@@ -1284,16 +1340,11 @@ function initDragAndDrop() {
 
         if (touchState.dragging) {
             e.preventDefault();
-            if (touchState.ghost) {
-                touchState.ghost.style.left = `${touch.clientX - touchState.offsetX}px`;
-                touchState.ghost.style.top = `${touch.clientY - touchState.offsetY}px`;
+            touchState.latestX = touch.clientX;
+            touchState.latestY = touch.clientY;
+            if (!touchState.rafId) {
+                touchState.rafId = window.requestAnimationFrame(flushTouchDragFrame);
             }
-            clearOverStates();
-            const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
-            const targetSlot = elUnder?.closest?.('.drag-target-slot');
-            const targetSource = elUnder?.closest?.('#dragSource');
-            if (targetSlot) targetSlot.classList.add('over');
-            else if (targetSource) targetSource.classList.add('over');
         }
     }
 
@@ -1302,6 +1353,7 @@ function initDragAndDrop() {
         const st = touchState;
         touchState = null;
 
+        if (st.rafId) window.cancelAnimationFrame(st.rafId);
         if (st.ghost && st.ghost.parentNode) st.ghost.parentNode.removeChild(st.ghost);
         st.item.classList.remove('dragging');
         st.item.style.opacity = '1';
@@ -1309,17 +1361,15 @@ function initDragAndDrop() {
 
         if (!st.dragging) return;
 
-        suppressNextClickUntil = Date.now() + 350;
+        suppressNextClickUntil = Date.now() + 250;
         const touch = (e.changedTouches && e.changedTouches[0]) || null;
-        if (!touch) return;
+        const dropX = touch ? touch.clientX : st.latestX;
+        const dropY = touch ? touch.clientY : st.latestY;
+        const hit = hitTestDropTarget(dropX, dropY, st.dropRects);
 
-        const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
-        const targetSlot = elUnder?.closest?.('.drag-target-slot');
-        const targetSource = elUnder?.closest?.('#dragSource');
-
-        if (targetSlot) {
-            moveItemToSlot(st.item, targetSlot);
-        } else if (targetSource) {
+        if (hit && hit.type === 'slot') {
+            moveItemToSlot(st.item, hit.el);
+        } else if (hit && hit.type === 'source') {
             returnItemToSource(st.item);
         }
     }

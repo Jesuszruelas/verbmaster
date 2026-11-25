@@ -314,6 +314,56 @@ test.describe('VerbMaster Frontend E2E', () => {
     await expect(draggables).toHaveCount(4);
     await expect(slots).toHaveCount(4);
 
+    // Exercise smooth touch drag (translate3d ghost via rAF) on the first chip -> first slot
+    const dragCheck = await page.evaluate(async () => {
+      const chip = document.querySelector('#dragSource .draggable-item');
+      const slot = document.querySelector('#dropTarget .drag-target-slot');
+      if (!chip || !slot) return { ok: false, reason: 'missing elements' };
+      const cr = chip.getBoundingClientRect();
+      const sr = slot.getBoundingClientRect();
+      const mkTouch = (x, y, target) =>
+        new Touch({ identifier: 1, target, clientX: x, clientY: y, pageX: x, pageY: y, screenX: x, screenY: y });
+
+      chip.dispatchEvent(new TouchEvent('touchstart', {
+        bubbles: true, cancelable: true,
+        touches: [mkTouch(cr.left + cr.width / 2, cr.top + cr.height / 2, chip)]
+      }));
+      const midX = (cr.left + sr.left + sr.width / 2) / 2;
+      const midY = (cr.top + sr.top + sr.height / 2) / 2;
+      chip.dispatchEvent(new TouchEvent('touchmove', {
+        bubbles: true, cancelable: true,
+        touches: [mkTouch(midX, midY, chip)]
+      }));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const ghost = document.querySelector('.drag-touch-ghost');
+      const ghostStyle = ghost ? getComputedStyle(ghost) : null;
+      const usesTransform = Boolean(ghost && ghost.style.transform && ghost.style.transform.includes('translate3d'));
+      const noTransitionLag = ghostStyle ? ghostStyle.transitionDuration === '0s' : false;
+
+      const endX = sr.left + sr.width / 2;
+      const endY = sr.top + sr.height / 2;
+      chip.dispatchEvent(new TouchEvent('touchend', {
+        bubbles: true, cancelable: true,
+        changedTouches: [mkTouch(endX, endY, chip)]
+      }));
+      return {
+        ok: slot.dataset.filled === 'true',
+        usesTransform,
+        noTransitionLag,
+        ghostRemoved: !document.querySelector('.drag-touch-ghost')
+      };
+    });
+    expect(dragCheck.ok).toBe(true);
+    expect(dragCheck.usesTransform).toBe(true);
+    expect(dragCheck.noTransitionLag).toBe(true);
+    expect(dragCheck.ghostRemoved).toBe(true);
+
+    // Wait past post-touch click suppression, return dragged item (first tap selects, second returns), then tap-to-match all 4 slots
+    await page.waitForTimeout(280);
+    await slots.first().click();
+    await slots.first().click();
+    await expect(slots.first()).toHaveAttribute('data-filled', 'false');
+
     // Tap-to-match all 4 items into the 4 slots
     for (let i = 0; i < 4; i++) {
       await page.locator('#dragSource .draggable-item').first().click();
