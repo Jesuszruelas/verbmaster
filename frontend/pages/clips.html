@@ -7,11 +7,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Clips y Pronunciación - Verb Master</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261124r">
+  <link rel="stylesheet" href="../src/css/main.css?v=20261124s">
   <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261124j">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="../src/js/api-config.js?v=20261124j" charset="utf-8"></script>
+  <script src="../src/js/api-config.js?v=20261124s" charset="utf-8"></script>
 </head>
 <body>
   <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
@@ -24,6 +24,25 @@
 
     <div style="display:flex; align-items:center; gap:8px;">
       <span id="clipsProgressCount" class="glass-pill clips-progress-pill" style="font-size:12.5px; font-weight:600;">0 / 81</span>
+      <div class="header-notif-wrap" id="headerNotifWrap" style="display: none;">
+        <button type="button" id="notifBtn" onclick="toggleHeaderNotifDropdown(event)" class="glass-pill glass-pill-icon header-notif-btn"
+          style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; border: none; cursor: pointer;" title="Notificaciones">
+          <i class="fa-solid fa-bell"></i>
+          <span id="headerNotifBadge" class="header-notif-badge" style="display: none;">0</span>
+        </button>
+        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;" onclick="event.stopPropagation()">
+          <div class="hnd-header">
+            <span><i class="fa-solid fa-bell" style="color:#007AFF;"></i> Notificaciones</span>
+            <button type="button" class="hnd-mark-btn" onclick="markAllHeaderNotificationsRead()">Marcar leídas</button>
+          </div>
+          <div id="headerNotifList" class="hnd-list">
+            <div style="padding: 24px; text-align: center; font-size: 13px; color: #718096;">Cargando...</div>
+          </div>
+          <div class="hnd-footer">
+            <a href="profile.html?tab=notifications">Ver todas en Mi Perfil →</a>
+          </div>
+        </div>
+      </div>
       <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
         style="cursor:pointer; border:none; width:36px; height:36px; padding:0; justify-content:center; color:white;">
         <i class="fa-solid fa-moon"></i>

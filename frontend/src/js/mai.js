@@ -1031,6 +1031,7 @@ window.loadVerbAiCoach = async function (verbId) {
 // =========================================================
 // Header Notifications Popover (Index)
 // =========================================================
+window.__verbMasterMaiNotifs = true;
 let headerNotifItems = [];
 
 function normalizeHeaderNotif(n) {

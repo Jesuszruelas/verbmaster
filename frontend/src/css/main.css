@@ -6597,6 +6597,13 @@ a,
 		padding-top: env(safe-area-inset-top);
 	}
 
+	.nav-header-slim .glass-pill-icon {
+		width: 34px !important;
+		height: 34px !important;
+		padding: 0 !important;
+		justify-content: center;
+	}
+
 	#userNameDisplay {
 		max-width: 90px;
 		overflow: hidden;
@@ -6817,5 +6824,14 @@ a,
 
 	.clip-audio-actions button:last-child {
 		grid-column: 1 / -1;
+	}
+
+	.header-notif-dropdown {
+		position: fixed !important;
+		top: calc(58px + env(safe-area-inset-top)) !important;
+		left: 10px !important;
+		right: 10px !important;
+		width: auto !important;
+		max-width: none !important;
 	}
 }
