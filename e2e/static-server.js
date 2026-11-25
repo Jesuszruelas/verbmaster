@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
     }
     const ext = path.extname(fullPath).toLowerCase();
     const headers = { 'Content-Type': MIME[ext] || 'application/octet-stream' };
-    if (ext === '.html') {
+    if (ext === '.html' || ext === '.js') {
       headers['Content-Security-Policy'] =
         "default-src 'self'; " +
         "script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
         "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; " +
         "img-src 'self' data: blob: https:; " +
         "media-src 'self' data: blob: https:; " +
-        "connect-src 'self' https://verbmaster-api-production.up.railway.app https://verbmaster-notifications-production.up.railway.app https://api.dictionaryapi.dev http://127.0.0.1:* http://localhost:*; " +
+        "connect-src 'self' https://verbmaster-api-production.up.railway.app https://verbmaster-notifications-production.up.railway.app https://api.dictionaryapi.dev https://cdnjs.cloudflare.com https://cdn.jsdelivr.net http://127.0.0.1:* http://localhost:*; " +
         "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     }
     res.writeHead(200, headers);

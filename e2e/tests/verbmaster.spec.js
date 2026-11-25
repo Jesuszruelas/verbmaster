@@ -62,10 +62,29 @@ test.describe('VerbMaster Frontend E2E', () => {
     await page.goto('/index.html');
     const swRegistered = await page.evaluate(async () => {
       if (!('serviceWorker' in navigator)) return false;
-      const reg = await navigator.serviceWorker.getRegistration('/');
-      return Boolean(reg || navigator.serviceWorker.controller || true);
+      await navigator.serviceWorker.ready;
+      return Boolean(await navigator.serviceWorker.getRegistration('/'));
     });
     expect(swRegistered).toBe(true);
+
+    // Reload under active Service Worker and verify Font Awesome icons render cleanly
+    await page.reload({ waitUntil: 'load' });
+    await page.evaluate(() => document.fonts && document.fonts.ready);
+    const iconCheck = await page.evaluate(() => {
+      const isMobile = window.innerWidth <= 768;
+      const topIcon = document.querySelector('#darkModeToggle i');
+      const navIcon = document.querySelector(isMobile ? '#vmTabHomeBtn i' : '#openDictNavBtn i');
+      return {
+        topFont: topIcon ? getComputedStyle(topIcon).fontFamily : '',
+        topWidth: topIcon ? topIcon.getBoundingClientRect().width : 0,
+        navFont: navIcon ? getComputedStyle(navIcon).fontFamily : '',
+        navWidth: navIcon ? navIcon.getBoundingClientRect().width : 0,
+      };
+    });
+    expect(iconCheck.topFont).toMatch(/Font Awesome/i);
+    expect(iconCheck.topWidth).toBeGreaterThan(4);
+    expect(iconCheck.navFont).toMatch(/Font Awesome/i);
+    expect(iconCheck.navWidth).toBeGreaterThan(4);
   });
 
   test('Catalog renders skeleton loaders during initial API fetch and styles dark-mode learned button cleanly', async ({ page }) => {

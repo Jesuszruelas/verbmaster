@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'verbmaster-pwa-v3-20261125z';
+const CACHE_VERSION = 'verbmaster-pwa-v3-20261125aa';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -86,24 +86,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache static CDN icon fonts & Chart.js (Cache-First) for instant zero-blocking renders across tabs
-  if (url.origin === 'https://cdnjs.cloudflare.com' || url.origin === 'https://cdn.jsdelivr.net') {
-    event.respondWith(
-      caches.match(req).then((cached) => {
-        if (cached) return cached;
-        return fetch(req).then((res) => {
-          if (res && (res.ok || res.type === 'opaque')) {
-            const copy = res.clone();
-            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        });
-      }).catch(() => caches.match(req))
-    );
-    return;
-  }
-
-  // Only handle same-origin pages & static assets
+  // Only handle same-origin pages & static assets (let external CDN CSS/fonts use native HTTP cache & style-src/font-src CSP)
   if (url.origin !== self.location.origin) return;
 
   // HTML navigations: Stale-While-Revalidate for instant 0ms navbar transitions + background refresh
