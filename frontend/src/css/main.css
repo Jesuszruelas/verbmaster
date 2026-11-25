@@ -7198,3 +7198,72 @@ body.dark-mode .cat-auth-btn-cancel {
 		padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
 	}
 }
+
+/* ==========================================================================
+   MOBILE TOUCH DRAG-AND-DROP & TAP-TO-MATCH (QUIZZES ARRASTRAR)
+   ========================================================================== */
+.draggable-item {
+	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+.draggable-item.is-selected {
+	border-color: #007AFF !important;
+	box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.28), 0 8px 18px rgba(0, 122, 255, 0.22) !important;
+	transform: translateY(-2px);
+}
+
+.drag-touch-ghost {
+	position: fixed !important;
+	z-index: 9999 !important;
+	pointer-events: none !important;
+	margin: 0 !important;
+	opacity: 0.96 !important;
+	transform: scale(1.06) !important;
+	box-shadow: 0 14px 30px rgba(0, 122, 255, 0.34) !important;
+}
+
+.drag-target-slot.over {
+	border-color: #007AFF !important;
+	background: rgba(0, 122, 255, 0.14) !important;
+	color: #007AFF !important;
+	transform: scale(1.02);
+}
+
+@media (max-width: 576px) {
+	.drag-container {
+		gap: 8px !important;
+		margin: 14px 0 !important;
+	}
+
+	.draggable-item {
+		padding: 10px 15px !important;
+		font-size: 14px !important;
+		min-height: 40px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+	}
+
+	.drop-zone {
+		min-width: 0 !important;
+		width: 100% !important;
+		box-sizing: border-box;
+		padding: 12px !important;
+		gap: 8px !important;
+	}
+
+	.drop-item-pair {
+		flex-direction: column;
+		gap: 6px !important;
+		padding: 10px 12px !important;
+	}
+
+	.drag-target-slot {
+		width: 100% !important;
+		min-height: 44px !important;
+	}
+}

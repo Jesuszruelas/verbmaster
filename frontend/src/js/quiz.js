@@ -995,52 +995,225 @@ function updateHeartsUI() {
     });
 }
 
-// --- Drag and Drop Logic ---
+// --- Drag and Drop Logic (Desktop HTML5 + Mobile Touch Drag + Tap-to-Match) ---
 function initDragAndDrop() {
     const draggables = document.querySelectorAll('.draggable-item');
     const slots = document.querySelectorAll('.drag-target-slot');
     const source = document.getElementById('dragSource');
+    if (!source) return;
+
     let draggedItem = null;
+    let selectedItem = null;
+    let suppressNextClickUntil = 0;
+
+    function clearSelection() {
+        document.querySelectorAll('.draggable-item.is-selected').forEach(el => el.classList.remove('is-selected'));
+        selectedItem = null;
+    }
+
+    function clearOverStates() {
+        source.classList.remove('over');
+        slots.forEach(s => s.classList.remove('over'));
+    }
+
+    function returnItemToSource(item) {
+        if (!item || item.parentNode === source) return;
+        const oldSlot = item.parentNode;
+        if (oldSlot && oldSlot.classList.contains('drag-target-slot')) {
+            oldSlot.innerHTML = 'Suelte aquí';
+            oldSlot.dataset.filled = 'false';
+            delete oldSlot.dataset.filledId;
+            oldSlot.classList.remove('filled');
+        }
+        source.appendChild(item);
+        clearSelection();
+        checkAllSlotsFilled();
+    }
+
+    function moveItemToSlot(item, slot) {
+        if (!item || !slot) return;
+        const sourceContainer = item.parentNode;
+        if (sourceContainer === slot) {
+            clearSelection();
+            return;
+        }
+
+        // Case 1: Slot is already filled - SWAP
+        if (slot.dataset.filled === 'true' && slot.children[0]) {
+            const existingItem = slot.children[0];
+            if (sourceContainer === source) {
+                source.appendChild(existingItem);
+            } else if (sourceContainer && sourceContainer.classList.contains('drag-target-slot')) {
+                sourceContainer.innerHTML = '';
+                sourceContainer.appendChild(existingItem);
+                sourceContainer.dataset.filledId = existingItem.dataset.id;
+                sourceContainer.classList.add('filled');
+                sourceContainer.dataset.filled = 'true';
+            }
+        } else {
+            // Case 2: Slot is empty - MOVE
+            if (sourceContainer && sourceContainer !== source && sourceContainer.classList.contains('drag-target-slot')) {
+                sourceContainer.innerHTML = 'Suelte aquí';
+                sourceContainer.dataset.filled = 'false';
+                delete sourceContainer.dataset.filledId;
+                sourceContainer.classList.remove('filled');
+            }
+        }
+
+        slot.innerHTML = '';
+        slot.appendChild(item);
+        slot.dataset.filled = 'true';
+        slot.dataset.filledId = item.dataset.id;
+        slot.classList.add('filled');
+        clearSelection();
+        checkAllSlotsFilled();
+    }
 
     function handleDragStart(e) {
+        if (isChecking) return;
         draggedItem = e.target;
+        clearSelection();
         e.target.classList.add('dragging');
-        // Small delay to let the browser process the drag appearance
-        setTimeout(() => e.target.style.opacity = '0.5', 0);
+        setTimeout(() => { e.target.style.opacity = '0.5'; }, 0);
     }
 
     function handleDragEnd(e) {
         e.target.classList.remove('dragging');
         e.target.style.opacity = '1';
+        clearOverStates();
+    }
+
+    // Touch Drag State (for iOS Safari & Android touch screens)
+    let touchState = null;
+
+    function onTouchStartItem(e) {
+        if (isChecking) return;
+        if (!e.touches || e.touches.length !== 1) return;
+        const item = e.currentTarget;
+        const touch = e.touches[0];
+        const rect = item.getBoundingClientRect();
+        touchState = {
+            item,
+            startX: touch.clientX,
+            startY: touch.clientY,
+            offsetX: touch.clientX - rect.left,
+            offsetY: touch.clientY - rect.top,
+            width: rect.width,
+            dragging: false,
+            ghost: null
+        };
+    }
+
+    function onTouchMoveItem(e) {
+        if (!touchState || !e.touches || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        const dx = touch.clientX - touchState.startX;
+        const dy = touch.clientY - touchState.startY;
+
+        if (!touchState.dragging && Math.hypot(dx, dy) > 8) {
+            touchState.dragging = true;
+            clearSelection();
+            const ghost = touchState.item.cloneNode(true);
+            ghost.classList.add('drag-touch-ghost');
+            ghost.style.width = `${touchState.width}px`;
+            ghost.style.left = `${touch.clientX - touchState.offsetX}px`;
+            ghost.style.top = `${touch.clientY - touchState.offsetY}px`;
+            document.body.appendChild(ghost);
+            touchState.ghost = ghost;
+            touchState.item.classList.add('dragging');
+            touchState.item.style.opacity = '0.35';
+        }
+
+        if (touchState.dragging) {
+            e.preventDefault();
+            if (touchState.ghost) {
+                touchState.ghost.style.left = `${touch.clientX - touchState.offsetX}px`;
+                touchState.ghost.style.top = `${touch.clientY - touchState.offsetY}px`;
+            }
+            clearOverStates();
+            const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+            const targetSlot = elUnder?.closest?.('.drag-target-slot');
+            const targetSource = elUnder?.closest?.('#dragSource');
+            if (targetSlot) targetSlot.classList.add('over');
+            else if (targetSource) targetSource.classList.add('over');
+        }
+    }
+
+    function onTouchEndItem(e) {
+        if (!touchState) return;
+        const st = touchState;
+        touchState = null;
+
+        if (st.ghost && st.ghost.parentNode) st.ghost.parentNode.removeChild(st.ghost);
+        st.item.classList.remove('dragging');
+        st.item.style.opacity = '1';
+        clearOverStates();
+
+        if (!st.dragging) return;
+
+        suppressNextClickUntil = Date.now() + 350;
+        const touch = (e.changedTouches && e.changedTouches[0]) || null;
+        if (!touch) return;
+
+        const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+        const targetSlot = elUnder?.closest?.('.drag-target-slot');
+        const targetSource = elUnder?.closest?.('#dragSource');
+
+        if (targetSlot) {
+            moveItemToSlot(st.item, targetSlot);
+        } else if (targetSource) {
+            returnItemToSource(st.item);
+        }
     }
 
     draggables.forEach(item => {
         item.addEventListener('dragstart', handleDragStart);
         item.addEventListener('dragend', handleDragEnd);
+        item.addEventListener('touchstart', onTouchStartItem, { passive: true });
+        item.addEventListener('touchmove', onTouchMoveItem, { passive: false });
+        item.addEventListener('touchend', onTouchEndItem, { passive: true });
+        item.addEventListener('touchcancel', onTouchEndItem, { passive: true });
+
+        // Tap-to-select fallback (also works smoothly on mobile and accessibility)
+        item.addEventListener('click', (e) => {
+            if (isChecking || Date.now() < suppressNextClickUntil) return;
+            e.stopPropagation();
+
+            // If a verb is already selected and user taps another verb inside a slot, swap/move directly!
+            const parentSlot = item.parentNode?.classList?.contains('drag-target-slot') ? item.parentNode : null;
+            if (selectedItem && selectedItem !== item && parentSlot) {
+                moveItemToSlot(selectedItem, parentSlot);
+                return;
+            }
+            if (selectedItem === item) {
+                if (parentSlot) {
+                    returnItemToSource(item);
+                } else {
+                    clearSelection();
+                }
+                return;
+            }
+            clearSelection();
+            selectedItem = item;
+            item.classList.add('is-selected');
+        });
     });
 
-    // Make source a drop zone to return items
+    // Make source a drop/tap zone to return items
     source.addEventListener('dragover', (e) => {
         e.preventDefault();
         source.classList.add('over');
     });
-
-    source.addEventListener('dragleave', () => {
-        source.classList.remove('over');
-    });
-
+    source.addEventListener('dragleave', () => source.classList.remove('over'));
     source.addEventListener('drop', (e) => {
         e.preventDefault();
         source.classList.remove('over');
-        if (draggedItem && draggedItem.parentNode !== source) {
-            const oldSlot = draggedItem.parentNode;
-            oldSlot.innerHTML = 'Suelte aquí';
-            oldSlot.dataset.filled = 'false';
-            delete oldSlot.dataset.filledId;
-            oldSlot.classList.remove('filled');
-
-            source.appendChild(draggedItem);
-            checkAllSlotsFilled();
+        returnItemToSource(draggedItem);
+    });
+    source.addEventListener('click', () => {
+        if (isChecking || Date.now() < suppressNextClickUntil) return;
+        if (selectedItem && selectedItem.parentNode !== source) {
+            returnItemToSource(selectedItem);
         }
     });
 
@@ -1049,52 +1222,18 @@ function initDragAndDrop() {
             e.preventDefault();
             slot.classList.add('over');
         });
-
-        slot.addEventListener('dragleave', () => {
-            slot.classList.remove('over');
-        });
-
+        slot.addEventListener('dragleave', () => slot.classList.remove('over'));
         slot.addEventListener('drop', (e) => {
             e.preventDefault();
             slot.classList.remove('over');
-
-            if (draggedItem) {
-                const sourceContainer = draggedItem.parentNode;
-
-                // Case 1: Slot is already filled - SWAP
-                if (slot.dataset.filled === 'true') {
-                    const existingItem = slot.children[0];
-
-                    if (sourceContainer === source) {
-                        // Dragged from source to filled slot: return existing to source
-                        source.appendChild(existingItem);
-                    } else {
-                        // Dragged from Slot A to filled Slot B: swap elements
-                        sourceContainer.innerHTML = '';
-                        sourceContainer.appendChild(existingItem);
-                        sourceContainer.dataset.filledId = existingItem.dataset.id;
-                        sourceContainer.classList.add('filled');
-                        sourceContainer.dataset.filled = 'true';
-                    }
-                } else {
-                    // Case 2: Slot is empty - MOVE
-                    if (sourceContainer !== source) {
-                        // Clear the old slot
-                        sourceContainer.innerHTML = 'Suelte aquí';
-                        sourceContainer.dataset.filled = 'false';
-                        delete sourceContainer.dataset.filledId;
-                        sourceContainer.classList.remove('filled');
-                    }
-                }
-
-                // Update target slot
-                slot.innerHTML = '';
-                slot.appendChild(draggedItem);
-                slot.dataset.filled = 'true';
-                slot.dataset.filledId = draggedItem.dataset.id;
-                slot.classList.add('filled');
-
-                checkAllSlotsFilled();
+            moveItemToSlot(draggedItem, slot);
+        });
+        slot.addEventListener('click', () => {
+            if (isChecking || Date.now() < suppressNextClickUntil) return;
+            if (selectedItem) {
+                moveItemToSlot(selectedItem, slot);
+            } else if (slot.dataset.filled === 'true' && slot.children[0]) {
+                returnItemToSource(slot.children[0]);
             }
         });
     });
@@ -1117,7 +1256,9 @@ function checkArrastrarResult() {
     // Disable all draggability after checking
     document.querySelectorAll('.draggable-item').forEach(item => {
         item.draggable = false;
+        item.classList.remove('is-selected');
         item.style.cursor = 'default';
+        item.style.pointerEvents = 'none';
     });
     document.querySelectorAll('.drag-target-slot').forEach(slot => {
         slot.style.pointerEvents = 'none';
