@@ -1343,38 +1343,34 @@ async function saveQuizResult() {
     localStorage.setItem(historyKey, JSON.stringify(updatedHistory));
 
     // --- Compute streak from history (consecutive unique days, ending today OR yesterday) ---
-    // This algorithm correctly handles the case where the user hasn't done a quiz
-    // today but has an active streak from yesterday — the streak remains alive.
-    const uniqueDays = [...new Set(
-        updatedHistory.map(h => new Date(h.date).toDateString())
-    )].sort((a, b) => new Date(b) - new Date(a)); // newest first
+    // If the user missed a day, the streak resets to 0 (or 1 for today's newly completed quiz).
+    const dayTimestamps = updatedHistory
+        .map(h => new Date(h.date || h.Date))
+        .filter(d => !isNaN(d.getTime()))
+        .map(d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime());
+
+    const uniqueDays = [...new Set(dayTimestamps)].sort((a, b) => b - a); // newest first
 
     let streak = 0;
     const today = new Date();
-    const todayStr = today.toDateString();
-    const yesterday = new Date(today);
-    yesterday.setDate(today.getDate() - 1);
-    const yesterdayStr = yesterday.toDateString();
+    const todayTs = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+    const yesterdayTs = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1).getTime();
 
     if (uniqueDays.length > 0) {
-        const mostRecentDay = uniqueDays[0];
+        const mostRecentTs = uniqueDays[0];
 
-        // Streak is only valid if the most recent quiz was today or yesterday
-        if (mostRecentDay === todayStr || mostRecentDay === yesterdayStr) {
-            // Determine the starting reference date for counting backwards
-            const startDate = new Date(mostRecentDay);
+        if (mostRecentTs === todayTs || mostRecentTs === yesterdayTs) {
+            const startDate = new Date(mostRecentTs);
 
             for (let i = 0; i < uniqueDays.length; i++) {
-                const expected = new Date(startDate);
-                expected.setDate(startDate.getDate() - i);
-                if (uniqueDays[i] === expected.toDateString()) {
+                const expectedTs = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() - i).getTime();
+                if (uniqueDays[i] === expectedTs) {
                     streak++;
                 } else {
-                    break; // Gap found — streak ends
+                    break; // Gap found — streak resets
                 }
             }
         }
-        // If most recent quiz was 2+ days ago, streak = 0 (already initialized)
     }
 
     console.log(`Streak calculated from history: ${streak} day(s). Days with quizzes: [${uniqueDays.slice(0, 5).join(', ')}]`);

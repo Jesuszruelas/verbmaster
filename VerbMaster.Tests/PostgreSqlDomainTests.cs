@@ -116,5 +116,66 @@ namespace VerbMaster.Tests
             Assert.NotNull(found);
             Assert.Equal("Aprendido", found!.Status);
         }
+
+        [Fact]
+        public void StreakCalculator_ShouldResetToZero_WhenUserMissesYesterdayAndToday()
+        {
+            var today = new DateTime(2026, 11, 24, 15, 0, 0, DateTimeKind.Utc);
+            var dates = new[]
+            {
+                today.AddDays(-3),
+                today.AddDays(-2)
+            };
+
+            var streak = StreakCalculator.ComputeActiveStreak(dates, today);
+            Assert.Equal(0, streak);
+        }
+
+        [Fact]
+        public void StreakCalculator_ShouldCountConsecutiveDays_WhenMaintainedDaily()
+        {
+            var today = new DateTime(2026, 11, 24, 15, 0, 0, DateTimeKind.Utc);
+            var dates = new[]
+            {
+                today,
+                today.AddDays(-1),
+                today.AddDays(-2),
+                today.AddDays(-4)
+            };
+
+            var streak = StreakCalculator.ComputeActiveStreak(dates, today);
+            Assert.Equal(3, streak);
+        }
+
+        [Fact]
+        public async Task HistoryService_GetUserStreakAsync_ShouldResetExpiredUserStreakInDb()
+        {
+            using var context = CreateContext();
+            context.Users.Add(new User
+            {
+                Id = 20,
+                Name = "Racha Expirada",
+                Email = "expirada@verbmaster.com",
+                PasswordHash = "hash",
+                Role = "User",
+                Streak = 5
+            });
+            context.ExamHistory.Add(new ExamResult
+            {
+                UserId = 20,
+                Date = DateTime.UtcNow.AddDays(-3),
+                Type = "Formas Verbales",
+                Score = "8/10",
+                Status = "Aprobado"
+            });
+            await context.SaveChangesAsync();
+
+            var service = new HistoryService(context);
+            var activeStreak = await service.GetUserStreakAsync(20);
+
+            Assert.Equal(0, activeStreak);
+            var user = await context.Users.FindAsync(20);
+            Assert.Equal(0, user!.Streak);
+        }
     }
 }

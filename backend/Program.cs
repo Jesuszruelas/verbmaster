@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
@@ -609,6 +609,30 @@ namespace VerbMaster
             }
 
             context.SaveChanges();
+
+            // Reconciliar rachas expiradas en PostgreSQL con base en ExamHistory
+            var allUsers = context.Users.ToList();
+            var allExamDates = context.ExamHistory
+                .Select(e => new { e.UserId, e.Date })
+                .ToList()
+                .GroupBy(e => e.UserId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Date).ToList());
+
+            bool reconciled = false;
+            foreach (var u in allUsers)
+            {
+                var dates = allExamDates.TryGetValue(u.Id, out var list) ? list : Enumerable.Empty<DateTime>();
+                int activeStreak = VerbMaster.Services.StreakCalculator.ComputeActiveStreak(dates);
+                if (u.Streak != activeStreak)
+                {
+                    u.Streak = activeStreak;
+                    reconciled = true;
+                }
+            }
+            if (reconciled)
+            {
+                context.SaveChanges();
+            }
 
             // Seed initial MongoDB Atlas notifications for test users only if empty
             if (notifClient != null)

@@ -216,34 +216,16 @@ namespace VerbMaster.Services
         {
             var examDates = await _context.ExamHistory
                 .Where(h => h.UserId == userId)
-                .Select(h => h.Date.Date)
-                .Distinct()
-                .OrderByDescending(d => d)
+                .Select(h => h.Date)
                 .ToListAsync();
 
-            if (examDates.Count == 0) return 0;
+            var streak = StreakCalculator.ComputeActiveStreak(examDates);
 
-            var today = DateTime.UtcNow.Date;
-            var yesterday = today.AddDays(-1);
-            var mostRecentDay = examDates[0];
-
-            if (mostRecentDay != today && mostRecentDay != yesterday)
-                return 0;
-
-            int streak = 0;
-            var startDate = mostRecentDay;
-
-            for (int i = 0; i < examDates.Count; i++)
+            var user = await _context.Users.FindAsync(userId);
+            if (user != null && user.Streak != streak)
             {
-                var expected = startDate.AddDays(-i);
-                if (examDates[i] == expected)
-                {
-                    streak++;
-                }
-                else
-                {
-                    break;
-                }
+                user.Streak = streak;
+                await _context.SaveChangesAsync();
             }
 
             return streak;

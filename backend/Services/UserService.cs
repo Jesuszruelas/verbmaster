@@ -89,8 +89,28 @@ namespace VerbMaster.Services
 
             if (!isValid) return null;
 
+            var examDates = await _context.ExamHistory
+                .Where(h => h.UserId == user.Id)
+                .Select(h => h.Date)
+                .ToListAsync();
+
+            int previousStreak = user.Streak;
+            int activeStreak = StreakCalculator.ComputeActiveStreak(examDates);
+
+            user.Streak = activeStreak;
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
+
+            if (_notificationClient != null && previousStreak > 0 && activeStreak == 0)
+            {
+                await _notificationClient.NotifyAsync(
+                    user.Id,
+                    "racha",
+                    "Tu racha diaria se reinició",
+                    $"Pasaste un día sin practicar y tu racha de {previousStreak} día(s) volvió a 0. ¡Completa un quiz hoy para iniciar una nueva!",
+                    new { previousStreak, streakDays = 0 }
+                );
+            }
 
             return MapToResponse(user, GenerateToken(user));
         }
@@ -153,19 +173,29 @@ namespace VerbMaster.Services
             int previousStreak = user.Streak;
             user.ExamsTaken += examsTakenIncrement;
             if (verbsLearned > user.VerbsLearned) user.VerbsLearned = verbsLearned;
-            user.Streak = streak;
+
+            var examDates = await _context.ExamHistory
+                .Where(h => h.UserId == userId)
+                .Select(h => h.Date)
+                .ToListAsync();
+
+            int computedStreak = examDates.Count > 0
+                ? StreakCalculator.ComputeActiveStreak(examDates)
+                : (examsTakenIncrement > 0 ? Math.Max(0, streak) : 0);
+
+            user.Streak = computedStreak;
             user.LastActivity = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 
-            if (_notificationClient != null && streak > previousStreak && streak > 0)
+            if (_notificationClient != null && computedStreak > previousStreak && computedStreak > 0)
             {
                 await _notificationClient.NotifyAsync(
                     user.Id,
                     "racha",
-                    $"¡Racha de {streak} día(s) activa!",
+                    $"¡Racha de {computedStreak} día(s) activa!",
                     "Mantienes tu constancia diaria en VerbMaster. ¡Sigue practicando hoy!",
-                    new { streakDays = streak }
+                    new { streakDays = computedStreak }
                 );
             }
 
@@ -174,7 +204,22 @@ namespace VerbMaster.Services
 
         public async Task<User?> GetUserByIdAsync(int id)
         {
-            return await _context.Users.FindAsync(id);
+            var user = await _context.Users.FindAsync(id);
+            if (user == null) return null;
+
+            var examDates = await _context.ExamHistory
+                .Where(h => h.UserId == id)
+                .Select(h => h.Date)
+                .ToListAsync();
+
+            int activeStreak = StreakCalculator.ComputeActiveStreak(examDates);
+            if (user.Streak != activeStreak)
+            {
+                user.Streak = activeStreak;
+                await _context.SaveChangesAsync();
+            }
+
+            return user;
         }
 
         private string GenerateToken(User user) =>

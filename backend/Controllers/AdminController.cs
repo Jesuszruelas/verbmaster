@@ -67,21 +67,45 @@ namespace VerbMaster.Controllers
                 query = query.Where(u => u.Role == role);
             }
 
-            var users = await query
+            var rawUsers = await query
                 .OrderBy(u => u.Id)
-                .Select(u => new
-                {
-                    u.Id,
-                    u.Name,
-                    u.Email,
-                    u.Role,
-                    u.SchoolRole,
-                    u.VerbsLearned,
-                    u.Streak,
-                    u.ExamsTaken,
-                    u.DarkMode
-                })
                 .ToListAsync();
+
+            var userIds = rawUsers.Select(u => u.Id).ToList();
+            var datesByUser = await _context.ExamHistory
+                .Where(h => userIds.Contains(h.UserId))
+                .Select(h => new { h.UserId, h.Date })
+                .ToListAsync();
+
+            var lookup = datesByUser.GroupBy(x => x.UserId).ToDictionary(g => g.Key, g => g.Select(x => x.Date).ToList());
+            bool anyStreakUpdated = false;
+            foreach (var u in rawUsers)
+            {
+                var dates = lookup.TryGetValue(u.Id, out var list) ? list : Enumerable.Empty<DateTime>();
+                int activeStreak = VerbMaster.Services.StreakCalculator.ComputeActiveStreak(dates);
+                if (u.Streak != activeStreak)
+                {
+                    u.Streak = activeStreak;
+                    anyStreakUpdated = true;
+                }
+            }
+            if (anyStreakUpdated)
+            {
+                await _context.SaveChangesAsync();
+            }
+
+            var users = rawUsers.Select(u => new
+            {
+                u.Id,
+                u.Name,
+                u.Email,
+                u.Role,
+                u.SchoolRole,
+                u.VerbsLearned,
+                u.Streak,
+                u.ExamsTaken,
+                u.DarkMode
+            }).ToList();
 
             return Ok(users);
         }

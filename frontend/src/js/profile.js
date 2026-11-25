@@ -1,5 +1,41 @@
 const API_URL = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
 
+function computeStreakFromHistory(historyItems) {
+    if (!Array.isArray(historyItems) || historyItems.length === 0) return 0;
+
+    const dayDates = historyItems
+        .map(h => new Date(h.date || h.Date))
+        .filter(d => !isNaN(d.getTime()))
+        .map(d => new Date(d.getFullYear(), d.getMonth(), d.getDate()));
+
+    if (dayDates.length === 0) return 0;
+
+    const uniqueTimestamps = [...new Set(dayDates.map(d => d.getTime()))].sort((a, b) => b - a);
+
+    const now = new Date();
+    const todayTs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const yesterdayTs = yesterday.getTime();
+
+    const mostRecentTs = uniqueTimestamps[0];
+    // Si no se mantuvo la racha ni hoy ni ayer, se reinicia a 0
+    if (mostRecentTs !== todayTs && mostRecentTs !== yesterdayTs) {
+        return 0;
+    }
+
+    let streak = 0;
+    const startDate = new Date(mostRecentTs);
+    for (let i = 0; i < uniqueTimestamps.length; i++) {
+        const expectedTs = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() - i).getTime();
+        if (uniqueTimestamps[i] === expectedTs) {
+            streak++;
+        } else {
+            break;
+        }
+    }
+    return streak;
+}
+
 function getAuthUser() {
     const userStr = localStorage.getItem('verbmaster_user');
     if (!userStr) return null;
@@ -96,41 +132,15 @@ function initProfile(user) {
     // This ensures the streak doesn't reset to 0 just because you haven't done a quiz yet today
     if (statsStreak) {
         const historyKey = `quizHistory_${user.Id || user.id}`;
-        const quizHistory = JSON.parse(localStorage.getItem(historyKey)) || [];
-        let computedStreak = 0;
-        if (quizHistory.length > 0) {
-            const uniqueDays = [...new Set(
-                quizHistory.map(h => new Date(h.date).toDateString())
-            )].sort((a, b) => new Date(b) - new Date(a));
-            
-            const now = new Date();
-            const todayStr = now.toDateString();
-            const yesterday = new Date(now);
-            yesterday.setDate(now.getDate() - 1);
-            const yesterdayStr = yesterday.toDateString();
-
-            if (uniqueDays.length > 0) {
-                const mostRecentDay = uniqueDays[0];
-
-                // Streak is valid only if the most recent quiz was today or yesterday
-                if (mostRecentDay === todayStr || mostRecentDay === yesterdayStr) {
-                    const startDate = new Date(mostRecentDay);
-
-                    for (let i = 0; i < uniqueDays.length; i++) {
-                        const expected = new Date(startDate);
-                        expected.setDate(startDate.getDate() - i);
-                        if (uniqueDays[i] === expected.toDateString()) {
-                            computedStreak++;
-                        } else {
-                            break;
-                        }
-                    }
-                }
-                // If most recent quiz was 2+ days ago, computedStreak stays 0
-            }
+        const rawHistory = localStorage.getItem(historyKey);
+        if (rawHistory !== null) {
+            let parsedHistory = [];
+            try { parsedHistory = JSON.parse(rawHistory) || []; } catch { parsedHistory = []; }
+            const computedStreak = computeStreakFromHistory(parsedHistory);
+            statsStreak.textContent = computedStreak;
+        } else {
+            statsStreak.textContent = user.Streak || user.streak || 0;
         }
-        // Use computed streak, fallback to backend value, then 0
-        statsStreak.textContent = computedStreak || user.Streak || user.streak || 0;
     }
 
     // Role handling — check both DB role and School role
@@ -542,36 +552,37 @@ async function loadExamHistory() {
         history = JSON.parse(localStorage.getItem(`quizHistory_${user.Id || user.id}`)) || [];
     }
 
-    // Re-compute streak after merging histories (most accurate data available)
+    // Re-compute streak after merging histories and sync reset to DB if expired
     const statsStreakEl = document.getElementById('statsStreak');
-    if (statsStreakEl && history.length > 0) {
-        const uniqueDays = [...new Set(
-            history.map(h => new Date(h.date || h.Date).toDateString())
-        )].sort((a, b) => new Date(b) - new Date(a));
-
-        let mergedStreak = 0;
-        const now = new Date();
-        const todayStr = now.toDateString();
-        const yesterday = new Date(now);
-        yesterday.setDate(now.getDate() - 1);
-        const yesterdayStr = yesterday.toDateString();
-
-        if (uniqueDays.length > 0) {
-            const mostRecentDay = uniqueDays[0];
-            if (mostRecentDay === todayStr || mostRecentDay === yesterdayStr) {
-                const startDate = new Date(mostRecentDay);
-                for (let i = 0; i < uniqueDays.length; i++) {
-                    const expected = new Date(startDate);
-                    expected.setDate(startDate.getDate() - i);
-                    if (uniqueDays[i] === expected.toDateString()) {
-                        mergedStreak++;
-                    } else {
-                        break;
-                    }
-                }
-            }
-        }
+    const mergedStreak = computeStreakFromHistory(history);
+    if (statsStreakEl) {
         statsStreakEl.textContent = mergedStreak;
+    }
+
+    const storedStreak = Number(user.Streak ?? user.streak ?? 0);
+    if (storedStreak !== mergedStreak) {
+        user.Streak = mergedStreak;
+        user.streak = mergedStreak;
+        try {
+            localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(user))));
+        } catch { }
+
+        const token = user.Token || user.token || '';
+        if ((!cfg || cfg.shouldTryBackend) && token && token !== 'demo-jwt-token') {
+            fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/Auth/update-stats`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    Id: user.Id || user.id,
+                    VerbsLearned: user.VerbsLearned || user.verbsLearned || 0,
+                    ExamsTakenIncrement: 0,
+                    Streak: mergedStreak
+                })
+            }).catch(() => { });
+        }
     }
 
     if (history.length === 0) {
