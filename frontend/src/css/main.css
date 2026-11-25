@@ -5928,6 +5928,31 @@ body.dark-mode .cat-input {
 	navigation: auto;
 }
 
+::view-transition-old(root) {
+	animation: vmPageOut 0.14s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+::view-transition-new(root) {
+	animation: vmPageIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes vmPageOut {
+	from { opacity: 1; }
+	to { opacity: 0.72; }
+}
+
+@keyframes vmPageIn {
+	from { opacity: 0.72; }
+	to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-old(root),
+	::view-transition-new(root) {
+		animation: none !important;
+	}
+}
+
 .animate-in {
 	animation: fadeInUp 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -6641,14 +6666,16 @@ a,
 		right: 12px;
 		bottom: calc(10px + env(safe-area-inset-bottom));
 		z-index: 3500;
+		view-transition-name: vm-tabbar;
 		transform: translate3d(0, 0, 0);
 		opacity: 1;
 		will-change: transform, opacity;
-		transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+		transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
 		pointer-events: auto;
 		touch-action: manipulation;
+		overflow: hidden;
 		border-radius: 999px;
-		background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(244, 247, 252, 0.74));
+		background: linear-gradient(180deg, rgba(255, 255, 255, 0.84), rgba(244, 247, 252, 0.78));
 		backdrop-filter: blur(26px) saturate(190%);
 		-webkit-backdrop-filter: blur(26px) saturate(190%);
 		border: 1px solid rgba(255, 255, 255, 0.86);
@@ -6658,7 +6685,7 @@ a,
 	}
 
 	body.dark-mode .vm-mobile-tabbar {
-		background: linear-gradient(180deg, rgba(32, 36, 48, 0.72), rgba(18, 22, 32, 0.78));
+		background: linear-gradient(180deg, rgba(32, 36, 48, 0.76), rgba(18, 22, 32, 0.82));
 		border: 1px solid rgba(255, 255, 255, 0.18);
 		box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.22);
 	}
@@ -6669,7 +6696,40 @@ a,
 		pointer-events: none;
 	}
 
+	.vm-tab-indicator {
+		position: absolute;
+		top: 5px;
+		bottom: 5px;
+		left: 0;
+		width: 0;
+		border-radius: 999px;
+		background: rgba(0, 122, 255, 0.16);
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 3px 12px rgba(0, 122, 255, 0.14);
+		transform: translate3d(0, 0, 0);
+		transition: transform 0.34s cubic-bezier(0.22, 1.16, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+		will-change: transform, width;
+		pointer-events: none;
+		z-index: 0;
+		opacity: 0;
+		view-transition-name: vm-tab-indicator;
+	}
+
+	.vm-tab-indicator.is-ready {
+		opacity: 1;
+	}
+
+	.vm-tab-indicator.no-anim {
+		transition: none !important;
+	}
+
+	body.dark-mode .vm-tab-indicator {
+		background: rgba(255, 255, 255, 0.17);
+		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.28);
+	}
+
 	.vm-tab-item {
+		position: relative;
+		z-index: 1;
 		appearance: none;
 		border: none;
 		background: transparent;
@@ -6692,7 +6752,7 @@ a,
 		touch-action: manipulation;
 		-webkit-user-select: none;
 		user-select: none;
-		transition: transform 0.14s ease, color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+		transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
 	}
 
 	.vm-tab-item span {
@@ -6704,17 +6764,27 @@ a,
 
 	.vm-tab-item i {
 		font-size: 17px;
+		transition: transform 0.26s cubic-bezier(0.22, 1.25, 0.36, 1);
 	}
 
 	.vm-tab-item:active {
-		transform: scale(0.93);
+		transform: scale(0.92);
 	}
 
 	.vm-tab-item.is-active {
 		color: #007AFF;
+		background: transparent;
+		box-shadow: none;
+		font-weight: 700;
+	}
+
+	.vm-tab-item.is-active i {
+		transform: translateY(-1px) scale(1.08);
+	}
+
+	.vm-mobile-tabbar:not(.has-indicator) .vm-tab-item.is-active {
 		background: rgba(0, 122, 255, 0.14);
 		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);
-		font-weight: 700;
 	}
 
 	body.dark-mode .vm-tab-item {
@@ -6723,6 +6793,11 @@ a,
 
 	body.dark-mode .vm-tab-item.is-active {
 		color: #FFFFFF;
+		background: transparent;
+		box-shadow: none;
+	}
+
+	body.dark-mode .vm-mobile-tabbar:not(.has-indicator) .vm-tab-item.is-active {
 		background: rgba(255, 255, 255, 0.16);
 		box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 14px rgba(0, 0, 0, 0.22);
 	}

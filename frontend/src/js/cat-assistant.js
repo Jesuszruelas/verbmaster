@@ -928,6 +928,31 @@
     });
   }
 
+  const prefetchedDocUrls = new Set();
+  const TAB_PREV_KEY = 'vm_nav_prev_tab';
+  const TAB_PREV_TS_KEY = 'vm_nav_prev_ts';
+
+  function prefetchDocUrl(rawUrl) {
+    if (!rawUrl || typeof document === 'undefined') return;
+    try {
+      if (navigator.connection && navigator.connection.saveData) return;
+      const absUrl = new URL(rawUrl, window.location.href).href;
+      if (new URL(absUrl).origin !== window.location.origin) return;
+      if (prefetchedDocUrls.has(absUrl)) return;
+      prefetchedDocUrls.add(absUrl);
+
+      if (document.head) {
+        const link = document.createElement('link');
+        link.rel = 'prefetch';
+        link.as = 'document';
+        link.href = absUrl;
+        document.head.appendChild(link);
+      }
+
+      fetch(absUrl, { credentials: 'same-origin' }).catch(() => {});
+    } catch {}
+  }
+
   function mountMobileTabBar() {
     const existing = document.getElementById('vmMobileTabBar');
     if (existing) existing.remove();
@@ -946,25 +971,28 @@
     const isProfile = path.includes('profile') || path.includes('admin');
     const isHome = !isClips && !isQuiz && !isProfile && (path.endsWith('/') || path.endsWith('index.html') || !inPages);
 
+    const activeIdx = isHome ? 0 : isClips ? 1 : isQuiz ? 2 : isProfile ? 4 : 0;
+
     const barHtml = `
-      <nav id="vmMobileTabBar" class="vm-mobile-tabbar" aria-label="Navegación rápida">
-        <a href="${homeHref}" id="vmTabHomeBtn" class="vm-tab-item ${isHome ? 'is-active' : ''}">
+      <nav id="vmMobileTabBar" class="vm-mobile-tabbar has-indicator" aria-label="Navegación rápida">
+        <span class="vm-tab-indicator" id="vmTabIndicator" aria-hidden="true"></span>
+        <a href="${homeHref}" id="vmTabHomeBtn" data-tab-idx="0" class="vm-tab-item ${activeIdx === 0 ? 'is-active' : ''}">
           <i class="fa-solid fa-book-open"></i>
           <span>Verbos</span>
         </a>
-        <a href="${clipsHref}" id="vmTabClipsBtn" class="vm-tab-item ${isClips ? 'is-active' : ''}">
+        <a href="${clipsHref}" id="vmTabClipsBtn" data-tab-idx="1" class="vm-tab-item ${activeIdx === 1 ? 'is-active' : ''}">
           <i class="fa-solid fa-film"></i>
           <span>Clips</span>
         </a>
-        <button type="button" id="vmTabQuizBtn" class="vm-tab-item ${isQuiz ? 'is-active' : ''}">
+        <button type="button" id="vmTabQuizBtn" data-tab-idx="2" class="vm-tab-item ${activeIdx === 2 ? 'is-active' : ''}">
           <i class="fa-solid fa-circle-question"></i>
           <span>Quizzes</span>
         </button>
-        <button type="button" id="vmTabDictBtn" class="vm-tab-item">
+        <button type="button" id="vmTabDictBtn" data-tab-idx="3" class="vm-tab-item">
           <i class="fa-solid fa-book"></i>
           <span>Diccionario</span>
         </button>
-        <a href="${user ? profileHref : loginHref}" id="vmTabProfileBtn" class="vm-tab-item ${isProfile ? 'is-active' : ''}">
+        <a href="${user ? profileHref : loginHref}" id="vmTabProfileBtn" data-tab-idx="4" class="vm-tab-item ${activeIdx === 4 ? 'is-active' : ''}">
           <i class="fa-solid fa-user"></i>
           <span>${user ? 'Perfil' : 'Entrar'}</span>
         </a>
@@ -973,22 +1001,153 @@
     document.body.insertAdjacentHTML('beforeend', barHtml);
     document.body.classList.add('vm-has-tabbar');
 
+    const barEl = document.getElementById('vmMobileTabBar');
+    const indicatorEl = document.getElementById('vmTabIndicator');
+    const tabEls = barEl ? Array.from(barEl.querySelectorAll('.vm-tab-item')) : [];
+    let currentTabIdx = activeIdx;
+    let navTimer = null;
+
+    function positionTabIndicator(idx, animate) {
+      const target = tabEls[idx];
+      if (!barEl || !indicatorEl || !target) return false;
+      const w = target.offsetWidth;
+      const x = target.offsetLeft;
+      if (w <= 0) return false;
+
+      tabEls.forEach((el, i) => el.classList.toggle('is-active', i === idx));
+      currentTabIdx = idx;
+
+      if (!animate) indicatorEl.classList.add('no-anim');
+      else indicatorEl.classList.remove('no-anim');
+
+      indicatorEl.style.width = `${w}px`;
+      indicatorEl.style.transform = `translate3d(${x}px, 0, 0)`;
+      indicatorEl.classList.add('is-ready');
+
+      if (!animate) {
+        void indicatorEl.offsetWidth;
+        indicatorEl.classList.remove('no-anim');
+      }
+      return true;
+    }
+
+    // Animate indicator smoothly from previous page's tab if coming from a tab transition
+    let prevIdx = null;
+    try {
+      const storedIdx = sessionStorage.getItem(TAB_PREV_KEY);
+      const storedTs = Number(sessionStorage.getItem(TAB_PREV_TS_KEY) || 0);
+      sessionStorage.removeItem(TAB_PREV_KEY);
+      sessionStorage.removeItem(TAB_PREV_TS_KEY);
+      if (storedIdx !== null && storedIdx !== '' && Date.now() - storedTs < 4500) {
+        const parsed = Number(storedIdx);
+        if (Number.isInteger(parsed) && parsed >= 0 && parsed < tabEls.length && parsed !== activeIdx) {
+          prevIdx = parsed;
+        }
+      }
+    } catch {}
+
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prevIdx !== null && !reduceMotion && positionTabIndicator(prevIdx, false)) {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => positionTabIndicator(activeIdx, true));
+      });
+    } else {
+      window.requestAnimationFrame(() => positionTabIndicator(activeIdx, false));
+    }
+
+    if (!window.__vmTabIndicatorResizeBound) {
+      window.__vmTabIndicatorResizeBound = true;
+      window.addEventListener('resize', () => {
+        const b = document.getElementById('vmMobileTabBar');
+        const ind = document.getElementById('vmTabIndicator');
+        const act = b?.querySelector('.vm-tab-item.is-active');
+        if (!ind || !act || act.offsetWidth <= 0) return;
+        ind.classList.add('no-anim');
+        ind.style.width = `${act.offsetWidth}px`;
+        ind.style.transform = `translate3d(${act.offsetLeft}px, 0, 0)`;
+        void ind.offsetWidth;
+        ind.classList.remove('no-anim');
+      }, { passive: true });
+    }
+
+    function navigateViaTab(targetIdx, href) {
+      prefetchDocUrl(href);
+      try {
+        sessionStorage.setItem(TAB_PREV_KEY, String(currentTabIdx));
+        sessionStorage.setItem(TAB_PREV_TS_KEY, String(Date.now()));
+      } catch {}
+      positionTabIndicator(targetIdx, true);
+      if (navTimer) clearTimeout(navTimer);
+      if (reduceMotion) {
+        window.location.href = href;
+        return;
+      }
+      navTimer = setTimeout(() => {
+        window.location.href = href;
+      }, 95);
+    }
+
+    // Warm up destination HTML documents on pointerdown/touchstart for instant click navigation
+    const quizDest = Boolean(localStorage.getItem('verbmaster_user')) ? quizHref : loginHref;
+    const profileDest = user ? profileHref : loginHref;
+    const warmTargets = [
+      ['vmTabHomeBtn', homeHref],
+      ['vmTabClipsBtn', clipsHref],
+      ['vmTabQuizBtn', quizDest],
+      ['vmTabProfileBtn', profileDest],
+    ];
+    warmTargets.forEach(([id, dest]) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const warm = () => prefetchDocUrl(dest);
+      btn.addEventListener('touchstart', warm, { passive: true, once: true });
+      btn.addEventListener('pointerdown', warm, { passive: true, once: true });
+      btn.addEventListener('mouseenter', warm, { passive: true, once: true });
+    });
+
+    // Also warm desktop header navigation links on hover/touch
+    document.querySelectorAll('.header-buttons a[href], .nav-header-slim a[href]').forEach((a) => {
+      const href = a.getAttribute('href');
+      if (!href || href === '#') return;
+      const warm = () => prefetchDocUrl(href);
+      a.addEventListener('touchstart', warm, { passive: true, once: true });
+      a.addEventListener('pointerdown', warm, { passive: true, once: true });
+      a.addEventListener('mouseenter', warm, { passive: true, once: true });
+    });
+
+    // Background idle prefetch for navbar routes so switching tabs hits local cache at 0ms
+    const scheduleIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 350));
+    scheduleIdle(() => {
+      [homeHref, clipsHref, quizDest, profileDest].forEach((u) => prefetchDocUrl(u));
+    });
+
     document.getElementById('vmTabHomeBtn')?.addEventListener('click', (e) => {
       if (isHome) {
         e.preventDefault();
+        positionTabIndicator(0, true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      navigateViaTab(0, homeHref);
     });
 
     document.getElementById('vmTabClipsBtn')?.addEventListener('click', (e) => {
       if (isClips) {
         e.preventDefault();
+        positionTabIndicator(1, true);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
       }
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      navigateViaTab(1, clipsHref);
     });
 
     document.getElementById('vmTabQuizBtn')?.addEventListener('click', () => {
       if (isQuiz) {
+        positionTabIndicator(2, true);
         const quizMenu = document.getElementById('quizMenu');
         if (quizMenu && quizMenu.classList.contains('hidden') && typeof window.showMainMenu === 'function') {
           window.showMainMenu();
@@ -997,15 +1156,35 @@
         return;
       }
       const hasUser = Boolean(localStorage.getItem('verbmaster_user'));
-      window.location.href = hasUser ? quizHref : loginHref;
+      navigateViaTab(2, hasUser ? quizHref : loginHref);
     });
 
     document.getElementById('vmTabDictBtn')?.addEventListener('click', () => {
       if (typeof window.openDictionaryModal === 'function') {
+        positionTabIndicator(3, true);
         window.openDictionaryModal();
+        const closeBtn = document.getElementById('closeDictModalBtn');
+        const dictModal = document.getElementById('dictionaryModal');
+        const restoreHomeTab = () => positionTabIndicator(activeIdx, true);
+        closeBtn?.addEventListener('click', restoreHomeTab, { once: true });
+        dictModal?.addEventListener('click', (ev) => {
+          if (ev.target === dictModal) restoreHomeTab();
+        }, { once: true });
       } else {
-        window.location.href = `${homeHref}?open=dict`;
+        navigateViaTab(3, `${homeHref}?open=dict`);
       }
+    });
+
+    document.getElementById('vmTabProfileBtn')?.addEventListener('click', (e) => {
+      if (isProfile) {
+        e.preventDefault();
+        positionTabIndicator(4, true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      navigateViaTab(4, profileDest);
     });
 
     if (!window.__vmTabBarScrollBound) {

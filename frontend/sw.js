@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'verbmaster-pwa-v3-20261125u';
+const CACHE_VERSION = 'verbmaster-pwa-v3-20261125v';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -6,20 +6,20 @@ const SHELL_ASSETS = [
   '/assets/cat-mascot.svg',
   '/assets/icon-192.png',
   '/assets/icon-512.png',
-  '/src/css/main.css',
-  '/src/css/ios-dark-mode.css',
-  '/src/js/theme-init.js',
-  '/src/js/translations.js',
-  '/src/js/api-config.js',
-  '/src/js/index-page.js',
-  '/src/js/quiz-page.js',
-  '/src/js/pages-common.js',
-  '/src/js/mai.js',
-  '/src/js/quiz.js',
-  '/src/js/clips.js',
-  '/src/js/cat-assistant.js',
-  '/src/js/profile.js',
-  '/src/js/auth.js',
+  '/src/css/main.css?v=20261125v',
+  '/src/css/ios-dark-mode.css?v=20261125v',
+  '/src/js/theme-init.js?v=20261125v',
+  '/src/js/translations.js?v=20261125v',
+  '/src/js/api-config.js?v=20261125v',
+  '/src/js/index-page.js?v=20261125v',
+  '/src/js/quiz-page.js?v=20261125v',
+  '/src/js/pages-common.js?v=20261125v',
+  '/src/js/mai.js?v=20261125v',
+  '/src/js/quiz.js?v=20261125v',
+  '/src/js/clips.js?v=20261125v',
+  '/src/js/cat-assistant.js?v=20261125v',
+  '/src/js/profile.js?v=20261125v',
+  '/src/js/auth.js?v=20261125v',
   '/pages/quizz.html',
   '/pages/clips.html',
   '/pages/profile.html',
@@ -86,21 +86,41 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Only handle same-origin pages & static assets
-  if (url.origin !== self.location.origin) return;
-
-  // HTML navigations: Network-first with cached offline fallback
-  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/') {
+  // Cache static CDN icon fonts & Chart.js (Cache-First) for instant zero-blocking renders across tabs
+  if (url.origin === 'https://cdnjs.cloudflare.com' || url.origin === 'https://cdn.jsdelivr.net') {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && (res.ok || res.type === 'opaque')) {
             const copy = res.clone();
             caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
           }
           return res;
-        })
-        .catch(async () => (await caches.match(req)) || (await caches.match('/index.html')))
+        });
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Only handle same-origin pages & static assets
+  if (url.origin !== self.location.origin) return;
+
+  // HTML navigations: Stale-While-Revalidate for instant 0ms navbar transitions + background refresh
+  if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/') {
+    event.respondWith(
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
+        const networkFetch = fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
+            }
+            return res;
+          })
+          .catch(async () => cached || (await caches.match('/index.html')));
+        return cached || networkFetch;
+      })
     );
     return;
   }

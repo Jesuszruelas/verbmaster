@@ -203,10 +203,26 @@ test.describe('VerbMaster Frontend E2E', () => {
       await expect(page.locator('#vmMobileTabBar')).not.toHaveClass(/is-hidden/);
       await page.evaluate(() => window.scrollTo(0, 0));
 
+      // Verify sliding navbar indicator and idle document prefetch links
+      await expect(page.locator('#vmTabIndicator')).toHaveClass(/is-ready/);
+      const navAnim = await page.evaluate(() => {
+        const ind = document.getElementById('vmTabIndicator');
+        const st = ind ? getComputedStyle(ind) : null;
+        return {
+          width: ind ? ind.getBoundingClientRect().width : 0,
+          transition: st ? st.transitionProperty : '',
+          prefetchCount: document.querySelectorAll('link[rel="prefetch"][as="document"]').length,
+        };
+      });
+      expect(navAnim.width).toBeGreaterThan(30);
+      expect(navAnim.transition).toContain('transform');
+      expect(navAnim.prefetchCount).toBeGreaterThanOrEqual(2);
+
       // Navigate via navbar to Clips and Quizzes without getting stuck
       await page.locator('#vmTabClipsBtn').click();
       await page.waitForURL('**/pages/clips.html');
       await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
+      await expect(page.locator('#vmTabIndicator')).toHaveClass(/is-ready/);
       const clipsTop = await page.locator('#vmMobileTabBar').evaluate((el) => el.getBoundingClientRect().top);
       expect(clipsTop).toBeGreaterThan(600);
       expect(clipsTop).toBeLessThan(844);
