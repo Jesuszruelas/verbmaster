@@ -5509,6 +5509,7 @@ body.dark-mode .cat-chip-btn {
 
 .cat-msg-bot {
 	justify-content: flex-start;
+	align-items: flex-start;
 }
 
 .cat-mini-avatar {
@@ -5732,6 +5733,14 @@ body.dark-mode .cat-lang-pill {
 	line-height: 1.35;
 	resize: none;
 	outline: none;
+	overflow-y: auto;
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+}
+
+.cat-input::-webkit-scrollbar {
+	width: 0;
+	display: none;
 }
 
 body.dark-mode .cat-input {

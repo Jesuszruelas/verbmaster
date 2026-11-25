@@ -2,6 +2,7 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { GoogleGenAI } = require('@google/genai');
 const AiCache = require('../models/AiCache');
+const AiConversation = require('../models/AiConversation');
 const { verifyJwt, optionalJwt } = require('../middleware/auth');
 
 const router = express.Router();
@@ -256,7 +257,37 @@ Regla estricta: cada "sentence" debe contener exactamente un marcador [GAP] y "c
   }
 });
 
-// POST /api/ai/chat (Mascota Gato Gris IA — disponible para alumnos e invitados)
+// GET /api/ai/chat/history — recupera la conversación guardada del usuario autenticado
+router.get('/chat/history', verifyJwt, async (req, res) => {
+  if (!isMongoReady()) {
+    return res.json({ messages: [], persisted: false });
+  }
+  try {
+    const conv = await AiConversation.findOne({ usuarioId: req.user.id }).lean();
+    return res.json({
+      messages: Array.isArray(conv?.messages) ? conv.messages : [],
+      updatedAt: conv?.updatedAt || null,
+      persisted: true,
+    });
+  } catch (err) {
+    return res.status(500).json({ message: 'Error al cargar historial de chat.', error: err.message });
+  }
+});
+
+// DELETE /api/ai/chat/history — borra únicamente el historial del usuario autenticado
+router.delete('/chat/history', verifyJwt, async (req, res) => {
+  if (!isMongoReady()) {
+    return res.json({ cleared: true, persisted: false });
+  }
+  try {
+    await AiConversation.deleteOne({ usuarioId: req.user.id });
+    return res.json({ cleared: true, persisted: true });
+  } catch (err) {
+    return res.status(500).json({ message: 'Error al limpiar historial.', error: err.message });
+  }
+});
+
+// POST /api/ai/chat (Mascota Gato Gris IA — memoria persistente por usuario en MongoDB)
 router.post('/chat', optionalJwt, async (req, res) => {
   try {
     const clientIp = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
@@ -273,11 +304,20 @@ router.post('/chat', optionalJwt, async (req, res) => {
       return res.status(400).json({ message: 'Escribe o dicta una pregunta para continuar.' });
     }
 
-    const rawHistory = Array.isArray(body.history) ? body.history.slice(-8) : [];
-    const formattedHistory = rawHistory
+    let sourceHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
+    if (req.user && isMongoReady()) {
+      try {
+        const storedConv = await AiConversation.findOne({ usuarioId: req.user.id }).lean();
+        if (storedConv && Array.isArray(storedConv.messages) && storedConv.messages.length > 0) {
+          sourceHistory = storedConv.messages.slice(-14);
+        }
+      } catch { }
+    }
+
+    const formattedHistory = sourceHistory
       .map((item) => {
         if (!item || typeof item !== 'object') return null;
-        const speaker = item.role === 'assistant' || item.role === 'model' ? 'Mishi' : 'Usuario';
+        const speaker = item.role === 'assistant' || item.role === 'model' || item.role === 'bot' ? 'Mishi' : 'Usuario';
         const txt = String(item.text || '').trim().slice(0, 450);
         return txt ? `${speaker}: ${txt}` : null;
       })
@@ -288,9 +328,13 @@ router.post('/chat', optionalJwt, async (req, res) => {
     const pageCtx = String(contextObj.page || '').trim().slice(0, 60);
     const activeVerb = String(contextObj.verb || '').trim().slice(0, 40);
     const userName = req.user?.name || String(contextObj.userName || '').trim().slice(0, 40);
+    const statsInfo = contextObj.stats && typeof contextObj.stats === 'object'
+      ? `Racha: ${Number(contextObj.stats.streak || 0)} días, Verbos aprendidos: ${Number(contextObj.stats.verbsLearned || 0)}`
+      : '';
 
     const systemInstruction = `Eres Mishi, la mascota oficial de VerbMaster: un gato gris curioso, amable y muy inteligente experto en inglés y en la plataforma VerbMaster.
-Tu objetivo es resolver dudas de inglés (verbos regulares e irregulares, tiempos verbales, participios, diferencias de vocabulario, pronunciación aproximada, ejemplos cortos) y dudas sobre cómo usar VerbMaster (Catálogo de verbos, Diccionario, 6 modos de Quizzes, Racha diaria que se reinicia si pasa más de un día sin actividad, Notas personales).
+Recuerdas siempre el contexto previo de la conversación con cada usuario para dar respuestas continuas y personalizadas.
+Tu objetivo es resolver dudas de inglés (verbos regulares e irregulares, tiempos verbales, participios, diferencias de vocabulario, pronunciación aproximada, ejemplos cortos) y dudas sobre cómo usar VerbMaster (Catálogo de verbos, Diccionario, 6 modos de Quizzes, Clips de video sin copyright, Racha diaria que se reinicia si pasa más de un día sin actividad, Notas personales).
 Reglas de respuesta:
 - Responde SIEMPRE en JSON válido con exactamente las claves:
   "reply": string (respuesta clara, natural, útil y concisa en español con ejemplos en inglés entre comillas; máximo 450 caracteres para que también se pueda escuchar por voz cómodamente; sin emojis excesivos),
@@ -298,7 +342,7 @@ Reglas de respuesta:
   "suggestedVerb": string (un verbo base en inglés en minúsculas si la duda trata de un verbo concreto, p.ej. "go", o "" si no aplica).
 - Mantén un tono cercano y profesional acorde a una app moderna tipo iOS.`;
 
-    const prompt = `${userName ? `Estudiante: ${userName}\n` : ''}${pageCtx ? `Página actual: ${pageCtx}\n` : ''}${activeVerb ? `Verbo visible actualmente: ${activeVerb}\n` : ''}${formattedHistory ? `Historial reciente:\n${formattedHistory}\n\n` : ''}Pregunta actual del usuario: "${message}"`;
+    const prompt = `${userName ? `Estudiante: ${userName}\n` : ''}${statsInfo ? `Progreso del estudiante: ${statsInfo}\n` : ''}${pageCtx ? `Página actual: ${pageCtx}\n` : ''}${activeVerb ? `Verbo o escena visible: ${activeVerb}\n` : ''}${formattedHistory ? `Historial reciente con este usuario:\n${formattedHistory}\n\n` : ''}Pregunta actual del usuario: "${message}"`;
 
     const { data, model } = await generateJsonWithGemini({ prompt, systemInstruction });
     const reply = String(data?.reply || '').trim() || 'Miau, aquí estoy para ayudarte con tus dudas de inglés o de VerbMaster.';
@@ -307,12 +351,37 @@ Reglas de respuesta:
       : [];
     const suggestedVerb = String(data?.suggestedVerb || '').trim().toLowerCase().replace(/[^a-z-]/g, '');
 
+    if (req.user && isMongoReady()) {
+      try {
+        await AiConversation.findOneAndUpdate(
+          { usuarioId: req.user.id },
+          {
+            $set: {
+              userName: userName || req.user.name || '',
+              updatedAt: new Date(),
+            },
+            $push: {
+              messages: {
+                $each: [
+                  { role: 'user', text: message, createdAt: new Date() },
+                  { role: 'bot', text: reply, followups, suggestedVerb, createdAt: new Date() },
+                ],
+                $slice: -40,
+              },
+            },
+          },
+          { upsert: true, new: true }
+        );
+      } catch { }
+    }
+
     return res.json({
       reply,
       followups,
       suggestedVerb,
       model,
       source: 'gemini-api',
+      persisted: Boolean(req.user && isMongoReady()),
     });
   } catch (err) {
     return res.status(err.status || 500).json({

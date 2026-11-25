@@ -2,7 +2,7 @@
   if (window.__verbMasterCatInitialized) return;
   window.__verbMasterCatInitialized = true;
 
-  const HISTORY_KEY = 'verbmaster_cat_chat_history_v1';
+  const HISTORY_PREFIX = 'verbmaster_cat_history_v2_';
   const TTS_PREF_KEY = 'verbmaster_cat_tts_enabled';
   const MIC_LANG_KEY = 'verbmaster_cat_mic_lang';
 
@@ -12,7 +12,7 @@
     window.location.protocol === 'file:';
 
   function getAiBaseUrl() {
-    const cfg = window.VerbMasterConfig;
+    const cfg = window.VerbMasterConfig || window.VERBMASTER_API;
     if (cfg && cfg.NOSQL_BASE) return cfg.NOSQL_BASE;
     const customNotif = (localStorage.getItem('verbmaster_notif_url') || '').trim().replace(/\/+$/, '');
     if (customNotif) return customNotif.replace(/\/notifications\/?$/, '');
@@ -22,12 +22,27 @@
   }
 
   function getAuthUser() {
+    const raw = localStorage.getItem('verbmaster_user');
+    if (!raw) return null;
     try {
-      const raw = localStorage.getItem('verbmaster_user');
-      return raw ? JSON.parse(raw) : null;
+      return JSON.parse(decodeURIComponent(atob(raw)));
     } catch {
-      return null;
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return null;
+      }
     }
+  }
+
+  function getCurrentOwnerId() {
+    const u = getAuthUser();
+    const uid = u?.Id || u?.id;
+    return uid ? `u_${uid}` : 'guest';
+  }
+
+  function getHistoryKey(ownerKey) {
+    return HISTORY_PREFIX + (ownerKey || getCurrentOwnerId());
   }
 
   function escapeHtml(str) {
@@ -82,27 +97,69 @@
   let micLang = localStorage.getItem(MIC_LANG_KEY) || 'es-MX';
   let ttsEnabled = localStorage.getItem(TTS_PREF_KEY) === 'true';
 
+  let activeOwnerKey = getCurrentOwnerId();
+  let lastSyncedOwnerKey = '';
   let messages = [];
-  try {
-    const saved = sessionStorage.getItem(HISTORY_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed)) messages = parsed.slice(-20);
-    }
-  } catch {
-    messages = [];
+
+  function loadLocalHistory(ownerKey) {
+    try {
+      const saved = localStorage.getItem(getHistoryKey(ownerKey));
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed.slice(-40);
+      }
+    } catch { }
+    return [];
   }
+
+  messages = loadLocalHistory(activeOwnerKey);
 
   function persistHistory() {
     try {
-      sessionStorage.setItem(HISTORY_KEY, JSON.stringify(messages.slice(-20)));
-    } catch {}
+      localStorage.setItem(getHistoryKey(activeOwnerKey), JSON.stringify(messages.slice(-40)));
+    } catch { }
+  }
+
+  async function syncUserConversationFromServer(force) {
+    const owner = getCurrentOwnerId();
+    if (owner !== activeOwnerKey) {
+      activeOwnerKey = owner;
+      messages = loadLocalHistory(owner);
+      lastSyncedOwnerKey = '';
+      renderMessages();
+    }
+
+    const user = getAuthUser();
+    const token = user?.Token || user?.token || '';
+    if (!user || !token || token === 'demo-jwt-token') return;
+    if (!force && lastSyncedOwnerKey === owner) return;
+
+    try {
+      const res = await fetch(`${getAiBaseUrl()}/ai/chat/history`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (getCurrentOwnerId() !== owner) return;
+      lastSyncedOwnerKey = owner;
+      if (Array.isArray(data.messages) && (data.messages.length > 0 || messages.length === 0)) {
+        messages = data.messages.slice(-40).map((m) => ({
+          role: m.role === 'user' ? 'user' : 'bot',
+          text: String(m.text || ''),
+          followups: Array.isArray(m.followups) ? m.followups : [],
+          suggestedVerb: m.suggestedVerb || '',
+        }));
+        persistHistory();
+        if (chatOpen) renderMessages();
+      }
+    } catch { }
   }
 
   function detectContext() {
     const path = (window.location.pathname || '').toLowerCase();
     let page = 'Catálogo Principal';
     if (path.includes('quizz')) page = 'Módulo de Quizzes';
+    else if (path.includes('clips')) page = 'Ejercicios con Clips';
     else if (path.includes('profile')) page = 'Perfil y Progreso';
     else if (path.includes('admin')) page = 'Panel de Administración';
     else if (path.includes('contacto')) page = 'Soporte y Contacto';
@@ -115,7 +172,12 @@
     }
 
     const user = getAuthUser();
-    return { page, verb, userName: user?.Name || user?.name || '' };
+    return {
+      page,
+      verb,
+      userName: user?.Name || user?.name || '',
+      stats: user ? { streak: user.Streak ?? user.streak ?? 0, verbsLearned: user.VerbsLearned ?? user.verbsLearned ?? 0 } : null,
+    };
   }
 
   function setCatState(state) {
@@ -379,9 +441,10 @@
     renderMessages();
 
     const user = getAuthUser();
+    const token = user?.Token || user?.token || '';
     const headers = { 'Content-Type': 'application/json' };
-    if (user?.Token && user.Token !== 'demo-jwt-token') {
-      headers.Authorization = `Bearer ${user.Token}`;
+    if (token && token !== 'demo-jwt-token') {
+      headers.Authorization = `Bearer ${token}`;
     }
 
     try {
@@ -390,7 +453,7 @@
         headers,
         body: JSON.stringify({
           message: text,
-          history: messages.slice(0, -1).slice(-8).map((m) => ({
+          history: messages.slice(0, -1).slice(-12).map((m) => ({
             role: m.role === 'bot' ? 'assistant' : 'user',
             text: m.text,
           })),
@@ -555,6 +618,7 @@
     if (chatOpen) {
       const notifDropdown = document.getElementById('headerNotifDropdown');
       if (notifDropdown) notifDropdown.style.display = 'none';
+      syncUserConversationFromServer(false);
       renderMessages();
       setTimeout(() => document.getElementById('catInput')?.focus(), 80);
     } else {
@@ -653,7 +717,7 @@
           <button type="button" id="catMicBtn" class="cat-mic-btn" title="Hablar por micrófono">
             <i class="fa-solid fa-microphone"></i>
           </button>
-          <textarea id="catInput" class="cat-input" rows="1" placeholder="Pregúntale a Mishi o usa el micrófono..." maxlength="600"></textarea>
+          <textarea id="catInput" class="cat-input" rows="1" placeholder="Pregúntale a Mishi..." maxlength="600"></textarea>
           <button type="submit" id="catSendBtn" class="cat-send-btn" title="Enviar">
             <i class="fa-solid fa-arrow-up"></i>
           </button>
@@ -667,11 +731,21 @@
       toggleCatChat();
     });
     document.getElementById('catCloseBtn')?.addEventListener('click', () => toggleCatChat(false));
-    document.getElementById('catClearBtn')?.addEventListener('click', () => {
+    document.getElementById('catClearBtn')?.addEventListener('click', async () => {
       stopSpeaking();
       messages = [];
       persistHistory();
       renderMessages();
+      const user = getAuthUser();
+      const token = user?.Token || user?.token || '';
+      if (token && token !== 'demo-jwt-token') {
+        try {
+          await fetch(`${getAiBaseUrl()}/ai/chat/history`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${token}` },
+          });
+        } catch { }
+      }
     });
     document.getElementById('catSpeakToggle')?.addEventListener('click', () => {
       ttsEnabled = !ttsEnabled;
@@ -720,6 +794,13 @@
     updateTtsBtnUi();
     updateVoiceUi();
     renderMessages();
+    syncUserConversationFromServer(true);
+
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === 'verbmaster_user') {
+        syncUserConversationFromServer(true);
+      }
+    });
   }
 
   if (document.readyState === 'loading') {
