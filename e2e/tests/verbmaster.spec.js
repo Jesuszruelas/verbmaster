@@ -123,6 +123,26 @@ test.describe('VerbMaster Frontend E2E', () => {
     });
     expect(colors.bg).not.toBe(colors.fg);
     expect(colors.bg).not.toBe('rgb(255, 255, 255)');
+
+    // Close modal and verify floating Liquid Glass capsule navbar on mobile viewport
+    await page.locator('#verbDetailModal .dict-close-btn').click();
+    const isMobile = await page.evaluate(() => window.innerWidth <= 768);
+    if (isMobile) {
+      const navStyle = await page.locator('#vmMobileTabBar').evaluate((el) => {
+        const st = getComputedStyle(el);
+        const r = el.getBoundingClientRect();
+        return {
+          borderRadius: st.borderRadius,
+          left: r.left,
+          rightGap: window.innerWidth - r.right,
+          bottomGap: window.innerHeight - r.bottom,
+        };
+      });
+      expect(navStyle.borderRadius).toBe('999px');
+      expect(navStyle.left).toBeGreaterThanOrEqual(8);
+      expect(navStyle.rightGap).toBeGreaterThanOrEqual(8);
+      expect(navStyle.bottomGap).toBeGreaterThanOrEqual(8);
+    }
   });
 
   test('XSS payloads in user profile & API helpers are sanitized cleanly', async ({ page }) => {
