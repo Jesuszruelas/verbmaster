@@ -311,84 +311,6 @@
     });
   }
 
-  function initAdminSimulatorPage() {
-    const tbody = document.getElementById('backupLogBody');
-    if (!tbody) return;
-
-    let p2Records = 3120;
-
-    function executeBackup(type) {
-      const time = new Date().toLocaleTimeString();
-      let fileName = '';
-      let color = '';
-      switch (type) {
-        case 'Full':
-          fileName = 'pg_full_' + Date.now().toString().slice(-4) + '.dump';
-          color = '#60a5fa';
-          break;
-        case 'Differential':
-          fileName = 'atlas_snap_' + Date.now().toString().slice(-4) + '.gz';
-          color = '#34d399';
-          break;
-        case 'Log':
-          fileName = 'pg_wal_' + Date.now().toString().slice(-4) + '.wal';
-          color = '#fbbf24';
-          break;
-        default:
-          return;
-      }
-      const row = document.createElement('tr');
-      row.innerHTML = `
-        <td style="color:${color};"><i class="fa-solid fa-file"></i> ${fileName}</td>
-        <td><span class="badge" style="background: ${color}40; color: ${color};">${type}</span></td>
-        <td>Completado <i class="fa-solid fa-check" style="color:#4ade80"></i></td>
-        <td>${time}</td>`;
-      tbody.prepend(row);
-    }
-
-    function simulateDataLoad() {
-      const fillBar = document.getElementById('p2_fill');
-      const countLabel = document.getElementById('p2_count');
-      let added = 0;
-      const interval = setInterval(() => {
-        added += 10;
-        p2Records += 10;
-        if (countLabel) countLabel.textContent = p2Records.toLocaleString() + ' files';
-        const percentage = Math.min((p2Records / 10000) * 100, 100);
-        if (fillBar) fillBar.style.width = percentage + '%';
-        if (added >= 500) clearInterval(interval);
-      }, 20);
-    }
-
-    document.querySelectorAll('[data-sim-backup]').forEach((btn) => {
-      btn.addEventListener('click', () => executeBackup(btn.getAttribute('data-sim-backup')));
-    });
-    document.getElementById('simLoadBtn')?.addEventListener('click', simulateDataLoad);
-
-    executeBackup('Full');
-    (async () => {
-      try {
-        const cfg = window.VERBMASTER_API;
-        const user = cfg && cfg.getSessionUser ? cfg.getSessionUser() : null;
-        if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
-          const res = await fetch(`${cfg.NOSQL_BASE}/nosql/stats`, {
-            credentials: 'include',
-            headers: cfg.buildAuthHeaders({}, user)
-          });
-          if (res.ok) {
-            const stats = await res.json();
-            const badge = document.getElementById('mongoLiveBadge');
-            const sum = document.getElementById('mongoLiveSummary');
-            if (badge) badge.textContent = `${stats.totalDocuments || 0} docs en vivo`;
-            if (sum && Array.isArray(stats.collections)) {
-              sum.textContent = stats.collections.map(c => `${c.name}: ${c.count}`).join(' · ');
-            }
-          }
-        }
-      } catch { }
-    })();
-  }
-
   document.addEventListener('DOMContentLoaded', () => {
     initSharedDarkMode();
     initHeaderNotificationButtons();
@@ -396,6 +318,5 @@
     initRegisterPage();
     initFaqPage();
     initContactPage();
-    initAdminSimulatorPage();
   });
 })();

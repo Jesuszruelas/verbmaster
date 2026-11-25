@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'verbmaster-pwa-v3-20261125ab';
+const CACHE_VERSION = 'verbmaster-pwa-v3-20261125ac';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -13,7 +13,7 @@ const SHELL_ASSETS = [
   '/src/js/api-config.js?v=20261125z',
   '/src/js/index-page.js?v=20261125x',
   '/src/js/quiz-page.js?v=20261125x',
-  '/src/js/pages-common.js?v=20261125z',
+  '/src/js/pages-common.js?v=20261125ac',
   '/src/js/mai.js?v=20261125v',
   '/src/js/quiz.js?v=20261125v',
   '/src/js/clips.js?v=20261125w',
