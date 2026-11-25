@@ -287,8 +287,8 @@ router.delete('/chat/history', verifyJwt, async (req, res) => {
   }
 });
 
-// POST /api/ai/chat (Mascota Gato Gris IA — memoria persistente por usuario en MongoDB)
-router.post('/chat', optionalJwt, async (req, res) => {
+// POST /api/ai/chat (Mascota Gato Gris IA — requiere cuenta autenticada y memoria persistente por usuario en MongoDB)
+router.post('/chat', verifyJwt, async (req, res) => {
   try {
     const clientIp = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
     if (!checkChatRateLimit(clientIp)) {

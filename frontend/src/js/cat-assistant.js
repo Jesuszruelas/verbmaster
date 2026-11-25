@@ -35,6 +35,65 @@
     }
   }
 
+  function isUserRegisteredForAi() {
+    const u = getAuthUser();
+    return Boolean(u && (u.Id || u.id || u.Email || u.email));
+  }
+
+  function getAuthPageUrl(pageName) {
+    const inPages = (window.location.pathname || '').toLowerCase().includes('/pages/');
+    return inPages ? `${pageName}.html` : `pages/${pageName}.html`;
+  }
+
+  function ensureMishiAuthAlertModal() {
+    let overlay = document.getElementById('catAuthAlertOverlay');
+    if (overlay) return overlay;
+
+    const modalHtml = `
+      <div id="catAuthAlertOverlay" class="cat-auth-alert-overlay" style="display: none;" role="alertdialog" aria-modal="true" aria-labelledby="catAuthAlertTitle">
+        <div class="cat-auth-alert-card">
+          <div class="cat-auth-alert-badge">
+            ${createCatHeadSvg('')}
+          </div>
+          <h3 id="catAuthAlertTitle" class="cat-auth-alert-title">Crea tu cuenta para hablar con Mishi IA</h3>
+          <p class="cat-auth-alert-desc">
+            Para conversar con Mishi por texto o voz y guardar tu historial de aprendizaje, necesitas tener una cuenta en VerbMaster. <strong>¿Quieres registrarte ahora?</strong>
+          </p>
+          <div class="cat-auth-alert-actions">
+            <a id="catAuthRegisterBtn" href="${getAuthPageUrl('register')}" class="cat-auth-btn-primary">
+              <i class="fa-solid fa-user-plus"></i> Sí, quiero registrarme
+            </a>
+            <a id="catAuthLoginBtn" href="${getAuthPageUrl('login')}" class="cat-auth-btn-secondary">
+              <i class="fa-solid fa-right-to-bracket"></i> Ya tengo cuenta (Iniciar sesión)
+            </a>
+            <button type="button" id="catAuthCancelBtn" class="cat-auth-btn-cancel">
+              Ahora no
+            </button>
+          </div>
+        </div>
+      </div>`;
+
+    document.body.insertAdjacentHTML('beforeend', modalHtml);
+    overlay = document.getElementById('catAuthAlertOverlay');
+    document.getElementById('catAuthCancelBtn')?.addEventListener('click', () => {
+      overlay.style.display = 'none';
+    });
+    overlay?.addEventListener('click', (e) => {
+      if (e.target === overlay) overlay.style.display = 'none';
+    });
+    return overlay;
+  }
+
+  function showMishiAuthAlert() {
+    const overlay = ensureMishiAuthAlertModal();
+    if (!overlay) return;
+    const regLink = document.getElementById('catAuthRegisterBtn');
+    const loginLink = document.getElementById('catAuthLoginBtn');
+    if (regLink) regLink.href = getAuthPageUrl('register');
+    if (loginLink) loginLink.href = getAuthPageUrl('login');
+    overlay.style.display = 'flex';
+  }
+
   function getCurrentOwnerId() {
     const u = getAuthUser();
     const uid = u?.Id || u?.id;
@@ -425,6 +484,11 @@
   }
 
   async function sendCatMessage(rawText, fromVoice) {
+    if (!isUserRegisteredForAi()) {
+      toggleCatChat(false);
+      showMishiAuthAlert();
+      return;
+    }
     const text = String(rawText || '').trim();
     if (!text || isBusy) return;
 
@@ -462,6 +526,15 @@
       });
 
       const data = await res.json().catch(() => ({}));
+      if (res.status === 401) {
+        isBusy = false;
+        setCatState('idle');
+        messages.pop();
+        persistHistory();
+        toggleCatChat(false);
+        showMishiAuthAlert();
+        return;
+      }
       if (!res.ok) {
         throw new Error(data.message || `Error ${res.status} al consultar IA.`);
       }
@@ -524,6 +597,11 @@
   }
 
   function toggleVoiceInput() {
+    if (!isUserRegisteredForAi()) {
+      toggleCatChat(false);
+      showMishiAuthAlert();
+      return;
+    }
     if (isListening) {
       stopListening();
       return;
@@ -611,7 +689,16 @@
     const popover = document.getElementById('catAiPopover');
     const launcher = document.getElementById('catAiLauncher');
     if (!popover) return;
-    chatOpen = typeof forceState === 'boolean' ? forceState : !chatOpen;
+    const nextState = typeof forceState === 'boolean' ? forceState : !chatOpen;
+    if (nextState && !isUserRegisteredForAi()) {
+      chatOpen = false;
+      popover.style.display = 'none';
+      popover.classList.remove('open');
+      if (launcher) launcher.setAttribute('aria-expanded', 'false');
+      showMishiAuthAlert();
+      return;
+    }
+    chatOpen = nextState;
     popover.style.display = chatOpen ? 'flex' : 'none';
     popover.classList.toggle('open', chatOpen);
     if (launcher) launcher.setAttribute('aria-expanded', String(chatOpen));
@@ -627,6 +714,10 @@
   }
 
   window.openCatAiChat = function (prefillPrompt) {
+    if (!isUserRegisteredForAi()) {
+      showMishiAuthAlert();
+      return;
+    }
     toggleCatChat(true);
     if (prefillPrompt) sendCatMessage(prefillPrompt, false);
   };
@@ -785,6 +876,14 @@
     document.addEventListener('click', () => {
       if (chatOpen) toggleCatChat(false);
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const alertOverlay = document.getElementById('catAuthAlertOverlay');
+        if (alertOverlay && alertOverlay.style.display !== 'none') {
+          alertOverlay.style.display = 'none';
+        }
+      }
+    });
 
     document.getElementById('heroCatMascot')?.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -800,6 +899,7 @@
 
     window.addEventListener('storage', (ev) => {
       if (ev.key === 'verbmaster_user') {
+        if (!isUserRegisteredForAi() && chatOpen) toggleCatChat(false);
         syncUserConversationFromServer(true);
         mountMobileTabBar();
       }
