@@ -650,4 +650,41 @@ test.describe('VerbMaster Frontend E2E', () => {
     const dismissedAt = await page.evaluate(() => localStorage.getItem('verbmaster_install_dismissed_at'));
     expect(Number(dismissedAt)).toBeGreaterThan(0);
   });
+
+  test('Login form calls POST /api/Auth/login cleanly without AUTH_API_URL ReferenceError', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    let loginBody = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/Auth/login') && req.method() === 'POST') {
+        loginBody = JSON.parse(req.postData() || '{}');
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 42,
+            name: 'Usuario Login',
+            email: loginBody.email,
+            role: 'User',
+            token: 'jwt-ok',
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.goto('/pages/login.html');
+    await page.fill('#email', 'usuario@test.com');
+    await page.fill('#password', 'Secret123');
+    await Promise.all([
+      page.waitForURL('**/pages/profile.html'),
+      page.click('.btn-auth'),
+    ]);
+
+    expect(pageErrors).toEqual([]);
+    expect(loginBody).toEqual({ email: 'usuario@test.com', password: 'Secret123' });
+  });
 });

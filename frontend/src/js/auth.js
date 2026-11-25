@@ -1,5 +1,5 @@
 (function () {
-const AUTH_AUTH_API_URL = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
+const AUTH_API_URL = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
 
 function persistUserSession(user) {
     const cleanUser = window.VERBMASTER_API
