@@ -1,6 +1,7 @@
 (function () {
   const PROGRESS_KEY = 'verbmaster_clips_done_v1';
 
+  const CLIPS = [
     {
       id: 'cl-come',
       category: 'caricatura',
