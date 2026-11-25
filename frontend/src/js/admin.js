@@ -165,12 +165,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             const imgEl = document.createElement('img');
             imgEl.src = avatarImg;
             imgEl.alt = 'Avatar';
-            imgEl.style.cssText = 'width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; display: block;';
+            imgEl.className = 'vm-avatar-img';
             avatarContainer.appendChild(imgEl);
         } else {
             const iconEl = document.createElement('i');
-            iconEl.className = 'fa-solid fa-user-circle';
-            iconEl.style.cssText = 'color: white; font-size: 18px;';
+            iconEl.className = 'fa-solid fa-user-circle vm-avatar-fallback-icon';
             avatarContainer.appendChild(iconEl);
         }
     }
@@ -290,7 +289,7 @@ window.renderAdminVerbs = function () {
     });
 
     if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:30px;color:#718096;">No se encontraron verbos con ese filtro.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="vm-s-190">No se encontraron verbos con ese filtro.</td></tr>`;
         return;
     }
 
@@ -309,14 +308,14 @@ window.renderAdminVerbs = function () {
         return `
             <tr>
                 <td><strong>#${id}</strong></td>
-                <td style="font-weight:700;">${escapeHtml(name)}</td>
+                <td class="vm-s-191">${escapeHtml(name)}</td>
                 <td>${escapeHtml(present)}</td>
                 <td>${escapeHtml(past)}</td>
                 <td>${escapeHtml(participle)}</td>
                 <td>${escapeHtml(trans)}</td>
                 <td><span class="badge-pill ${irregular ? 'badge-irregular' : 'badge-regular'}">${irregular ? 'Irregular' : 'Regular'}</span></td>
                 <td><span class="badge-pill badge-user">${escapeHtml(levelLabel)}</span></td>
-                <td style="text-align:center; white-space:nowrap;">
+                <td class="vm-s-192">
                     <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" data-admin-action="edit-verb" data-id="${id}"><i class="fa-solid fa-pen"></i></button>
                     <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-admin-action="delete-verb" data-id="${id}" data-name="${escapeHtml(name)}"><i class="fa-solid fa-trash"></i></button>
                 </td>
@@ -542,7 +541,7 @@ window.renderAdminSentences = function () {
     });
 
     if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#718096;">No se encontraron oraciones con ese filtro.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="vm-s-190">No se encontraron oraciones con ese filtro.</td></tr>`;
         return;
     }
 
@@ -563,7 +562,7 @@ window.renderAdminSentences = function () {
                 <td>${highlighted}</td>
                 <td><code>${escapeHtml(word)}</code></td>
                 <td>${escapeHtml(trans)}</td>
-                <td style="text-align:center; white-space:nowrap;">
+                <td class="vm-s-192">
                     <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" data-admin-action="edit-sentence" data-id="${id}"><i class="fa-solid fa-pen"></i></button>
                     <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-admin-action="delete-sentence" data-id="${id}"><i class="fa-solid fa-trash"></i></button>
                 </td>
@@ -735,7 +734,7 @@ window.renderAdminUsers = function () {
     });
 
     if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:30px;color:#718096;">No se encontraron usuarios.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="vm-s-190">No se encontraron usuarios.</td></tr>`;
         return;
     }
 
@@ -751,13 +750,13 @@ window.renderAdminUsers = function () {
         return `
             <tr>
                 <td><strong>#${id}</strong></td>
-                <td style="font-weight:700;">${escapeHtml(name)}</td>
+                <td class="vm-s-191">${escapeHtml(name)}</td>
                 <td>${escapeHtml(email)}</td>
                 <td><span class="badge-pill ${role === 'Admin' ? 'badge-admin' : 'badge-user'}">${escapeHtml(role)}</span></td>
                 <td><span class="badge-pill ${schoolRole === 'Teacher' ? 'badge-teacher' : 'badge-user'}">${schoolRole === 'Teacher' ? 'Profesor' : 'Estudiante'}</span></td>
                 <td>🔥 ${streak} ${streak === 1 ? 'día' : 'días'}</td>
                 <td>${exams}</td>
-                <td style="text-align:center; white-space:nowrap;">
+                <td class="vm-s-192">
                     <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" data-admin-action="edit-user" data-id="${id}"><i class="fa-solid fa-pen"></i></button>
                     <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-admin-action="delete-user" data-id="${id}" data-name="${escapeHtml(name)}"><i class="fa-solid fa-trash"></i></button>
                 </td>
@@ -988,7 +987,7 @@ window.renderAuditLogs = function () {
     });
 
     if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#718096;">No hay registros de auditoría que coincidan.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="vm-s-190">No hay registros de auditoría que coincidan.</td></tr>`;
         return;
     }
 
@@ -1008,11 +1007,11 @@ window.renderAuditLogs = function () {
         return `
             <tr>
                 <td><strong>#${id}</strong></td>
-                <td style="white-space:nowrap; font-size:12.5px;">${escapeHtml(dateStr)}</td>
+                <td class="vm-s-193">${escapeHtml(dateStr)}</td>
                 <td>${escapeHtml(userName)}</td>
                 <td><span class="badge-pill ${actClass}">${escapeHtml(act)}</span></td>
                 <td><code>${escapeHtml(tbl)}</code></td>
-                <td style="max-width:360px;">${escapeHtml(details)}</td>
+                <td class="vm-s-194">${escapeHtml(details)}</td>
             </tr>
         `;
     }).join('');
@@ -1073,33 +1072,33 @@ window.loadAdminNoSqlAnalytics = async function () {
     if (colList) {
         const cols = (statsData && Array.isArray(statsData.collections)) ? statsData.collections : [];
         colList.innerHTML = cols.length ? cols.map(c => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:10px; background:rgba(128,128,128,0.06);">
-                <div><code>${escapeHtml(c.name)}</code> <span style="font-size:11.5px; color:#718096;">· ${escapeHtml(c.ttl)}</span></div>
+            <div class="vm-s-195">
+                <div><code>${escapeHtml(c.name)}</code> <span class="vm-s-196">· ${escapeHtml(c.ttl)}</span></div>
                 <span class="badge-pill badge-insert">${c.count} docs</span>
             </div>
-        `).join('') : '<div style="color:#718096;">Sin datos de colecciones.</div>';
+        `).join('') : '<div class="vm-s-057">Sin datos de colecciones.</div>';
     }
 
     const dictList = document.getElementById('topDictWordsList');
     if (dictList) {
         const topWords = (dictData && Array.isArray(dictData.topWords)) ? dictData.topWords : [];
         dictList.innerHTML = topWords.length ? topWords.slice(0, 8).map((w, i) => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-radius:10px; background:rgba(128,128,128,0.06);">
-                <div><strong>#${i + 1} ${escapeHtml(w.word)}</strong> <span style="font-size:12px; color:#718096;">${escapeHtml(w.phonetic || '')}</span></div>
+            <div class="vm-s-197">
+                <div><strong>#${i + 1} ${escapeHtml(w.word)}</strong> <span class="vm-s-198">${escapeHtml(w.phonetic || '')}</span></div>
                 <span class="badge-pill badge-user">${w.searchCount} búsqueda(s)</span>
             </div>
-        `).join('') : '<div style="color:#718096;">Aún no hay búsquedas cacheadas en MongoDB.</div>';
+        `).join('') : '<div class="vm-s-057">Aún no hay búsquedas cacheadas en MongoDB.</div>';
     }
 
     const failedList = document.getElementById('topFailedVerbsList');
     if (failedList) {
         const topFailed = (attemptsData && Array.isArray(attemptsData.topFailedVerbs)) ? attemptsData.topFailedVerbs : [];
         failedList.innerHTML = topFailed.length ? topFailed.slice(0, 8).map(v => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-radius:10px; background:rgba(255,59,48,0.06);">
+            <div class="vm-s-199">
                 <strong>${escapeHtml(v.verbName)}</strong>
                 <span class="badge-pill badge-irregular">${v.errors} fallo(s)</span>
             </div>
-        `).join('') : '<div style="color:#718096;">Aún no hay fallos registrados en quizzes.</div>';
+        `).join('') : '<div class="vm-s-057">Aún no hay fallos registrados en quizzes.</div>';
     }
 
     const evList = document.getElementById('eventsBreakdownList');
@@ -1107,14 +1106,14 @@ window.loadAdminNoSqlAnalytics = async function () {
         const byType = (eventsData && Array.isArray(eventsData.byType)) ? eventsData.byType : [];
         const peak = (eventsData && Array.isArray(eventsData.peakHours)) ? eventsData.peakHours : [];
         let html = byType.length ? byType.map(e => `
-            <div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; border-radius:10px; background:rgba(128,128,128,0.06);">
+            <div class="vm-s-197">
                 <code>${escapeHtml(e.tipo)}</code>
                 <span class="badge-pill badge-update">${e.count}</span>
             </div>
-        `).join('') : '<div style="color:#718096;">Sin eventos de telemetría todavía.</div>';
+        `).join('') : '<div class="vm-s-057">Sin eventos de telemetría todavía.</div>';
 
         if (peak.length) {
-            html += `<div style="margin-top:6px; font-size:12px; color:#718096;"><b>Horas pico (UTC):</b> ${peak.map(p => `${String(p.hourUtc).padStart(2, '0')}:00 (${p.count})`).join(' · ')}</div>`;
+            html += `<div class="vm-s-200"><b>Horas pico (UTC):</b> ${peak.map(p => `${String(p.hourUtc).padStart(2, '0')}:00 (${p.count})`).join(' · ')}</div>`;
         }
         evList.innerHTML = html;
     }
@@ -1188,7 +1187,7 @@ window.renderAdminTickets = function () {
     });
 
     if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:30px;color:#718096;">No hay tickets o reportes registrados.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="vm-s-190">No hay tickets o reportes registrados.</td></tr>`;
         return;
     }
 
@@ -1199,19 +1198,19 @@ window.renderAdminTickets = function () {
         const repliesCount = Array.isArray(t.respuestas) ? t.respuestas.length : 0;
         return `
             <tr>
-                <td style="white-space:nowrap; font-size:12.5px;">${escapeHtml(dateStr)}</td>
+                <td class="vm-s-193">${escapeHtml(dateStr)}</td>
                 <td>
-                    <div style="font-weight:600;">${escapeHtml(t.nombre)}</div>
-                    <div style="font-size:11.5px; color:#718096;">${escapeHtml(t.email)}</div>
+                    <div class="vm-s-201">${escapeHtml(t.nombre)}</div>
+                    <div class="vm-s-196">${escapeHtml(t.email)}</div>
                 </td>
                 <td><code>${escapeHtml(t.categoria || 'contacto')}</code></td>
-                <td style="max-width:300px;">
-                    <div style="font-weight:600;">${escapeHtml(t.asunto)}</div>
-                    <div style="font-size:12px; color:#718096; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(t.mensaje)}</div>
-                    ${repliesCount ? `<span style="font-size:11px; color:#16a34a;"><i class="fa-solid fa-reply"></i> ${repliesCount} respuesta(s)</span>` : ''}
+                <td class="vm-s-202">
+                    <div class="vm-s-201">${escapeHtml(t.asunto)}</div>
+                    <div class="vm-s-203">${escapeHtml(t.mensaje)}</div>
+                    ${repliesCount ? `<span class="vm-s-204"><i class="fa-solid fa-reply"></i> ${repliesCount} respuesta(s)</span>` : ''}
                 </td>
                 <td><span class="badge-pill ${badgeCls}">${escapeHtml(t.estado || 'abierto')}</span></td>
-                <td style="text-align:center; white-space:nowrap;">
+                <td class="vm-s-192">
                     <button type="button" class="btn-icon-action btn-icon-edit" title="Ver y Responder" data-admin-action="open-ticket" data-id="${escapeHtml(id)}"><i class="fa-solid fa-reply"></i></button>
                     <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-admin-action="delete-ticket" data-id="${escapeHtml(id)}"><i class="fa-solid fa-trash"></i></button>
                 </td>
@@ -1239,15 +1238,15 @@ window.openTicketModal = function (id) {
 
     const replies = Array.isArray(tkt.respuestas) ? tkt.respuestas : [];
     detailsEl.innerHTML = `
-        <div style="background:rgba(0,122,255,0.06); padding:12px; border-radius:12px; margin-bottom:10px;">
-            <div style="font-weight:700; font-size:15px;">${escapeHtml(tkt.asunto)}</div>
-            <div style="font-size:12px; color:#718096; margin:4px 0 8px;">De: ${escapeHtml(tkt.nombre)} (${escapeHtml(tkt.email)}) · Categoría: <code>${escapeHtml(tkt.categoria)}</code></div>
-            <div style="white-space:pre-wrap;">${escapeHtml(tkt.mensaje)}</div>
-            ${ctxParts.length ? `<div style="margin-top:8px; font-size:12px; color:#0369a1;"><b>Contexto:</b> ${escapeHtml(ctxParts.join(' · '))}</div>` : ''}
+        <div class="vm-s-205">
+            <div class="vm-s-206">${escapeHtml(tkt.asunto)}</div>
+            <div class="vm-s-207">De: ${escapeHtml(tkt.nombre)} (${escapeHtml(tkt.email)}) · Categoría: <code>${escapeHtml(tkt.categoria)}</code></div>
+            <div class="vm-s-208">${escapeHtml(tkt.mensaje)}</div>
+            ${ctxParts.length ? `<div class="vm-s-209"><b>Contexto:</b> ${escapeHtml(ctxParts.join(' · '))}</div>` : ''}
         </div>
         ${replies.length ? `
-            <div style="display:flex; flex-direction:column; gap:6px; max-height:140px; overflow-y:auto;">
-                ${replies.map(r => `<div style="padding:8px 10px; border-radius:8px; background:rgba(52,199,89,0.1); font-size:12.5px;"><b>${escapeHtml(r.autorNombre)}:</b> ${escapeHtml(r.mensaje)}</div>`).join('')}
+            <div class="vm-s-210">
+                ${replies.map(r => `<div class="vm-s-211"><b>${escapeHtml(r.autorNombre)}:</b> ${escapeHtml(r.mensaje)}</div>`).join('')}
             </div>
         ` : ''}
     `;

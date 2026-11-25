@@ -638,8 +638,8 @@
                 }
                 if (!items.length) {
                     listEl.innerHTML = `
-                        <div style="padding:26px 16px; text-align:center; color:#718096; font-size:13px;">
-                            <i class="fa-regular fa-bell-slash" style="font-size:22px; opacity:0.5; margin-bottom:6px; display:block;"></i>
+                        <div class="vm-s-212">
+                            <i class="vm-s-213 fa-regular fa-bell-slash"></i>
                             No tienes notificaciones todavía.
                         </div>`;
                     return;

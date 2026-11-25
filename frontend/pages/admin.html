@@ -8,56 +8,53 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Panel de Administración - VerbMaster</title>
-    <link rel="stylesheet" href="../src/css/main.css?v=20261125z">
-    <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125v">
+    <link rel="stylesheet" href="../src/dist/app.min.css?v=20261125af">
     <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-    <script src="../src/js/translations.js?v=20261125z" charset="utf-8"></script>
-    <script src="../src/js/api-config.js?v=20261125z" charset="utf-8"></script>
-    <script src="../src/js/auth.js?v=20261125ab" charset="utf-8"></script>
+    <script src="../src/dist/core.min.js?v=20261125af" charset="utf-8"></script>
 </head>
 
 <body class="profile-page">
-    <script src="../src/js/theme-init.js?v=20261125v" charset="utf-8"></script>
+    <script src="../src/dist/theme-init.min.js?v=20261125af" charset="utf-8"></script>
 
     <!-- Navigation Header -->
     <div class="nav-header-slim">
-        <a href="../index.html" class="glass-pill"
-            style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
-            <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8;"></i>
+        <a href="../index.html" class="vm-s-024 glass-pill"
+           >
+            <i class="vm-s-025 fa-solid fa-chevron-left"></i>
             <span>Volver al Catálogo</span>
         </a>
 
-        <div class="user-menu-profile-floating" style="display: flex; align-items: center; gap: 8px;">
-            <button id="darkModeToggle" class="glass-pill glass-pill-icon" title="Modo Oscuro"
-                style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+        <div class="vm-s-026 user-menu-profile-floating">
+            <button id="darkModeToggle" class="vm-s-027 glass-pill glass-pill-icon" title="Modo Oscuro"
+               >
                 <i class="fa-solid fa-moon"></i>
             </button>
-            <a href="profile.html" id="adminProfileLink" class="glass-pill glass-pill-icon" title="Mi Perfil"
-                style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; text-decoration: none; overflow: hidden;">
-                <div id="adminAvatarContainer" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
-                    <i class="fa-solid fa-user-circle" style="color: white; font-size: 18px;"></i>
+            <a href="profile.html" id="adminProfileLink" class="vm-s-028 glass-pill glass-pill-icon" title="Mi Perfil"
+               >
+                <div id="adminAvatarContainer" class="vm-s-029">
+                    <i class="vm-s-030 fa-solid fa-user-circle"></i>
                 </div>
             </a>
         </div>
     </div>
-    <div class="header-spacer" style="height: 90px;"></div>
+    <div class="vm-s-031 header-spacer"></div>
 
     <!-- Ambient glow -->
-    <div class="floating-shape shape-1" style="top: 10%; left: 10%; opacity: 0.4;"></div>
-    <div class="floating-shape shape-2" style="top: 50%; right: 10%; opacity: 0.3;"></div>
+    <div class="vm-s-032 floating-shape shape-1"></div>
+    <div class="vm-s-033 floating-shape shape-2"></div>
 
-    <div class="profile-container" style="max-width: 1220px;">
+    <div class="vm-s-034 profile-container">
         <!-- Sidebar -->
         <aside class="profile-sidebar">
             <div class="user-summary">
-                <div class="avatar-large" style="background: linear-gradient(135deg, #0d3a67, #007AFF); color: white;">
+                <div class="vm-s-035 avatar-large">
                     <i class="fa-solid fa-shield-halved"></i>
                 </div>
                 <h3 id="adminSidebarName">Administrador</h3>
-                <div class="pill-badge" style="background: linear-gradient(135deg,#0d3a67,#007AFF); color:white;">
+                <div class="vm-s-036 pill-badge">
                     Admin PostgreSQL
                 </div>
             </div>
@@ -80,14 +77,14 @@
                 </li>
                 <li class="menu-item" data-tab="tickets">
                     <i class="fa-solid fa-inbox"></i> <span>Buzón y Reportes</span>
-                    <span id="adminOpenTicketsBadge" class="notif-count-badge" style="display:none;">0</span>
+                    <span id="adminOpenTicketsBadge" class="vm-s-037 notif-count-badge">0</span>
                 </li>
                 <li class="menu-item" id="adminProfileNavItem">
                     <i class="fa-solid fa-user"></i> <span>Mi Perfil</span>
                 </li>
             </ul>
 
-            <div style="padding: 20px; text-align: center;">
+            <div class="vm-s-038 sidebar-logout-wrap">
                 <button type="button" id="adminLogoutBtn" class="btn-logout-sidebar">
                     <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
                 </button>
@@ -99,24 +96,24 @@
 
             <!-- TAB 1: CATALOGO 1 - VERBOS -->
             <section id="tab-verbs" class="tab-content active">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                <div class="vm-s-039">
                     <div>
-                        <h2 style="margin:0; font-size:22px;">Administración de Verbos (Catálogo 1)</h2>
-                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">CRUD conectado a la tabla <code>verb</code> en PostgreSQL (Nube) con auditoría automática.</p>
+                        <h2 class="vm-s-040">Administración de Verbos (Catálogo 1)</h2>
+                        <p class="vm-s-041">CRUD conectado a la tabla <code>verb</code> en PostgreSQL (Nube) con auditoría automática.</p>
                     </div>
                 </div>
 
                 <div class="stat-grid stat-grid-3">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-book" style="color:#007AFF;"></i></div>
+                        <div class="vm-s-042 stat-icon"><i class="vm-s-004 fa-solid fa-book"></i></div>
                         <div class="stat-info"><h4>Total Verbos</h4><div class="stat-value" id="kpiTotalVerbs">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(52,199,89,0.1);"><i class="fa-solid fa-check-double" style="color:#34C759;"></i></div>
+                        <div class="vm-s-043 stat-icon"><i class="vm-s-044 fa-solid fa-check-double"></i></div>
                         <div class="stat-info"><h4>Regulares</h4><div class="stat-value" id="kpiRegularVerbs">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(255,149,0,0.12);"><i class="fa-solid fa-bolt" style="color:#FF9500;"></i></div>
+                        <div class="vm-s-045 stat-icon"><i class="vm-s-046 fa-solid fa-bolt"></i></div>
                         <div class="stat-info"><h4>Irregulares</h4><div class="stat-value" id="kpiIrregularVerbs">0</div></div>
                     </div>
                 </div>
@@ -153,11 +150,11 @@
                                 <th>Traducción</th>
                                 <th>Tipo</th>
                                 <th>Nivel</th>
-                                <th style="text-align:center;">Acciones</th>
+                                <th class="vm-s-047">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="adminVerbsTableBody">
-                            <tr><td colspan="9" style="text-align:center; padding:30px;">Cargando verbos...</td></tr>
+                            <tr><td colspan="9" class="vm-s-048">Cargando verbos...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -165,24 +162,24 @@
 
             <!-- TAB 2: CATALOGO 2 - ORACIONES EN CONTEXTO -->
             <section id="tab-sentences" class="tab-content">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                <div class="vm-s-039">
                     <div>
-                        <h2 style="margin:0; font-size:22px;">Administración de Oraciones (Catálogo 2)</h2>
-                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">CRUD conectado a la tabla <code>VerbSentences</code> en PostgreSQL vinculada por llave foránea a <code>verb</code>.</p>
+                        <h2 class="vm-s-040">Administración de Oraciones (Catálogo 2)</h2>
+                        <p class="vm-s-041">CRUD conectado a la tabla <code>VerbSentences</code> en PostgreSQL vinculada por llave foránea a <code>verb</code>.</p>
                     </div>
                 </div>
 
                 <div class="stat-grid stat-grid-3">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-comments" style="color:#007AFF;"></i></div>
+                        <div class="vm-s-042 stat-icon"><i class="vm-s-004 fa-solid fa-comments"></i></div>
                         <div class="stat-info"><h4>Total Oraciones</h4><div class="stat-value" id="kpiTotalSentences">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-link" style="color:#34C759;"></i></div>
+                        <div class="vm-s-049 stat-icon"><i class="vm-s-044 fa-solid fa-link"></i></div>
                         <div class="stat-info"><h4>Verbos Cubiertos</h4><div class="stat-value" id="kpiCoveredVerbs">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(175,82,222,0.12);"><i class="fa-solid fa-spell-check" style="color:#AF52DE;"></i></div>
+                        <div class="vm-s-050 stat-icon"><i class="vm-s-051 fa-solid fa-spell-check"></i></div>
                         <div class="stat-info"><h4>Modo Completar</h4><div class="stat-value" id="kpiSentenceGaps">0</div></div>
                     </div>
                 </div>
@@ -208,11 +205,11 @@
                                 <th>Oración en Inglés</th>
                                 <th>Palabra [GAP]</th>
                                 <th>Traducción</th>
-                                <th style="text-align:center;">Acciones</th>
+                                <th class="vm-s-047">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="adminSentencesTableBody">
-                            <tr><td colspan="6" style="text-align:center; padding:30px;">Cargando oraciones...</td></tr>
+                            <tr><td colspan="6" class="vm-s-048">Cargando oraciones...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -220,24 +217,24 @@
 
             <!-- TAB 3: GESTIONAR USUARIOS -->
             <section id="tab-users" class="tab-content">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                <div class="vm-s-039">
                     <div>
-                        <h2 style="margin:0; font-size:22px;">Administración de Usuarios</h2>
-                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">Gestión de cuentas, roles (Admin / User) y perfiles académicos en la tabla <code>Users</code> (PostgreSQL).</p>
+                        <h2 class="vm-s-040">Administración de Usuarios</h2>
+                        <p class="vm-s-041">Gestión de cuentas, roles (Admin / User) y perfiles académicos en la tabla <code>Users</code> (PostgreSQL).</p>
                     </div>
                 </div>
 
                 <div class="stat-grid stat-grid-3">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-users" style="color:#007AFF;"></i></div>
+                        <div class="vm-s-042 stat-icon"><i class="vm-s-004 fa-solid fa-users"></i></div>
                         <div class="stat-info"><h4>Total Usuarios</h4><div class="stat-value" id="kpiTotalUsers">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(175,82,222,0.12);"><i class="fa-solid fa-shield-halved" style="color:#AF52DE;"></i></div>
+                        <div class="vm-s-050 stat-icon"><i class="vm-s-051 fa-solid fa-shield-halved"></i></div>
                         <div class="stat-info"><h4>Administradores</h4><div class="stat-value" id="kpiAdminUsers">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-chalkboard-user" style="color:#34C759;"></i></div>
+                        <div class="vm-s-049 stat-icon"><i class="vm-s-044 fa-solid fa-chalkboard-user"></i></div>
                         <div class="stat-info"><h4>Profesores</h4><div class="stat-value" id="kpiTeacherUsers">0</div></div>
                     </div>
                 </div>
@@ -267,11 +264,11 @@
                                 <th>Perfil Escolar</th>
                                 <th>Racha</th>
                                 <th>Exámenes</th>
-                                <th style="text-align:center;">Acciones</th>
+                                <th class="vm-s-047">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="adminUsersTableBody">
-                            <tr><td colspan="8" style="text-align:center; padding:30px;">Cargando usuarios...</td></tr>
+                            <tr><td colspan="8" class="vm-s-048">Cargando usuarios...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -279,24 +276,24 @@
 
             <!-- TAB 4: AUDITORIA -->
             <section id="tab-audit" class="tab-content">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                <div class="vm-s-039">
                     <div>
-                        <h2 style="margin:0; font-size:22px;">Bitácora de Auditoría</h2>
-                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">Eventos registrados en <code>AuditLogs</code> (PostgreSQL) mediante triggers PL/pgSQL y Entity Framework Core.</p>
+                        <h2 class="vm-s-040">Bitácora de Auditoría</h2>
+                        <p class="vm-s-041">Eventos registrados en <code>AuditLogs</code> (PostgreSQL) mediante triggers PL/pgSQL y Entity Framework Core.</p>
                     </div>
                 </div>
 
                 <div class="stat-grid stat-grid-3">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-clipboard-list" style="color:#007AFF;"></i></div>
+                        <div class="vm-s-042 stat-icon"><i class="vm-s-004 fa-solid fa-clipboard-list"></i></div>
                         <div class="stat-info"><h4>Eventos Totales</h4><div class="stat-value" id="kpiAuditTotal">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-circle-plus" style="color:#34C759;"></i></div>
+                        <div class="vm-s-049 stat-icon"><i class="vm-s-044 fa-solid fa-circle-plus"></i></div>
                         <div class="stat-info"><h4>Inserciones</h4><div class="stat-value" id="kpiAuditInserts">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(255,149,0,0.12);"><i class="fa-solid fa-pen-to-square" style="color:#FF9500;"></i></div>
+                        <div class="vm-s-045 stat-icon"><i class="vm-s-046 fa-solid fa-pen-to-square"></i></div>
                         <div class="stat-info"><h4>Modificaciones</h4><div class="stat-value" id="kpiAuditUpdates">0</div></div>
                     </div>
                 </div>
@@ -335,7 +332,7 @@
                             </tr>
                         </thead>
                         <tbody id="adminAuditTableBody">
-                            <tr><td colspan="6" style="text-align:center; padding:30px;">Cargando auditoría...</td></tr>
+                            <tr><td colspan="6" class="vm-s-048">Cargando auditoría...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -343,10 +340,10 @@
 
             <!-- TAB 5: ANALITICA NOSQL (MongoDB Atlas) -->
             <section id="tab-nosql" class="tab-content">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                <div class="vm-s-039">
                     <div>
-                        <h2 style="margin:0; font-size:22px;">Analítica y Colecciones MongoDB Atlas</h2>
-                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">Métricas en tiempo real de caché de diccionario, telemetría de estudio e intentos de quizzes en NoSQL.</p>
+                        <h2 class="vm-s-040">Analítica y Colecciones MongoDB Atlas</h2>
+                        <p class="vm-s-041">Métricas en tiempo real de caché de diccionario, telemetría de estudio e intentos de quizzes en NoSQL.</p>
                     </div>
                     <button type="button" id="btnRefreshNosql" class="btn-secondary-ios">
                         <i class="fa-solid fa-rotate"></i> Actualizar MongoDB
@@ -355,45 +352,45 @@
 
                 <div class="stat-grid stat-grid-3">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(16,185,129,0.12);"><i class="fa-solid fa-leaf" style="color:#10b981;"></i></div>
+                        <div class="vm-s-052 stat-icon"><i class="vm-s-053 fa-solid fa-leaf"></i></div>
                         <div class="stat-info"><h4>Docs MongoDB Atlas</h4><div class="stat-value" id="kpiMongoTotalDocs">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-book-atlas" style="color:#007AFF;"></i></div>
+                        <div class="vm-s-042 stat-icon"><i class="vm-s-004 fa-solid fa-book-atlas"></i></div>
                         <div class="stat-info"><h4>Palabras en Caché</h4><div class="stat-value" id="kpiDictCachedCount">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(175,82,222,0.12);"><i class="fa-solid fa-bolt" style="color:#AF52DE;"></i></div>
+                        <div class="vm-s-050 stat-icon"><i class="vm-s-051 fa-solid fa-bolt"></i></div>
                         <div class="stat-info"><h4>Eventos de Estudio</h4><div class="stat-value" id="kpiLearningEventsTotal">0</div></div>
                     </div>
                 </div>
 
-                <div class="teacher-modules-grid" style="margin-bottom:20px;">
+                <div class="vm-s-054 teacher-modules-grid">
                     <div class="stat-card">
-                        <h3 style="margin:0 0 12px; font-size:15.5px;"><i class="fa-solid fa-cubes" style="color:#10b981;"></i> Colecciones en MongoDB Atlas</h3>
-                        <div id="mongoCollectionsList" style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
-                            <div style="color:#718096;">Cargando colecciones...</div>
+                        <h3 class="vm-s-055"><i class="vm-s-053 fa-solid fa-cubes"></i> Colecciones en MongoDB Atlas</h3>
+                        <div id="mongoCollectionsList" class="vm-s-056">
+                            <div class="vm-s-057">Cargando colecciones...</div>
                         </div>
                     </div>
                     <div class="stat-card">
-                        <h3 style="margin:0 0 12px; font-size:15.5px;"><i class="fa-solid fa-ranking-star" style="color:#007AFF;"></i> Top Palabras Buscadas (Caché)</h3>
-                        <div id="topDictWordsList" style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
-                            <div style="color:#718096;">Cargando ranking...</div>
+                        <h3 class="vm-s-055"><i class="vm-s-004 fa-solid fa-ranking-star"></i> Top Palabras Buscadas (Caché)</h3>
+                        <div id="topDictWordsList" class="vm-s-056">
+                            <div class="vm-s-057">Cargando ranking...</div>
                         </div>
                     </div>
                 </div>
 
                 <div class="teacher-modules-grid">
                     <div class="stat-card">
-                        <h3 style="margin:0 0 12px; font-size:15.5px;"><i class="fa-solid fa-triangle-exclamation" style="color:#FF3B30;"></i> Verbos más Fallados en Quizzes</h3>
-                        <div id="topFailedVerbsList" style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
-                            <div style="color:#718096;">Cargando errores frecuentes...</div>
+                        <h3 class="vm-s-055"><i class="vm-s-058 fa-solid fa-triangle-exclamation"></i> Verbos más Fallados en Quizzes</h3>
+                        <div id="topFailedVerbsList" class="vm-s-056">
+                            <div class="vm-s-057">Cargando errores frecuentes...</div>
                         </div>
                     </div>
                     <div class="stat-card">
-                        <h3 style="margin:0 0 12px; font-size:15.5px;"><i class="fa-solid fa-chart-bar" style="color:#FF9500;"></i> Eventos por Tipo y Horas Pico</h3>
-                        <div id="eventsBreakdownList" style="display:flex; flex-direction:column; gap:8px; font-size:13px;">
-                            <div style="color:#718096;">Cargando telemetría...</div>
+                        <h3 class="vm-s-055"><i class="vm-s-046 fa-solid fa-chart-bar"></i> Eventos por Tipo y Horas Pico</h3>
+                        <div id="eventsBreakdownList" class="vm-s-056">
+                            <div class="vm-s-057">Cargando telemetría...</div>
                         </div>
                     </div>
                 </div>
@@ -401,24 +398,24 @@
 
             <!-- TAB 6: BUZON DE SOPORTE Y REPORTES (MongoDB support_tickets) -->
             <section id="tab-tickets" class="tab-content">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
+                <div class="vm-s-039">
                     <div>
-                        <h2 style="margin:0; font-size:22px;">Buzón de Contacto y Reportes</h2>
-                        <p style="margin:4px 0 0; font-size:13px; color:#718096;">Mensajes de <code>contacto.html</code> y reportes de preguntas/verbos almacenados en <code>support_tickets</code> (MongoDB).</p>
+                        <h2 class="vm-s-040">Buzón de Contacto y Reportes</h2>
+                        <p class="vm-s-041">Mensajes de <code>contacto.html</code> y reportes de preguntas/verbos almacenados en <code>support_tickets</code> (MongoDB).</p>
                     </div>
                 </div>
 
                 <div class="stat-grid stat-grid-3">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-inbox" style="color:#007AFF;"></i></div>
+                        <div class="vm-s-042 stat-icon"><i class="vm-s-004 fa-solid fa-inbox"></i></div>
                         <div class="stat-info"><h4>Total Tickets</h4><div class="stat-value" id="kpiTicketsTotal">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(255,149,0,0.12);"><i class="fa-solid fa-clock" style="color:#FF9500;"></i></div>
+                        <div class="vm-s-045 stat-icon"><i class="vm-s-046 fa-solid fa-clock"></i></div>
                         <div class="stat-info"><h4>Pendientes</h4><div class="stat-value" id="kpiTicketsOpen">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-circle-check" style="color:#34C759;"></i></div>
+                        <div class="vm-s-049 stat-icon"><i class="vm-s-044 fa-solid fa-circle-check"></i></div>
                         <div class="stat-info"><h4>Resueltos</h4><div class="stat-value" id="kpiTicketsResolved">0</div></div>
                     </div>
                 </div>
@@ -455,11 +452,11 @@
                                 <th>Categoría</th>
                                 <th>Asunto / Contexto</th>
                                 <th>Estado</th>
-                                <th style="text-align:center;">Acciones</th>
+                                <th class="vm-s-047">Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="adminTicketsTableBody">
-                            <tr><td colspan="6" style="text-align:center; padding:30px;">Cargando tickets...</td></tr>
+                            <tr><td colspan="6" class="vm-s-048">Cargando tickets...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -469,10 +466,10 @@
     </div>
 
     <!-- Modal Crear / Editar Verbo -->
-    <div id="verbCrudModal" class="dict-modal-overlay" style="display:none;">
-        <div class="dict-modal-content" style="max-width:560px;">
+    <div id="verbCrudModal" class="vm-s-037 dict-modal-overlay">
+        <div class="vm-s-059 dict-modal-content">
             <div class="dict-modal-header">
-                <h2 id="verbModalTitle" style="margin:0;">Nuevo Verbo</h2>
+                <h2 id="verbModalTitle" class="vm-s-060">Nuevo Verbo</h2>
                 <button type="button" data-close-verb-modal class="dict-close-btn">&times;</button>
             </div>
             <form id="verbCrudForm">
@@ -518,7 +515,7 @@
                         </select>
                     </div>
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <div class="vm-s-061">
                     <button type="button" class="btn-secondary-ios" data-close-verb-modal>Cancelar</button>
                     <button type="submit" class="btn-primary-ios">Guardar Verbo</button>
                 </div>
@@ -527,23 +524,23 @@
     </div>
 
     <!-- Modal Crear / Editar Oración -->
-    <div id="sentenceCrudModal" class="dict-modal-overlay" style="display:none;">
-        <div class="dict-modal-content" style="max-width:560px;">
+    <div id="sentenceCrudModal" class="vm-s-037 dict-modal-overlay">
+        <div class="vm-s-059 dict-modal-content">
             <div class="dict-modal-header">
-                <h2 id="sentenceModalTitle" style="margin:0;">Nueva Oración</h2>
+                <h2 id="sentenceModalTitle" class="vm-s-060">Nueva Oración</h2>
                 <button type="button" data-close-sentence-modal class="dict-close-btn">&times;</button>
             </div>
             <form id="sentenceCrudForm">
                 <input type="hidden" id="sentenceEditId">
                 <div class="form-group">
-                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-                        <label class="form-label" style="margin:0;">Verbo asociado</label>
+                    <div class="vm-s-062">
+                        <label class="vm-s-060 form-label">Verbo asociado</label>
                         <button type="button" id="btnAiSuggestSentence" class="ai-action-pill">
                             Sugerir con IA
                         </button>
                     </div>
                     <select id="sVerbId" class="form-input" required></select>
-                    <div id="aiSentenceHint" style="display:none; font-size:12px; margin-top:6px;"></div>
+                    <div id="aiSentenceHint" class="vm-s-063"></div>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Oración en Inglés (usa <code>[GAP]</code> para el espacio)</label>
@@ -559,7 +556,7 @@
                         <input type="text" id="sTranslation" class="form-input" placeholder="Ej: Ella fue a París el verano pasado." required>
                     </div>
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <div class="vm-s-061">
                     <button type="button" class="btn-secondary-ios" data-close-sentence-modal>Cancelar</button>
                     <button type="submit" class="btn-primary-ios">Guardar Oración</button>
                 </div>
@@ -568,10 +565,10 @@
     </div>
 
     <!-- Modal Crear / Editar Usuario -->
-    <div id="userCrudModal" class="dict-modal-overlay" style="display:none;">
-        <div class="dict-modal-content" style="max-width:520px;">
+    <div id="userCrudModal" class="vm-s-037 dict-modal-overlay">
+        <div class="vm-s-064 dict-modal-content">
             <div class="dict-modal-header">
-                <h2 id="userModalTitle" style="margin:0;">Nuevo Usuario</h2>
+                <h2 id="userModalTitle" class="vm-s-060">Nuevo Usuario</h2>
                 <button type="button" data-close-user-modal class="dict-close-btn">&times;</button>
             </div>
             <form id="userCrudForm">
@@ -604,7 +601,7 @@
                     <label class="form-label" id="uPasswordLabel">Contraseña</label>
                     <input type="password" id="uPassword" class="form-input" placeholder="••••••••">
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <div class="vm-s-061">
                     <button type="button" class="btn-secondary-ios" data-close-user-modal>Cancelar</button>
                     <button type="submit" class="btn-primary-ios">Guardar Usuario</button>
                 </div>
@@ -613,13 +610,13 @@
     </div>
 
     <!-- Modal Responder Ticket de Soporte -->
-    <div id="ticketReplyModal" class="dict-modal-overlay" style="display:none;">
-        <div class="dict-modal-content" style="max-width:540px;">
+    <div id="ticketReplyModal" class="vm-s-037 dict-modal-overlay">
+        <div class="vm-s-065 dict-modal-content">
             <div class="dict-modal-header">
-                <h2 id="ticketModalTitle" style="margin:0;">Detalle del Ticket</h2>
+                <h2 id="ticketModalTitle" class="vm-s-060">Detalle del Ticket</h2>
                 <button type="button" data-close-ticket-modal class="dict-close-btn">&times;</button>
             </div>
-            <div id="ticketModalDetails" style="font-size:13.5px; margin-bottom:14px;"></div>
+            <div id="ticketModalDetails" class="vm-s-066"></div>
             <form id="ticketReplyForm">
                 <input type="hidden" id="ticketReplyId">
                 <div class="form-group">
@@ -634,7 +631,7 @@
                     <label class="form-label">Respuesta para el usuario (opcional si solo cambias estado)</label>
                     <textarea id="ticketReplyMessage" class="form-input" rows="3" placeholder="Escribe una respuesta; si el usuario está registrado recibirá notificación..."></textarea>
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <div class="vm-s-061">
                     <button type="button" class="btn-secondary-ios" data-close-ticket-modal>Cancelar</button>
                     <button type="submit" class="btn-primary-ios">Guardar y Responder</button>
                 </div>
@@ -642,7 +639,7 @@
         </div>
     </div>
 
-    <script src="../src/js/admin.js?v=20261125ad" charset="utf-8"></script>
-  <script src="../src/js/cat-assistant.js?v=20261125y" charset="utf-8"></script>
+    <script src="../src/dist/admin.min.js?v=20261125af" charset="utf-8"></script>
+  <script src="../src/dist/cat-assistant.min.js?v=20261125af" charset="utf-8"></script>
 </body>
 </html>

@@ -94,7 +94,7 @@
           const cfgSanitizeAvatar = cfg && cfg.sanitizeAvatarUrl ? cfg.sanitizeAvatarUrl : (() => '');
           const safeAvatarSrc = cfgSanitizeAvatar(user.ProfilePicture || user.profilePicture);
           const avatarHtml = safeAvatarSrc
-            ? `<img src="${cfgEsc(safeAvatarSrc)}" alt="" style="width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; display: block;">`
+            ? `<img src="${cfgEsc(safeAvatarSrc)}" alt="" class="vm-s-214">`
             : `<i class="fa-solid fa-user-circle"></i>`;
 
           const userRole = user.Role || user.role || 'User';
@@ -136,7 +136,7 @@
           }
 
           statusEl.innerHTML = `
-            <a href="pages/profile.html" aria-label="Mi Perfil" style="width: 100%; height: 100%; color: white; text-decoration: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden;">
+            <a href="pages/profile.html" aria-label="Mi Perfil" class="vm-s-215">
                 ${avatarHtml}
             </a>`;
           statusEl.removeAttribute('data-i18n');

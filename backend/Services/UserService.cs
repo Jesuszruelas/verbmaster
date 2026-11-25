@@ -64,12 +64,18 @@ namespace VerbMaster.Services
         private readonly WebAppContext _context;
         private readonly IConfiguration _config;
         private readonly INotificationClient? _notificationClient;
+        private readonly IEmailSender? _emailSender;
 
-        public UserService(WebAppContext context, IConfiguration config, INotificationClient? notificationClient = null)
+        public UserService(
+            WebAppContext context,
+            IConfiguration config,
+            INotificationClient? notificationClient = null,
+            IEmailSender? emailSender = null)
         {
             _context = context;
             _config = config;
             _notificationClient = notificationClient;
+            _emailSender = emailSender;
         }
 
         public async Task<UserResponseDTO?> LoginAsync(LoginDTO loginDto)
@@ -221,6 +227,116 @@ namespace VerbMaster.Services
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
             return (true, null);
+        }
+
+        public async Task<(bool Success, int StatusCode, string Message)> RequestPasswordResetAsync(string email, string resetOrigin)
+        {
+            if (_emailSender == null || !_emailSender.IsConfigured)
+            {
+                return (false, 503, "El servicio automático de correo aún no está configurado en el servidor.");
+            }
+
+            const string genericSuccess = "Si existe una cuenta asociada a ese correo, recibirás instrucciones para restablecer tu contraseña.";
+            var normalizedEmail = (email ?? string.Empty).Trim().ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(normalizedEmail))
+            {
+                return (true, 200, genericSuccess);
+            }
+
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
+            if (user == null)
+            {
+                return (true, 200, genericSuccess);
+            }
+
+            var rawToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+            var tokenHash = ComputeTokenHash(rawToken);
+            user.PasswordResetTokenHash = tokenHash;
+            user.PasswordResetExpiresUtc = DateTime.UtcNow.AddMinutes(15);
+            await _context.SaveChangesAsync();
+
+            var safeOrigin = string.IsNullOrWhiteSpace(resetOrigin)
+                ? "https://verbmaster-1.vercel.app"
+                : resetOrigin.TrimEnd('/');
+            var resetUrl = $"{safeOrigin}/pages/login.html?resetEmail={Uri.EscapeDataString(user.Email)}&resetToken={Uri.EscapeDataString(rawToken)}";
+            var encodedName = System.Net.WebUtility.HtmlEncode(user.Name);
+
+            var subject = "VerbMaster — Restablece tu contraseña";
+            var textBody =
+                $"Hola {user.Name},\n\n" +
+                $"Recibimos una solicitud para restablecer tu contraseña en VerbMaster.\n" +
+                $"Abre este enlace (válido durante 15 minutos):\n{resetUrl}\n\n" +
+                $"O usa este código de recuperación en la pantalla de inicio de sesión:\n{rawToken}\n\n" +
+                $"Si no solicitaste este cambio, puedes ignorar este correo.";
+
+            var htmlBody =
+                $"<div style=\"font-family:Arial,sans-serif;max-width:540px;margin:0 auto;color:#0f172a;\">" +
+                $"<h2>Restablece tu contraseña de VerbMaster</h2>" +
+                $"<p>Hola <strong>{encodedName}</strong>,</p>" +
+                $"<p>Recibimos una solicitud para cambiar tu contraseña. Este enlace expira en <strong>15 minutos</strong>:</p>" +
+                $"<p><a href=\"{resetUrl}\" style=\"display:inline-block;padding:12px 20px;background:#2563eb;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold;\">Restablecer contraseña</a></p>" +
+                $"<p>También puedes copiar y pegar este código en la pantalla de recuperación:</p>" +
+                $"<p><code style=\"background:#f1f5f9;padding:6px 10px;border-radius:6px;font-size:14px;\">{rawToken}</code></p>" +
+                $"<p style=\"color:#64748b;font-size:12px;\">Si no solicitaste este cambio, ignora este mensaje.</p>" +
+                $"</div>";
+
+            var (sent, error) = await _emailSender.SendAsync(user.Email, subject, htmlBody, textBody);
+            if (!sent)
+            {
+                user.PasswordResetTokenHash = null;
+                user.PasswordResetExpiresUtc = null;
+                await _context.SaveChangesAsync();
+                return (false, 502, error ?? "No se pudo enviar el correo de recuperación.");
+            }
+
+            return (true, 200, genericSuccess);
+        }
+
+        public async Task<(bool Success, string? Error)> ResetPasswordAsync(string email, string token, string newPassword)
+        {
+            var normalizedEmail = (email ?? string.Empty).Trim().ToLowerInvariant();
+            var trimmedToken = (token ?? string.Empty).Trim().ToLowerInvariant();
+
+            if (string.IsNullOrWhiteSpace(normalizedEmail) || string.IsNullOrWhiteSpace(trimmedToken))
+            {
+                return (false, "Debes proporcionar el correo y el código de recuperación.");
+            }
+
+            if (!IsStrongPassword(newPassword))
+            {
+                return (false, "La nueva contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.");
+            }
+
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
+            if (user == null ||
+                string.IsNullOrEmpty(user.PasswordResetTokenHash) ||
+                !user.PasswordResetExpiresUtc.HasValue ||
+                user.PasswordResetExpiresUtc.Value < DateTime.UtcNow)
+            {
+                return (false, "El enlace o código de recuperación es inválido o expiró.");
+            }
+
+            var candidateHash = ComputeTokenHash(trimmedToken);
+            var storedBytes = Encoding.UTF8.GetBytes(user.PasswordResetTokenHash);
+            var candidateBytes = Encoding.UTF8.GetBytes(candidateHash);
+            if (storedBytes.Length != candidateBytes.Length ||
+                !CryptographicOperations.FixedTimeEquals(storedBytes, candidateBytes))
+            {
+                return (false, "El enlace o código de recuperación es inválido o expiró.");
+            }
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            user.PasswordResetTokenHash = null;
+            user.PasswordResetExpiresUtc = null;
+            user.LastActivity = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+            return (true, null);
+        }
+
+        private static string ComputeTokenHash(string rawToken)
+        {
+            var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(rawToken));
+            return Convert.ToHexString(bytes).ToLowerInvariant();
         }
 
         public async Task<UserResponseDTO?> UpdateStatsAsync(int userId, int verbsLearned, int examsTakenIncrement, int streak)

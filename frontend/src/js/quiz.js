@@ -818,10 +818,10 @@ function showCompletarQuestion() {
     const questionHtml = `
         <div class="question-content">
             <span class="q-label">${t('quiz-mode-completar') || 'Completar el texto'}</span>
-            <div class="q-verb" style="font-size: 20px; line-height: 1.6; margin: 15px 0;">
-                ${quizEsc(sentenceParts[0])}<span style="color: #007aff; text-decoration: underline; font-weight: 700;">____</span>${quizEsc(sentenceParts[1])}
+            <div class="vm-s-308 q-verb">
+                ${quizEsc(sentenceParts[0])}<span class="vm-s-309">____</span>${quizEsc(sentenceParts[1])}
             </div>
-            <div class="q-trans" style="opacity: 0.8; font-style: italic;">"${quizEsc(translation)}"</div>
+            <div class="vm-s-310 q-trans">"${quizEsc(translation)}"</div>
         </div>
     `;
 
@@ -855,7 +855,7 @@ function showArrastrarQuestion() {
     const questionHtml = `
         <div class="question-content">
             <span class="q-label">${t('quiz-mode-arrastrar') || 'Arrastrar para aprender'}</span>
-            <p style="font-size: 14px; color: #718096; margin-bottom: 20px;">Relaciona cada verbo con su traducción correcta</p>
+            <p class="vm-s-311">Relaciona cada verbo con su traducción correcta</p>
             
             <div class="drag-container" id="dragSource">
                 ${shuffledEnglish.map(v => `
@@ -872,7 +872,7 @@ function showArrastrarQuestion() {
                 `).join('')}
             </div>
             
-            <button id="checkArrastrarBtn" class="btn-check-premium" style="margin: 25px auto 0; display: none;">Comprobar</button>
+            <button id="checkArrastrarBtn" class="vm-s-312 btn-check-premium">Comprobar</button>
         </div>
     `;
 
@@ -915,7 +915,7 @@ function showFlashcardQuestion() {
     currentQuestion = verb;
 
     const questionHtml = `
-        <div class="question-content" style="perspective: 1000px;">
+        <div class="vm-s-313 question-content">
             <span class="q-label">Flashcards</span>
             <p class="flashcard-instruction">Haz clic en la tarjeta para voltearla</p>
             
@@ -1575,25 +1575,25 @@ function showResults() {
     });
 
     const reviewHtml = quizAttemptAnswers.length > 0 ? `
-        <div style="margin-top:20px; text-align:left; border-top:1px solid rgba(0,0,0,0.08); padding-top:16px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-                <strong style="font-size:14px;"><i class="fa-solid fa-list-check" style="color:#007AFF;"></i> Detalle guardado en MongoDB (${quizAttemptAnswers.length})</strong>
-                <a href="profile.html?tab=review" style="font-size:12.5px; color:#007AFF; font-weight:600; text-decoration:none;">Ver historial completo →</a>
+        <div class="vm-s-314">
+            <div class="vm-s-315">
+                <strong class="vm-s-305"><i class="vm-s-004 fa-solid fa-list-check"></i> Detalle guardado en MongoDB (${quizAttemptAnswers.length})</strong>
+                <a href="profile.html?tab=review" class="vm-s-316">Ver historial completo →</a>
             </div>
-            <div style="max-height:240px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; scrollbar-width:none;">
+            <div class="vm-s-317">
                 ${quizAttemptAnswers.map((a, idx) => `
-                    <div style="padding:8px 10px; border-radius:10px; font-size:12.5px; background:${a.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                            <div style="min-width:0;">
-                                <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${quizEsc(a.verbName || a.prompt || 'Pregunta')}</div>
-                                <div style="opacity:0.85;">Tu resp: <b>${quizEsc(a.userAnswer || '-')}</b> ${!a.isCorrect ? `· Correcta: <b style="color:#16a34a;">${quizEsc(a.correctAnswer)}</b>` : ''}</div>
+                    <div class="vm-ans-row vm-ans-row-sm ${a.isCorrect ? 'vm-ans-row-ok' : 'vm-ans-row-err'}">
+                        <div class="vm-s-318">
+                            <div class="vm-s-319">
+                                <div class="vm-s-320">${quizEsc(a.verbName || a.prompt || 'Pregunta')}</div>
+                                <div class="vm-s-321">Tu resp: <b>${quizEsc(a.userAnswer || '-')}</b> ${!a.isCorrect ? `· Correcta: <b class="vm-s-284">${quizEsc(a.correctAnswer)}</b>` : ''}</div>
                             </div>
-                            <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                                ${!a.isCorrect ? `<button type="button" data-explain-idx="${idx}" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
-                                <i class="fa-solid ${a.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${a.isCorrect ? '#16a34a' : '#dc2626'};"></i>
+                            <div class="vm-s-322">
+                                ${!a.isCorrect ? `<button type="button" data-explain-idx="${idx}" class="vm-s-286 ai-action-pill">Explicar</button>` : ''}
+                                <i class="fa-solid ${a.isCorrect ? 'fa-circle-check vm-ans-icon-ok' : 'fa-circle-xmark vm-ans-icon-err'}"></i>
                             </div>
                         </div>
-                        <div id="quiz-ai-exp-${idx}" style="display:none; margin-top:6px; padding:8px; border-radius:8px; background:rgba(88,86,214,0.08); font-size:12px; line-height:1.45;"></div>
+                        <div id="quiz-ai-exp-${idx}" class="vm-s-323"></div>
                     </div>
                 `).join('')}
             </div>
@@ -1604,19 +1604,19 @@ function showResults() {
     resultsContainer.innerHTML = `
         <div class="results-card animate-in">
             <div class="results-icon">${icon}</div>
-            <h2 style="color: #1a202c; font-size: 28px; margin-bottom: 10px;">${t('quiz-finished')}</h2>
-            <p style="color: #718096; margin-bottom: 30px;">${t('quiz-final-score')}:</p>
+            <h2 class="vm-s-324">${t('quiz-finished')}</h2>
+            <p class="vm-s-325">${t('quiz-final-score')}:</p>
             <div class="results-score-badge">
                 <span class="score-large">${score}</span>
                 <span class="score-total">/ ${quizVerbs.length}</span>
             </div>
             <div class="results-rank">${rank}</div>
             ${reviewHtml}
-            <button type="button" id="quizRetryBtn" class="btn-check-premium" style="margin-top: 24px;">
+            <button type="button" id="quizRetryBtn" class="vm-s-326 btn-check-premium">
                 ${t('quiz-try-again') || 'Intentar de nuevo'}
             </button>
-            <div style="text-align: left;">
-                <button type="button" id="quizResultsBackBtn" class="btn-header" style="margin-top: 15px; background: none; border: none; color: #4a5568; font-weight: 600; padding-left: 0;">
+            <div class="vm-s-327">
+                <button type="button" id="quizResultsBackBtn" class="vm-s-328 btn-header">
                     <i class="fa-solid fa-arrow-left"></i> ${t('quiz-back-menu') || 'Volver al Menú'}
                 </button>
             </div>
@@ -1905,7 +1905,7 @@ if (answerInputField) {
             // Optional: Show a quick temporary tooltip/feedback
             const feedback = document.getElementById('feedback');
             if (feedback && !isChecking) {
-                feedback.innerHTML = `<span style="color: #e53e3e; font-size: 14px;">${currentLang === 'es' ? 'No se permiten números' : 'Numbers are not allowed'}</span>`;
+                feedback.innerHTML = `<span class="vm-s-329">${currentLang === 'es' ? 'No se permiten números' : 'Numbers are not allowed'}</span>`;
                 setTimeout(() => {
                     if (!isChecking && feedback.innerHTML.includes(currentLang === 'es' ? 'No se permiten números' : 'Numbers are not allowed')) {
                         feedback.innerHTML = '';
@@ -2168,11 +2168,11 @@ window.explainQuizResultError = async function (idx, btnEl) {
         const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
         box.innerHTML = `
             <div><strong>${quizEsc(badge)}:</strong> ${quizEsc(data.explanation || '')}</div>
-            ${data.rule ? `<div style="margin-top:3px;"><b>Regla:</b> ${quizEsc(data.rule)}</div>` : ''}
-            ${data.mnemonic ? `<div style="margin-top:3px; color:#5856D6;"><b>Truco:</b> ${quizEsc(data.mnemonic)}</div>` : ''}
+            ${data.rule ? `<div class="vm-s-288"><b>Regla:</b> ${quizEsc(data.rule)}</div>` : ''}
+            ${data.mnemonic ? `<div class="vm-s-289"><b>Truco:</b> ${quizEsc(data.mnemonic)}</div>` : ''}
         `;
     } catch (err) {
-        box.innerHTML = `<span style="color:#d97706;">${quizEsc(err.message || 'No se pudo consultar la IA.')}</span>`;
+        box.innerHTML = `<span class="vm-s-253">${quizEsc(err.message || 'No se pudo consultar la IA.')}</span>`;
     } finally {
         if (btnEl) btnEl.disabled = false;
     }

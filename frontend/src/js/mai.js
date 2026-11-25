@@ -66,17 +66,17 @@ function renderVerbsSkeleton() {
     if (!grid) return;
     grid.innerHTML = Array.from({ length: 6 }, () => `
         <div class="verb-card vm-skeleton-card" aria-hidden="true">
-            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
-                <div class="vm-skeleton" style="width:44px; height:44px; border-radius:12px;"></div>
-                <div style="flex:1;">
-                    <div class="vm-skeleton" style="width:42%; height:16px; margin-bottom:6px;"></div>
-                    <div class="vm-skeleton" style="width:65%; height:12px;"></div>
+            <div class="vm-s-216">
+                <div class="vm-s-217 vm-skeleton"></div>
+                <div class="vm-s-218">
+                    <div class="vm-s-219 vm-skeleton"></div>
+                    <div class="vm-s-220 vm-skeleton"></div>
                 </div>
             </div>
-            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
-                <div class="vm-skeleton" style="height:44px; border-radius:10px;"></div>
-                <div class="vm-skeleton" style="height:44px; border-radius:10px;"></div>
-                <div class="vm-skeleton" style="height:44px; border-radius:10px;"></div>
+            <div class="vm-s-221">
+                <div class="vm-s-222 vm-skeleton"></div>
+                <div class="vm-s-222 vm-skeleton"></div>
+                <div class="vm-s-222 vm-skeleton"></div>
             </div>
         </div>
     `).join('');
@@ -185,7 +185,7 @@ function renderVerbs() {
     grid.innerHTML = paginatedVerbs.map((verb, index) => `
                 <div class="verb-card animate-in delay-${(index % 5) + 1}" data-verb-id="${Number(verb.id) || 0}">
                     <div class="verb-header">
-                        <div class="verb-icon" style="background: ${escapeHtml(verb.color)}">
+                        <div class="verb-icon" data-verb-color="${escapeHtml(verb.color)}">
                             ${escapeHtml((verb.verb || '?')[0].toUpperCase())}
                         </div>
                         <div class="verb-info">
@@ -203,28 +203,28 @@ function renderVerbs() {
                         </div>
                     </div>
                     <div class="verb-forms">
-                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
+                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'} ${tenseFilter === 'futuro' ? 'vm-d-none' : ''}">
                             <div class="form-label">${t('form-present')}</div>
                             <div class="form-value">
                                 ${escapeHtml(verb.present)}
                                 <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.present)}" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
-                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
+                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'} ${tenseFilter === 'futuro' ? 'vm-d-none' : ''}">
                             <div class="form-label">${t('form-past')}</div>
                             <div class="form-value">
                                 ${escapeHtml(verb.past)}
                                 <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.past)}" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
-                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
+                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'} ${tenseFilter === 'futuro' ? 'vm-d-none' : ''}">
                             <div class="form-label">${t('form-participle')}</div>
                             <div class="form-value past-participle">
                                 ${escapeHtml(verb.participle)}
                                 <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.participle)}" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
-                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'futuro' ? '' : 'hidden-tense'}" style="${tenseFilter === 'pasado' ? 'display:none' : ''}">
+                        <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'futuro' ? '' : 'hidden-tense'} ${tenseFilter === 'pasado' ? 'vm-d-none' : ''}">
                             <div class="form-label">${t('form-future')}</div>
                             <div class="form-value">
                                 ${escapeHtml(verb.future)}
@@ -238,6 +238,11 @@ function renderVerbs() {
                     </div>
                 </div>
             `).join('');
+
+    grid.querySelectorAll('.verb-icon[data-verb-color]').forEach((el) => {
+        const bg = el.getAttribute('data-verb-color');
+        if (bg) el.style.background = bg;
+    });
 
     if (!grid.dataset.verbGridDelegated) {
         grid.dataset.verbGridDelegated = '1';
@@ -291,7 +296,7 @@ function renderPagination(totalPages) {
         if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
             buttons += `<button type="button" class="pagination-btn ${i === currentPage ? 'active' : ''}" data-page="${i}">${i}</button>`;
         } else if (i === currentPage - 3 || i === currentPage + 3) {
-            buttons += `<span style="padding: 10px;">...</span>`;
+            buttons += `<span class="vm-s-223">...</span>`;
         }
     }
 
@@ -577,13 +582,13 @@ async function searchDictionaryAPI(word) {
             const meanings = Array.isArray(data.meanings) ? data.meanings : [];
             if (meanings.length > 0) {
                 meaningsBox.innerHTML = meanings.map(m => `
-                    <div style="margin-bottom:10px; padding-top:8px; border-top:1px solid rgba(128,128,128,0.16);">
-                        <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:#007AFF; margin-bottom:4px;">${escapeHtml(m.partOfSpeech || 'definición')}</div>
+                    <div class="vm-s-224">
+                        <div class="vm-s-225">${escapeHtml(m.partOfSpeech || 'definición')}</div>
                         ${(m.definitions || []).map(d => `
-                            <div style="font-size:13px; margin-bottom:4px; line-height:1.4;">• ${escapeHtml(d.definition)}</div>
-                            ${d.example ? `<div style="font-size:12px; color:#718096; font-style:italic; margin-left:10px; margin-bottom:4px;">"${escapeHtml(d.example)}"</div>` : ''}
+                            <div class="vm-s-226">• ${escapeHtml(d.definition)}</div>
+                            ${d.example ? `<div class="vm-s-227">"${escapeHtml(d.example)}"</div>` : ''}
                         `).join('')}
-                        ${(m.synonyms && m.synonyms.length) ? `<div style="font-size:11.5px; color:#64748b; margin-top:4px;"><b>Sinónimos:</b> ${escapeHtml(m.synonyms.join(', '))}</div>` : ''}
+                        ${(m.synonyms && m.synonyms.length) ? `<div class="vm-s-228"><b>Sinónimos:</b> ${escapeHtml(m.synonyms.join(', '))}</div>` : ''}
                     </div>
                 `).join('');
             } else {
@@ -649,12 +654,12 @@ async function openVerbDetail(verbId) {
 
     body.innerHTML = `
         <div class="verb-detail-hero">
-            <div class="verb-detail-avatar" style="background: ${verb.color};">
+            <div class="verb-detail-avatar" data-verb-color="${escapeHtml(verb.color)}">
                 ${escapeHtml(verb.verb[0].toUpperCase())}
             </div>
-            <div style="flex: 1;">
-                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                    <h2 style="margin:0; font-size:26px; text-transform:capitalize;">${escapeHtml(verb.verb)}</h2>
+            <div class="vm-s-229">
+                <div class="vm-s-230">
+                    <h2 class="vm-s-231">${escapeHtml(verb.verb)}</h2>
                     <span class="tag ${verb.irregular ? 'tag-irregular' : 'tag-regular'}">
                         ${verb.irregular ? t('filter-irregular') : t('filter-regular')}
                     </span>
@@ -662,7 +667,7 @@ async function openVerbDetail(verbId) {
                         ${escapeHtml(levelLabel)}
                     </span>
                 </div>
-                <div style="font-size:16px; color:#64748b; margin-top:4px; font-weight:500;">${escapeHtml(verb.translation)}</div>
+                <div class="vm-s-232">${escapeHtml(verb.translation)}</div>
                 <div id="verbDetailPhoneticArea"></div>
             </div>
         </div>
@@ -699,60 +704,60 @@ async function openVerbDetail(verbId) {
         </div>
 
         <div class="sentences-section-title">
-            <i class="fa-solid fa-comments" style="color:#007AFF;"></i>
+            <i class="vm-s-004 fa-solid fa-comments"></i>
             <span>Ejemplos de oraciones en contexto</span>
         </div>
         <div id="verbDetailSentences">
-            <div style="text-align:center; padding:18px; color:#718096;">
+            <div class="vm-s-233">
                 <i class="fa-solid fa-spinner fa-spin"></i> Cargando oraciones...
             </div>
         </div>
 
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid rgba(128,128,128,0.16);">
-            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <button type="button" data-modal-action="toggle-note" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
-                    <i class="fa-solid fa-note-sticky" style="color:#AF52DE;"></i> Mi Nota / Mazo
+        <div class="vm-s-234">
+            <div class="vm-s-235">
+                <button type="button" data-modal-action="toggle-note" class="vm-s-236 btn-secondary-ios">
+                    <i class="vm-s-051 fa-solid fa-note-sticky"></i> Mi Nota / Mazo
                 </button>
                 <button type="button" data-modal-action="ai-coach" data-verb-id="${verb.id}" class="ai-action-pill">
                     Tips IA
                 </button>
-                <button type="button" data-modal-action="toggle-report" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
-                    <i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar error
+                <button type="button" data-modal-action="toggle-report" class="vm-s-236 btn-secondary-ios">
+                    <i class="vm-s-180 fa-solid fa-flag"></i> Reportar error
                 </button>
             </div>
-            <a href="pages/profile.html?tab=notebook" style="font-size:12px; color:#007AFF; text-decoration:none; font-weight:600;">Ver mi cuaderno →</a>
+            <a href="pages/profile.html?tab=notebook" class="vm-s-237">Ver mi cuaderno →</a>
         </div>
 
-        <div id="verbAiCoachBox" style="display:none; margin-top:10px; background:rgba(88,86,214,0.08); border:1px solid rgba(88,86,214,0.22); border-radius:12px; padding:12px; font-size:13px;"></div>
+        <div id="verbAiCoachBox" class="vm-s-238"></div>
 
-        <div id="verbQuickNoteBox" style="display:none; margin-top:10px; background:rgba(175,82,222,0.06); border:1px solid rgba(175,82,222,0.18); border-radius:12px; padding:12px;">
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-                <input type="text" id="quickNoteDeck" class="form-input" placeholder="Mazo (ej: Irregulares)" value="General" style="padding:8px 10px; font-size:13px;">
-                <input type="text" id="quickNoteExample" class="form-input" placeholder="Tu ejemplo propio (opcional)" style="padding:8px 10px; font-size:13px;">
+        <div id="verbQuickNoteBox" class="vm-s-239">
+            <div class="vm-s-240">
+                <input type="text" id="quickNoteDeck" class="vm-s-241 form-input" placeholder="Mazo (ej: Irregulares)" value="General">
+                <input type="text" id="quickNoteExample" class="vm-s-241 form-input" placeholder="Tu ejemplo propio (opcional)">
             </div>
-            <textarea id="quickNoteContent" class="form-input" rows="2" placeholder="Escribe un truco o nota para recordar '${escapeHtml(verb.verb)}'..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; resize:vertical;"></textarea>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px; flex-wrap:wrap;">
-                <span id="quickNoteStatus" style="font-size:12px; color:#718096;"></span>
-                <button type="button" data-modal-action="save-note" data-verb-id="${verb.id}" data-verb-name="${escapeHtml(verb.verb)}" class="btn-primary-ios" style="padding:6px 14px; font-size:12.5px;">
+            <textarea id="quickNoteContent" class="vm-s-242 form-input" rows="2" placeholder="Escribe un truco o nota para recordar '${escapeHtml(verb.verb)}'..."></textarea>
+            <div class="vm-s-243">
+                <span id="quickNoteStatus" class="vm-s-198"></span>
+                <button type="button" data-modal-action="save-note" data-verb-id="${verb.id}" data-verb-name="${escapeHtml(verb.verb)}" class="vm-s-244 btn-primary-ios">
                     <i class="fa-solid fa-bookmark"></i> Guardar nota
                 </button>
             </div>
         </div>
 
-        <div id="verbReportBox" style="display:none; margin-top:10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.22); border-radius:12px; padding:12px;">
-            <input type="text" id="verbReportMsg" class="form-input" placeholder="Describe el error en este verbo o traducción..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; margin-bottom:8px;">
-            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
-                <span id="verbReportStatus" style="font-size:12px;"></span>
-                <button type="button" data-modal-action="send-report" data-verb-id="${verb.id}" data-verb-name="${escapeHtml(verb.verb)}" class="btn-primary-ios" style="padding:6px 12px; font-size:12px; background:#f59e0b;">Enviar reporte</button>
+        <div id="verbReportBox" class="vm-s-245">
+            <input type="text" id="verbReportMsg" class="vm-s-246 form-input" placeholder="Describe el error en este verbo o traducción...">
+            <div class="vm-s-247">
+                <span id="verbReportStatus" class="vm-s-248"></span>
+                <button type="button" data-modal-action="send-report" data-verb-id="${verb.id}" data-verb-name="${escapeHtml(verb.verb)}" class="vm-s-249 btn-primary-ios">Enviar reporte</button>
             </div>
         </div>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:18px;">
+        <div class="vm-s-250">
             <button id="verbLearnedBtn" type="button" data-modal-action="toggle-learned" data-verb-id="${verb.id}" class="btn-learned-toggle ${learnedVerbIds.has(verb.id) ? 'is-learned' : ''}">
                 <i class="fa-solid ${learnedVerbIds.has(verb.id) ? 'fa-circle-check' : 'fa-bookmark'}"></i>
                 <span>${learnedVerbIds.has(verb.id) ? 'Verbo aprendido' : 'Marcar como aprendido'}</span>
             </button>
-            <div style="display:flex; gap:10px;">
+            <div class="vm-s-251">
                 <button type="button" data-modal-action="close-modal" class="btn-secondary-ios">Cerrar</button>
                 <button type="button" data-modal-action="go-quiz" class="btn-primary-ios">
                     <i class="fa-solid fa-bolt"></i> Practicar en Quiz
@@ -760,6 +765,11 @@ async function openVerbDetail(verbId) {
             </div>
         </div>
     `;
+
+    body.querySelectorAll('.verb-detail-avatar[data-verb-color]').forEach((el) => {
+        const bg = el.getAttribute('data-verb-color');
+        if (bg) el.style.background = bg;
+    });
 
     if (!body.dataset.detailModalDelegated) {
         body.dataset.detailModalDelegated = '1';
@@ -813,7 +823,7 @@ async function openVerbDetail(verbId) {
                 phoneticArea.innerHTML = `
                     <div class="phonetic-pill">
                         <span>IPA: ${escapeHtml(phoneticText || '/' + lookupWord + '/')}</span>
-                        ${audioUrl ? `<button type="button" id="verbDetailNativePlay" style="background:none;border:none;color:#007AFF;cursor:pointer;padding:0;font-size:14px;" title="Pronunciación nativa"><i class="fa-solid fa-circle-play"></i></button>` : ''}
+                        ${audioUrl ? `<button type="button" id="verbDetailNativePlay" class="vm-s-252" title="Pronunciación nativa"><i class="fa-solid fa-circle-play"></i></button>` : ''}
                     </div>
                 `;
                 const playNative = document.getElementById('verbDetailNativePlay');
@@ -1058,7 +1068,7 @@ window.loadVerbAiCoach = async function (verbId) {
 
     box.style.display = 'block';
     if (!cfg || !cfg.isRealSessionUser || !cfg.isRealSessionUser(user)) {
-        box.innerHTML = `<span style="color:#d97706;">Inicia sesión con tu cuenta para consultar a Gemini IA.</span>`;
+        box.innerHTML = `<span class="vm-s-253">Inicia sesión con tu cuenta para consultar a Gemini IA.</span>`;
         return;
     }
 
@@ -1084,16 +1094,16 @@ window.loadVerbAiCoach = async function (verbId) {
         const colls = Array.isArray(data.collocations) ? data.collocations : [];
         const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
         box.innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <strong style="color:#5856D6;">Coach IA (${escapeHtml(badge)})</strong>
+            <div class="vm-s-254">
+                <strong class="vm-s-255">Coach IA (${escapeHtml(badge)})</strong>
             </div>
-            ${data.summary ? `<div style="margin-bottom:6px;">${escapeHtml(data.summary)}</div>` : ''}
-            ${colls.length ? `<div style="margin-bottom:6px;"><b>Expresiones útiles:</b><ul style="margin:4px 0 0 18px; padding:0;">${colls.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>` : ''}
-            ${data.commonMistake ? `<div style="margin-bottom:4px;"><b>Error común:</b> ${escapeHtml(data.commonMistake)}</div>` : ''}
-            ${data.memoryTrick ? `<div style="color:#5856D6;"><b>Truco:</b> ${escapeHtml(data.memoryTrick)}</div>` : ''}
+            ${data.summary ? `<div class="vm-s-256">${escapeHtml(data.summary)}</div>` : ''}
+            ${colls.length ? `<div class="vm-s-256"><b>Expresiones útiles:</b><ul class="vm-s-257">${colls.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>` : ''}
+            ${data.commonMistake ? `<div class="vm-s-258"><b>Error común:</b> ${escapeHtml(data.commonMistake)}</div>` : ''}
+            ${data.memoryTrick ? `<div class="vm-s-255"><b>Truco:</b> ${escapeHtml(data.memoryTrick)}</div>` : ''}
         `;
     } catch (err) {
-        box.innerHTML = `<span style="color:#d97706;">${escapeHtml(err.message || 'Error al consultar IA.')}</span>`;
+        box.innerHTML = `<span class="vm-s-253">${escapeHtml(err.message || 'Error al consultar IA.')}</span>`;
     }
 };
 
@@ -1129,8 +1139,8 @@ function renderHeaderNotifications() {
 
     if (!headerNotifItems.length) {
         listEl.innerHTML = `
-            <div style="padding:26px 16px; text-align:center; color:#718096; font-size:13px;">
-                <i class="fa-regular fa-bell-slash" style="font-size:22px; opacity:0.5; margin-bottom:6px; display:block;"></i>
+            <div class="vm-s-212">
+                <i class="vm-s-213 fa-regular fa-bell-slash"></i>
                 No tienes notificaciones todavía.
             </div>
         `;

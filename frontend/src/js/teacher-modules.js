@@ -100,10 +100,10 @@ function refreshTeacherStats() {
     if (sp) {
         if (s.length) {
             sp.innerHTML = s.slice(0, 3).map(function (x) {
-                return '<span style="display:inline-block;background:#E8F2FF;color:#007AFF;border-radius:6px;padding:2px 8px;margin:2px;font-size:12px;">' + tchEsc(x.name) + '</span>';
-            }).join('') + (s.length > 3 ? '<span style="font-size:12px;color:#718096"> +' + (s.length - 3) + ' m\u00e1s</span>' : '');
+                return '<span class="vm-s-330">' + tchEsc(x.name) + '</span>';
+            }).join('') + (s.length > 3 ? '<span class="vm-s-331"> +' + (s.length - 3) + ' m\u00e1s</span>' : '');
         } else {
-            sp.innerHTML = '<span style="color:#a0aec0">Sin estudiantes a\u00fan.</span>';
+            sp.innerHTML = '<span class="vm-s-332">Sin estudiantes a\u00fan.</span>';
         }
     }
 
@@ -112,10 +112,10 @@ function refreshTeacherStats() {
         var at = tchGetTasks().filter(function (x) { return !x.done; });
         if (at.length) {
             tp.innerHTML = at.slice(0, 2).map(function (x) {
-                return '<div style="font-size:12px;padding:3px 0;color:#4a5568;">\uD83D\uDCCB ' + tchEsc(x.title) + '</div>';
-            }).join('') + (at.length > 2 ? '<span style="font-size:11px;color:#718096">+' + (at.length - 2) + ' m\u00e1s</span>' : '');
+                return '<div class="vm-s-333">\uD83D\uDCCB ' + tchEsc(x.title) + '</div>';
+            }).join('') + (at.length > 2 ? '<span class="vm-s-334">+' + (at.length - 2) + ' m\u00e1s</span>' : '');
         } else {
-            tp.innerHTML = '<span style="color:#a0aec0">Sin ejercicios activos.</span>';
+            tp.innerHTML = '<span class="vm-s-332">Sin ejercicios activos.</span>';
         }
     }
 
@@ -125,15 +125,15 @@ function refreshTeacherStats() {
         lp.innerHTML = al.length ? al.map(function (c) {
             var lDef = ALL_LEVELS.find(function (l) { return l.code === c; });
             var color = lDef ? lDef.color : '#007AFF';
-            return '<div style="display:inline-block;background:' + color + ';color:#ffffff;border-radius:6px;padding:3px 8px;margin:3px 2px;font-size:11px;font-weight:700;box-shadow:0 2px 5px ' + color + '40;">' + c + '</div>';
-        }).join('') : '<div style="color:#a0aec0;font-size:13px;padding-top:4px;">Ning\u00fan nivel activo.</div>';
+            return '<div class="vm-s-335">' + c + '</div>';
+        }).join('') : '<div class="vm-s-336">Ning\u00fan nivel activo.</div>';
     }
 
     var rp = document.getElementById('reportsPreview');
     if (rp) {
         rp.innerHTML = s.length
-            ? '<span style="color:#4a5568">' + s.length + ' alumno(s) registrado(s).</span>'
-            : '<span style="color:#a0aec0">Registra alumnos primero.</span>';
+            ? '<span class="vm-s-337">' + s.length + ' alumno(s) registrado(s).</span>'
+            : '<span class="vm-s-332">Registra alumnos primero.</span>';
     }
 }
 
@@ -199,11 +199,11 @@ function ensureTeacherBoxDelegated(box) {
 }
 
 function renderStudentList(s) {
-    if (!s.length) return '<div class="tch-empty" style="text-align:center;color:#a0aec0;padding:30px 0;">No hay alumnos registrados.</div>';
+    if (!s.length) return '<div class="vm-s-338 tch-empty">No hay alumnos registrados.</div>';
     return s.map(function (x, i) {
         return '<div class="tch-list-item">' +
-            '<div><i class="fa-solid fa-user-graduate" style="color:#007AFF;margin-right:8px;"></i>' + tchEsc(x.name) +
-            ' <span style="display:inline-block;padding:3px 10px;border-radius:8px;font-size:11px;font-weight:600;background:#E8F2FF;color:#007AFF;">' + tchEsc(x.level || 'A1') + '</span></div>' +
+            '<div><i class="vm-s-339 fa-solid fa-user-graduate"></i>' + tchEsc(x.name) +
+            ' <span class="vm-s-340">' + tchEsc(x.level || 'A1') + '</span></div>' +
             '<button type="button" class="tch-btn-danger" data-tch-action="remove-student" data-idx="' + i + '"><i class="fa-solid fa-trash"></i></button>' +
             '</div>';
     }).join('');
@@ -212,11 +212,11 @@ function renderStudentList(s) {
 function renderStudentsModule(box) {
     ensureTeacherBoxDelegated(box);
     box.innerHTML =
-        '<p class="tch-modal-title"><i class="fa-solid fa-users" style="color:#007AFF;margin-right:8px;"></i>Gesti\u00f3n de Alumnos</p>' +
+        '<p class="tch-modal-title"><i class="vm-s-339 fa-solid fa-users"></i>Gesti\u00f3n de Alumnos</p>' +
         '<p class="tch-modal-sub">Agrega y gestiona los estudiantes de tu grupo.</p>' +
-        '<div style="display:flex;gap:8px;margin-bottom:16px;">' +
-        '<input id="newStudentName" class="tch-input" placeholder="Nombre del alumno" style="margin:0;flex:1;">' +
-        '<input id="newStudentLevel" class="tch-input" placeholder="Nivel (A1-C2)" style="margin:0;width:100px;">' +
+        '<div class="vm-s-341">' +
+        '<input id="newStudentName" class="vm-s-342 tch-input" placeholder="Nombre del alumno">' +
+        '<input id="newStudentLevel" class="vm-s-343 tch-input" placeholder="Nivel (A1-C2)">' +
         '<button type="button" class="tch-btn-primary" data-tch-action="add-student">Agregar</button>' +
         '</div>' +
         '<div id="studentListContainer">' + renderStudentList(tchGetStudents()) + '</div>';
@@ -243,15 +243,15 @@ window.removeStudent = function (i) {
 
 /* ---- MODULE 2: Tasks ---- */
 function renderTaskList(tasks) {
-    if (!tasks.length) return '<div class="tch-empty" style="text-align:center;color:#a0aec0;padding:30px 0;">No hay ejercicios asignados.</div>';
+    if (!tasks.length) return '<div class="vm-s-338 tch-empty">No hay ejercicios asignados.</div>';
     return tasks.map(function (t, i) {
-        return '<div class="tch-list-item" style="' + (t.done ? 'opacity:.55;' : '') + '">' +
+        return '<div class="tch-list-item' + (t.done ? ' tch-list-item-done' : '') + '">' +
             '<div>' +
-            '<div style="font-weight:600;">' + tchEsc(t.title) + '</div>' +
-            '<div style="font-size:12px;color:#718096;">' + tchEsc(t.type) + ' \u00b7 ' + tchEsc(t.level) + ' \u00b7 ' + tchEsc(t.due || 'Sin fecha') + '</div>' +
+            '<div class="vm-s-201">' + tchEsc(t.title) + '</div>' +
+            '<div class="vm-s-331">' + tchEsc(t.type) + ' \u00b7 ' + tchEsc(t.level) + ' \u00b7 ' + tchEsc(t.due || 'Sin fecha') + '</div>' +
             '</div>' +
-            '<div style="display:flex;gap:6px;align-items:center;">' +
-            (!t.done ? '<button class="tch-btn-primary" style="padding:5px 10px;font-size:12px;" data-tch-action="mark-task" data-idx="' + i + '">\u2713</button>' : '<span style="font-size:12px;color:#34C759;font-weight:600;">\u2713 Hecho</span>') +
+            '<div class="vm-s-344">' +
+            (!t.done ? '<button class="vm-s-345 tch-btn-primary" data-tch-action="mark-task" data-idx="' + i + '">\u2713</button>' : '<span class="vm-s-346">\u2713 Hecho</span>') +
             '<button class="tch-btn-danger" data-tch-action="remove-task" data-idx="' + i + '"><i class="fa-solid fa-trash"></i></button>' +
             '</div>' +
             '</div>';
@@ -262,21 +262,21 @@ function renderTasksModule(box) {
     ensureTeacherBoxDelegated(box);
     var levelOpts = ALL_LEVELS.map(function (l) { return '<option value="' + l.code + '">' + l.label + '</option>'; }).join('');
     box.innerHTML =
-        '<p class="tch-modal-title"><i class="fa-solid fa-file-circle-plus" style="color:#34C759;margin-right:8px;"></i>Asignar Ejercicios</p>' +
+        '<p class="tch-modal-title"><i class="vm-s-347 fa-solid fa-file-circle-plus"></i>Asignar Ejercicios</p>' +
         '<p class="tch-modal-sub">Crea asignaciones de quiz para tu grupo.</p>' +
-        '<div style="background:#f8fafc;padding:16px;border-radius:12px;margin-bottom:16px;">' +
+        '<div class="vm-s-348 tch-surface-box">' +
         '<input id="taskTitle" class="tch-input" placeholder="T\u00edtulo del ejercicio">' +
-        '<select id="taskType" class="tch-input" style="background:white;">' +
+        '<select id="taskType" class="vm-s-349 tch-input">' +
         '<option value="">Tipo de quiz...</option>' +
         '<option>Formas Verbales</option>' +
         '<option>Traducci\u00f3n</option>' +
         '<option>Arrastrar para aprender</option>' +
         '</select>' +
-        '<div style="display:flex;gap:8px;">' +
-        '<select id="taskLevel" class="tch-input" style="background:white;flex:1;margin-bottom:0;"><option value="">Nivel...</option>' + levelOpts + '</select>' +
-        '<input type="date" id="taskDue" class="tch-input" style="flex:1;margin-bottom:0;">' +
+        '<div class="vm-s-350">' +
+        '<select id="taskLevel" class="vm-s-351 tch-input"><option value="">Nivel...</option>' + levelOpts + '</select>' +
+        '<input type="date" id="taskDue" class="vm-s-352 tch-input">' +
         '</div>' +
-        '<button type="button" class="tch-btn-primary" style="width:100%;margin-top:10px;" data-tch-action="add-task">Crear Asignaci\u00f3n</button>' +
+        '<button type="button" class="vm-s-353 tch-btn-primary" data-tch-action="add-task">Crear Asignaci\u00f3n</button>' +
         '</div>' +
         '<div id="taskListContainer">' + renderTaskList(tchGetTasks()) + '</div>';
 }
@@ -312,29 +312,29 @@ function renderReportsModule(box) {
     var s = tchGetStudents();
     var tableHTML = '';
     if (s.length) {
-        tableHTML = '<table style="width:100%;border-collapse:collapse;font-size:14px;">' +
-            '<thead><tr style="text-align:left;border-bottom:2px solid #e2e8f0;">' +
-            '<th style="padding:10px 8px;">Alumno</th>' +
-            '<th style="padding:10px 8px;">Nivel</th>' +
-            '<th style="padding:10px 8px;">Progreso</th>' +
-            '<th style="padding:10px 8px;">Ex\u00e1menes</th>' +
+        tableHTML = '<table class="vm-s-354">' +
+            '<thead><tr class="vm-s-355">' +
+            '<th class="vm-s-356">Alumno</th>' +
+            '<th class="vm-s-356">Nivel</th>' +
+            '<th class="vm-s-356">Progreso</th>' +
+            '<th class="vm-s-356">Ex\u00e1menes</th>' +
             '</tr></thead><tbody>' +
             s.map(function (x) {
                 var p = Math.floor(Math.random() * 60 + 20);
                 var e = Math.floor(Math.random() * 10);
-                return '<tr style="border-bottom:1px solid #f0f4f8;">' +
-                    '<td style="padding:10px 8px;"><i class="fa-solid fa-user-graduate" style="color:#007AFF;margin-right:6px;"></i>' + tchEsc(x.name) + '</td>' +
-                    '<td style="padding:10px 8px;"><span style="display:inline-block;padding:3px 10px;border-radius:8px;font-size:11px;font-weight:600;background:#E8F2FF;color:#007AFF;">' + tchEsc(x.level || 'A1') + '</span></td>' +
-                    '<td style="padding:10px 8px;"><div style="background:#e2e8f0;border-radius:8px;height:8px;width:100px;"><div style="background:#007AFF;border-radius:8px;height:8px;width:' + p + '%;"></div></div><span style="font-size:11px;color:#718096;">' + p + '%</span></td>' +
-                    '<td style="padding:10px 8px;">' + e + ' completados</td>' +
+                return '<tr class="vm-s-357">' +
+                    '<td class="vm-s-356"><i class="vm-s-358 fa-solid fa-user-graduate"></i>' + tchEsc(x.name) + '</td>' +
+                    '<td class="vm-s-356"><span class="vm-s-340">' + tchEsc(x.level || 'A1') + '</span></td>' +
+                    '<td class="vm-s-356"><div class="vm-s-359"><div class="vm-s-360"></div></div><span class="vm-s-334">' + p + '%</span></td>' +
+                    '<td class="vm-s-356">' + e + ' completados</td>' +
                     '</tr>';
             }).join('') +
             '</tbody></table>';
     } else {
-        tableHTML = '<div class="tch-empty" style="text-align:center;color:#a0aec0;padding:30px 0;">Registra alumnos en <strong>Gesti\u00f3n de Alumnos</strong> primero.</div>';
+        tableHTML = '<div class="vm-s-338 tch-empty">Registra alumnos en <strong>Gesti\u00f3n de Alumnos</strong> primero.</div>';
     }
     box.innerHTML =
-        '<p class="tch-modal-title"><i class="fa-solid fa-chart-line" style="color:#FF9500;margin-right:8px;"></i>Reportes de Progreso</p>' +
+        '<p class="tch-modal-title"><i class="vm-s-361 fa-solid fa-chart-line"></i>Reportes de Progreso</p>' +
         '<p class="tch-modal-sub">Avance individual de cada alumno registrado.</p>' +
         tableHTML;
 }
@@ -346,18 +346,18 @@ function renderLevelsModule(box) {
     var rows = ALL_LEVELS.map(function (l) {
         var checked = active.indexOf(l.code) > -1 ? 'checked' : '';
         return '<div class="tch-level-row">' +
-            '<div style="display:flex;align-items:center;gap:12px;">' +
-            '<div style="width:12px;height:12px;border-radius:50%;background:' + l.color + ';"></div>' +
-            '<span style="font-weight:600;">' + l.label + '</span>' +
+            '<div class="vm-s-362">' +
+            '<div class="vm-s-363"></div>' +
+            '<span class="vm-s-201">' + l.label + '</span>' +
             '</div>' +
             '<label class="switch"><input type="checkbox" ' + checked + ' data-tch-level="' + l.code + '"><span class="slider"></span></label>' +
             '</div>';
     }).join('');
     box.innerHTML =
-        '<p class="tch-modal-title"><i class="fa-solid fa-sliders" style="color:#AF52DE;margin-right:8px;"></i>Contenido por Nivel</p>' +
+        '<p class="tch-modal-title"><i class="vm-s-364 fa-solid fa-sliders"></i>Contenido por Nivel</p>' +
         '<p class="tch-modal-sub">Activa o desactiva niveles disponibles para tu grupo.</p>' +
         '<div>' + rows + '</div>' +
-        '<p style="font-size:12px;color:#718096;margin-top:16px;text-align:center;">Los cambios se guardan autom\u00e1ticamente.</p>';
+        '<p class="vm-s-365">Los cambios se guardan autom\u00e1ticamente.</p>';
 }
 
 window.toggleLevel = function (code, on) {

@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Moq;
 using VerbMaster.Context;
 using VerbMaster.Models;
@@ -241,6 +243,87 @@ namespace VerbMaster.Tests
                 Streak = 5
             });
             Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(res);
+        }
+
+        [Fact]
+        public async Task UserService_PasswordReset_ShouldReturn503_WhenEmailSenderNotConfigured()
+        {
+            using var context = CreateContext();
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "TestSuperSecretKeyForVerbMasterUnitTests123456"
+            }).Build();
+
+            var unconfiguredSender = new Mock<VerbMaster.Services.Interfaces.IEmailSender>();
+            unconfiguredSender.SetupGet(s => s.IsConfigured).Returns(false);
+
+            var service = new UserService(context, config, null, unconfiguredSender.Object);
+            var result = await service.RequestPasswordResetAsync("student@test.com", "https://verbmaster-1.vercel.app");
+
+            Assert.False(result.Success);
+            Assert.Equal(503, result.StatusCode);
+        }
+
+        [Fact]
+        public async Task UserService_PasswordReset_ShouldIssueHashedSingleUseToken_AndResetPassword()
+        {
+            using var context = CreateContext();
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "TestSuperSecretKeyForVerbMasterUnitTests123456"
+            }).Build();
+
+            var user = new User
+            {
+                Id = 31,
+                Name = "Alumno Test",
+                Email = "reset@test.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("OldPass123"),
+                Role = "User"
+            };
+            context.Users.Add(user);
+            await context.SaveChangesAsync();
+
+            string? capturedBody = null;
+            var mockSender = new Mock<VerbMaster.Services.Interfaces.IEmailSender>();
+            mockSender.SetupGet(s => s.IsConfigured).Returns(true);
+            mockSender
+                .Setup(s => s.SendAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .Callback<string, string, string, string>((_, _, _, text) => capturedBody = text)
+                .ReturnsAsync((true, (string?)null));
+
+            var service = new UserService(context, config, null, mockSender.Object);
+            var reqRes = await service.RequestPasswordResetAsync("reset@test.com", "https://verbmaster-1.vercel.app");
+            Assert.True(reqRes.Success);
+            Assert.Equal(200, reqRes.StatusCode);
+            Assert.NotNull(capturedBody);
+
+            var match = System.Text.RegularExpressions.Regex.Match(capturedBody!, @"resetToken=([a-f0-9]+)");
+            Assert.True(match.Success);
+            var rawToken = match.Groups[1].Value;
+
+            Assert.NotNull(user.PasswordResetTokenHash);
+            Assert.NotEqual(rawToken, user.PasswordResetTokenHash);
+            Assert.NotNull(user.PasswordResetExpiresUtc);
+
+            var badToken = await service.ResetPasswordAsync("reset@test.com", "000000000000", "NewPass123");
+            Assert.False(badToken.Success);
+
+            var weakPwd = await service.ResetPasswordAsync("reset@test.com", rawToken, "weak");
+            Assert.False(weakPwd.Success);
+
+            var okReset = await service.ResetPasswordAsync("reset@test.com", rawToken, "NewPass123");
+            Assert.True(okReset.Success);
+            Assert.Null(user.PasswordResetTokenHash);
+
+            var reuseAttempt = await service.ResetPasswordAsync("reset@test.com", rawToken, "AnotherPass123");
+            Assert.False(reuseAttempt.Success);
+
+            var loginOld = await service.LoginAsync(new VerbMaster.DTOs.LoginDTO { Email = "reset@test.com", Password = "OldPass123" });
+            Assert.Null(loginOld);
+
+            var loginNew = await service.LoginAsync(new VerbMaster.DTOs.LoginDTO { Email = "reset@test.com", Password = "NewPass123" });
+            Assert.NotNull(loginNew);
         }
     }
 }

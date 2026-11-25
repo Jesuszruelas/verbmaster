@@ -54,7 +54,7 @@
     if (overlay) return overlay;
 
     const modalHtml = `
-      <div id="catAuthAlertOverlay" class="cat-auth-alert-overlay" style="display: none;" role="alertdialog" aria-modal="true" aria-labelledby="catAuthAlertTitle">
+      <div id="catAuthAlertOverlay" class="vm-s-002 cat-auth-alert-overlay" role="alertdialog" aria-modal="true" aria-labelledby="catAuthAlertTitle">
         <div class="cat-auth-alert-card">
           <div class="cat-auth-alert-badge">
             ${createCatHeadSvg('')}
@@ -786,7 +786,7 @@
     }
 
     const popoverHtml = `
-      <div id="catAiPopover" class="cat-ai-popover" style="display: none;" role="dialog" aria-label="Chat con Mishi IA">
+      <div id="catAiPopover" class="vm-s-002 cat-ai-popover" role="dialog" aria-label="Chat con Mishi IA">
         <div class="cat-popover-header">
           <div class="cat-header-identity">
             <div id="catHeaderAvatar" class="cat-header-avatar cat-state-idle">
@@ -812,7 +812,7 @@
 
         <div id="catMessages" class="cat-messages"></div>
 
-        <div id="catVoiceStatusBar" class="cat-voice-bar" style="display: none;">
+        <div id="catVoiceStatusBar" class="vm-s-002 cat-voice-bar">
           <span class="cat-voice-dots"><i></i><i></i><i></i></span>
           <span id="catVoiceTranscript" class="cat-voice-transcript">Escuchando...</span>
           <button type="button" id="catVoiceStopBtn" class="cat-voice-stop-btn">Listo</button>

@@ -8,44 +8,41 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Quizzes</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261125z">
-  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125v">
+  <link rel="stylesheet" href="../src/dist/app.min.css?v=20261125af">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="../src/js/translations.js?v=20261125z" charset="utf-8"></script>
-  <script src="../src/js/api-config.js?v=20261125z" charset="utf-8"></script>
-  <script src="../src/js/auth.js?v=20261125ab" charset="utf-8"></script>
+  <script src="../src/dist/core.min.js?v=20261125af" charset="utf-8"></script>
 </head>
 
 <body>
-  <script src="../src/js/theme-init.js?v=20261125v" charset="utf-8"></script>
+  <script src="../src/dist/theme-init.min.js?v=20261125af" charset="utf-8"></script>
   <!-- Navigation (Blue iOS Style Header) -->
   <div class="nav-header-slim">
-    <a href="../index.html" class="glass-pill"
-      style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
-      <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8; color: white;"></i> <span
+    <a href="../index.html" class="vm-s-024 glass-pill"
+     >
+      <i class="vm-s-086 fa-solid fa-chevron-left"></i> <span
         data-i18n="quiz-back">Volver</span>
     </a>
 
-    <div id="userMenu" class="user-menu-profile-floating" style="display: flex; align-items: center; gap: 8px;">
+    <div id="userMenu" class="vm-s-026 user-menu-profile-floating">
 
       <!-- Notifications -->
-      <div class="header-notif-wrap" id="headerNotifWrap" style="display: none;">
-        <button type="button" id="notifBtn" class="glass-pill glass-pill-icon header-notif-btn"
-          style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; border: none; cursor: pointer;" title="Notificaciones">
+      <div class="vm-s-002 header-notif-wrap" id="headerNotifWrap">
+        <button type="button" id="notifBtn" class="vm-s-071 glass-pill glass-pill-icon header-notif-btn"
+          title="Notificaciones">
           <i class="fa-solid fa-bell"></i>
-          <span id="headerNotifBadge" class="header-notif-badge" style="display: none;">0</span>
+          <span id="headerNotifBadge" class="vm-s-002 header-notif-badge">0</span>
         </button>
-        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;">
+        <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown">
           <div class="hnd-header">
-            <span><i class="fa-solid fa-bell" style="color:#007AFF;"></i> Notificaciones</span>
+            <span><i class="vm-s-004 fa-solid fa-bell"></i> Notificaciones</span>
             <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn">Marcar leídas</button>
           </div>
           <div id="headerNotifList" class="hnd-list">
-            <div style="padding: 24px; text-align: center; font-size: 13px; color: #718096;">Cargando...</div>
+            <div class="vm-s-005">Cargando...</div>
           </div>
           <div class="hnd-footer">
             <a href="profile.html?tab=notifications">Ver todas en Mi Perfil →</a>
@@ -54,19 +51,19 @@
       </div>
 
       <!-- Dark Mode Toggle -->
-      <button id="darkModeToggle" class="glass-pill glass-pill-icon" title="Modo Oscuro"
-        style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+      <button id="darkModeToggle" class="vm-s-027 glass-pill glass-pill-icon" title="Modo Oscuro"
+       >
         <i class="fa-solid fa-moon"></i>
       </button>
       <!-- Settings -->
-      <a href="profile.html?tab=settings" class="glass-pill glass-pill-icon" title="Configuración"
-        style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; text-decoration: none;">
+      <a href="profile.html?tab=settings" class="vm-s-162 glass-pill glass-pill-icon" title="Configuración"
+       >
         <i class="fa-solid fa-gear"></i>
       </a>
       <!-- User Profile Link -->
-      <a href="profile.html" id="userProfileLink" class="glass-pill glass-pill-icon" title="Mi Perfil"
-        style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; text-decoration: none; overflow: hidden;">
-        <div id="userAvatarContainer" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
+      <a href="profile.html" id="userProfileLink" class="vm-s-028 glass-pill glass-pill-icon" title="Mi Perfil"
+       >
+        <div id="userAvatarContainer" class="vm-s-029">
           <!-- Avatar inserted via JS -->
         </div>
       </a>
@@ -79,7 +76,7 @@
         tus conocimientos</span>
     </div>
     <h1 data-i18n="nav-quizzes">Quizzes</h1>
-    <p class="subtitle" style="color: rgba(255,255,255,0.9);" data-i18n="quiz-subtitle">Practica y mejora tu dominio de
+    <p class="vm-s-163 subtitle" data-i18n="quiz-subtitle">Practica y mejora tu dominio de
       los verbos en inglés</p>
   </div>
   <div class="container">
@@ -87,7 +84,7 @@
 
 
     <!-- MAIN MENU: Select Quiz Type -->
-    <div id="quizMenu" class="quiz-menu-grid" style="margin-top: -45px; padding-top: 20px;">
+    <div id="quizMenu" class="vm-s-164 quiz-menu-grid">
       <!-- Card 1: Formas Verbales -->
       <div class="quiz-option-card theme-formas animate-in delay-1" data-mode="formas">
         <div class="quiz-icon-wrapper">
@@ -168,128 +165,10 @@
     </div>
 
     <!-- QUIZ INTERFACE (shown when quiz starts) -->
-    <div id="quizInterface" class="hidden" style="max-width: 560px; margin: 0 auto; padding: 20px 20px 40px;">
+    <div id="quizInterface" class="vm-s-165 hidden">
 
       <!-- Monkeytype Style Time Config Bar (Hidden by default, shown in Time Attack) -->
-      <style>
-        .mk-time-bar {
-          display: flex !important;
-          flex-direction: row !important;
-          align-items: center;
-          justify-content: center;
-          background: #f8fafc;
-          /* Light Theme Background */
-          border: 1px solid #e2e8f0;
-          border-radius: 999px;
-          padding: 6px 20px;
-          width: max-content;
-          margin: 0 auto 25px auto;
-          gap: 15px;
-          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
-        }
-
-        body.dark-mode .mk-time-bar {
-          background: rgba(26, 32, 44, 0.85);
-          /* Dark Theme Background */
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
-          border: 1px solid rgba(255, 255, 255, 0.08);
-          box-shadow: 0 8px 20px -5px rgba(0, 0, 0, 0.5);
-        }
-
-        .mk-label {
-          color: #64748b;
-          font-size: 13px;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          font-weight: 600;
-        }
-
-        body.dark-mode .mk-label {
-          color: #718096;
-        }
-
-        .mk-divider {
-          width: 1px;
-          height: 16px;
-          background: #cbd5e1;
-        }
-
-        body.dark-mode .mk-divider {
-          background: rgba(255, 255, 255, 0.1);
-        }
-
-        .mk-btn-group {
-          display: flex !important;
-          flex-direction: row !important;
-          align-items: center;
-          gap: 4px;
-        }
-
-        .mk-btn {
-          background: transparent !important;
-          border: none;
-          color: #64748b;
-          font-size: 14px;
-          font-weight: 500;
-          padding: 4px 8px;
-          border-radius: 6px;
-          cursor: pointer;
-          transition: all 0.2s ease;
-          box-shadow: none !important;
-        }
-
-        body.dark-mode .mk-btn {
-          color: #4a5568;
-        }
-
-        .mk-btn:hover {
-          color: #0f172a;
-        }
-
-        body.dark-mode .mk-btn:hover {
-          color: #cbd5e0;
-        }
-
-        .mk-btn.active {
-          color: #b45309;
-          font-weight: 600;
-        }
-
-        body.dark-mode .mk-btn.active {
-          color: #ecc94b;
-        }
-
-        .timer-badge {
-          background: rgba(236, 201, 75, 0.15);
-          color: #ecc94b;
-          border: 1.5px solid rgba(236, 201, 75, 0.4);
-          padding: 6px 14px;
-          border-radius: 20px;
-          font-weight: 600;
-          font-size: 15px;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-        }
-        /* Ensure ONLY the Comprobar button is Blue in Light and Dark Mode */
-        #checkBtn {
-          background: #1a73e8 !important;
-          color: white !important;
-        }
-        
-        #checkBtn:hover {
-          background: #1557b0 !important;
-        }
-        
-        body.dark-mode #checkBtn {
-          background: #1a73e8 !important;
-          color: white !important;
-        }
-      </style>
-      <div id="timeAttackConfigBar" style="display: none; justify-content: center; width: 100%;">
+      <div id="timeAttackConfigBar" class="vm-s-166">
         <div class="mk-time-bar">
           <div class="mk-label">
             <span>tiempo</span>
@@ -305,13 +184,13 @@
       </div>
 
       <!-- Config Bar for Survival Mode -->
-      <div id="survivalConfigBar" style="display: none; justify-content: center; width: 100%;">
+      <div id="survivalConfigBar" class="vm-s-166">
         <div class="mk-time-bar">
           <div class="mk-label">
-            <i class="fa-solid fa-list-ol"></i> <span style="text-transform: lowercase;">dificultad</span>
+            <i class="fa-solid fa-list-ol"></i> <span class="vm-s-167">dificultad</span>
           </div>
           <div class="mk-divider"></div>
-          <div class="mk-btn-group" style="gap: 15px;">
+          <div class="vm-s-168 mk-btn-group">
             <button type="button" class="mk-btn active" data-survival-level="comun">Fácil</button>
             <button type="button" class="mk-btn" data-survival-level="intermedio">Medio</button>
             <button type="button" class="mk-btn" data-survival-level="avanzado">Difícil</button>
@@ -320,9 +199,9 @@
       </div>
 
       <!-- Navigation Exit Menu within Quiz -->
-      <div style="text-align: left; margin-bottom: 20px; padding-left: 2px;">
-        <button type="button" id="quizBackMenuBtn" class="glass-pill"
-          style="color: #4a5568; background: rgba(226, 232, 240, 0.8); border: 1px solid rgba(0,0,0,0.05); padding: 8px 16px; cursor: pointer;">
+      <div class="vm-s-169">
+        <button type="button" id="quizBackMenuBtn" class="vm-s-170 glass-pill"
+         >
           <i class="fa-solid fa-arrow-left"></i> Volver al Menú
         </button>
       </div>
@@ -331,25 +210,25 @@
         <div id="questionCount" class="quiz-q-count">1/10</div>
       </div>
       <div id="quizHeader"
-        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; gap: 10px; flex-wrap: wrap;">
-        <div id="scoreDisplay" class="quiz-score" style="margin-bottom: 0;">Puntaje: 0 / 10</div>
+        class="vm-s-171">
+        <div id="scoreDisplay" class="vm-s-172 quiz-score">Puntaje: 0 / 10</div>
 
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <div id="survivalHearts" class="survival-hearts" style="display: none; gap: 5px; font-size: 20px;">
+        <div class="vm-s-173">
+          <div id="survivalHearts" class="vm-s-174 survival-hearts">
             <i class="fa-solid fa-heart"></i>
             <i class="fa-solid fa-heart"></i>
             <i class="fa-solid fa-heart"></i>
           </div>
 
           <div id="timeAttackTimer"
-            style="display: none; align-items: center; gap: 6px; font-weight: 600; color: #cbd5e0; font-size: 18px;">
+            class="vm-s-175">
             <i class="fa-solid fa-stopwatch"></i> <span id="timerValue">60s</span>
           </div>
 
-          <button type="button" id="reportQuizBtn" class="glass-pill"
+          <button type="button" id="reportQuizBtn" class="vm-s-176 glass-pill"
             title="Reportar error en esta pregunta"
-            style="color: #64748b; background: rgba(226, 232, 240, 0.75); border: 1px solid rgba(0,0,0,0.06); padding: 6px 12px; cursor: pointer; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
-            <i class="fa-solid fa-flag" style="color: #f59e0b;"></i> <span class="hide-on-xs">Reportar</span>
+           >
+            <i class="vm-s-177 fa-solid fa-flag"></i> <span class="hide-on-xs">Reportar</span>
           </button>
         </div>
       </div>
@@ -365,31 +244,31 @@
     </div>
 
     <!-- Modal Reportar Error en Pregunta (MongoDB SupportTickets) -->
-    <div id="quizReportModal" class="dict-modal-overlay" style="display:none;">
-      <div class="dict-modal-content" style="max-width:480px;">
+    <div id="quizReportModal" class="vm-s-037 dict-modal-overlay">
+      <div class="vm-s-178 dict-modal-content">
         <div class="dict-modal-header">
-          <h2 style="margin:0; font-size:19px;"><i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar Pregunta</h2>
+          <h2 class="vm-s-179"><i class="vm-s-180 fa-solid fa-flag"></i> Reportar Pregunta</h2>
           <button type="button" data-close-quiz-report class="dict-close-btn">&times;</button>
         </div>
-        <p style="font-size:13px; color:#718096; margin:0 0 14px;">¿Encontraste un error en el verbo, traducción u oración? Se enviará directo al administrador.</p>
+        <p class="vm-s-181">¿Encontraste un error en el verbo, traducción u oración? Se enviará directo al administrador.</p>
         <form id="quizReportForm">
-          <div style="background:rgba(0,122,255,0.06); border:1px solid rgba(0,122,255,0.16); border-radius:10px; padding:10px 12px; font-size:12.5px; margin-bottom:12px;" id="quizReportContextPreview">
+          <div class="vm-s-182" id="quizReportContextPreview">
             Pregunta actual
           </div>
           <div class="form-group">
             <label class="form-label">Detalle del problema</label>
-            <textarea id="quizReportMessage" class="form-input" rows="3" placeholder="Ej: La respuesta esperada debería aceptar también..." required style="resize:vertical;"></textarea>
+            <textarea id="quizReportMessage" class="vm-s-183 form-input" rows="3" placeholder="Ej: La respuesta esperada debería aceptar también..." required></textarea>
           </div>
-          <div id="quizReportStatus" style="display:none; margin-top:10px; font-size:13px; font-weight:600;"></div>
-          <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+          <div id="quizReportStatus" class="vm-s-184"></div>
+          <div class="vm-s-061">
             <button type="button" class="btn-secondary-ios" data-close-quiz-report>Cancelar</button>
             <button type="submit" class="btn-primary-ios" id="quizReportSubmitBtn"><i class="fa-solid fa-paper-plane"></i> Enviar Reporte</button>
           </div>
         </form>
       </div>
     </div>
-    <script src="../src/js/quiz.js?v=20261125v" charset="utf-8"></script>
-    <script src="../src/js/quiz-page.js?v=20261125x" charset="utf-8"></script>
+    <script src="../src/dist/quiz.min.js?v=20261125af" charset="utf-8"></script>
+    <script src="../src/dist/quiz-page.min.js?v=20261125af" charset="utf-8"></script>
   </div> <!-- End of .container -->
 
   <footer class="footer-complex">
@@ -434,7 +313,7 @@
       </div>
     </div>
   </footer>
-  <script src="../src/js/cat-assistant.js?v=20261125y" charset="utf-8"></script>
+  <script src="../src/dist/cat-assistant.min.js?v=20261125af" charset="utf-8"></script>
 </body>
 
 </html>

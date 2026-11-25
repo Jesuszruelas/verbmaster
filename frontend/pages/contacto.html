@@ -4,44 +4,43 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Contacto - VerbMaster</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261125z">
-  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125v">
+  <link rel="stylesheet" href="../src/dist/app.min.css?v=20261125af">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="../src/js/api-config.js?v=20261125z" charset="utf-8"></script>
+  <script src="../src/dist/api-config.min.js?v=20261125af" charset="utf-8"></script>
 </head>
 <body>
-  <script src="../src/js/theme-init.js?v=20261125v" charset="utf-8"></script>
+  <script src="../src/dist/theme-init.min.js?v=20261125af" charset="utf-8"></script>
 
   <div class="nav-header-slim">
-    <a href="../index.html" class="glass-pill" style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
-      <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8; color: white;"></i>
-      <span style="color: white;">Volver</span>
+    <a href="../index.html" class="vm-s-024 glass-pill">
+      <i class="vm-s-086 fa-solid fa-chevron-left"></i>
+      <span class="vm-s-087">Volver</span>
     </a>
-    <div style="display: flex; align-items: center; gap: 8px;">
-      <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
-        style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center; color: white;">
+    <div class="vm-s-026">
+      <button id="darkModeToggle" class="vm-s-088 glass-pill" title="Modo Oscuro"
+       >
         <i class="fa-solid fa-moon"></i>
       </button>
     </div>
   </div>
 
-  <div class="page-header-blue" style="padding-top: 100px;">
-    <h1 style="color: white; font-size: 36px;">Contacto</h1>
-    <p style="color: rgba(255,255,255,0.85); font-size: 17px; margin-top: 8px;">Estamos aquí para ayudarte</p>
+  <div class="vm-s-089 page-header-blue">
+    <h1 class="vm-s-090">Contacto</h1>
+    <p class="vm-s-091">Estamos aquí para ayudarte</p>
   </div>
 
   <div class="info-page-content">
     <div class="info-section">
       <h2><i class="fa-solid fa-paper-plane"></i> Envíanos un Mensaje</h2>
-      <p style="margin-bottom: 20px;">¿Tienes alguna pregunta, sugerencia o problema? Completa el siguiente formulario y te responderemos lo antes posible.</p>
+      <p class="vm-s-092">¿Tienes alguna pregunta, sugerencia o problema? Completa el siguiente formulario y te responderemos lo antes posible.</p>
       
       <form class="contact-form" id="contactForm">
         <input type="text" id="contactName" placeholder="Tu nombre" required>
         <input type="email" id="contactEmail" placeholder="Tu correo electrónico" required>
-        <select id="contactCategory" style="padding: 14px 16px; border-radius: 12px; border: 1.5px solid #e2e8f0; font-size: 15px; background: inherit; color: inherit;">
+        <select id="contactCategory" class="vm-s-093">
           <option value="contacto">Consulta general</option>
           <option value="soporte">Soporte técnico</option>
           <option value="sugerencia">Sugerencia de mejora</option>
@@ -53,7 +52,7 @@
           <i class="fa-solid fa-paper-plane"></i> Enviar Mensaje
         </button>
       </form>
-      <div id="contactSuccess" style="display: none; background: #f0fff4; border: 1px solid #c6f6d5; color: #38a169; padding: 16px; border-radius: 12px; margin-top: 20px; font-weight: 600; text-align: center;">
+      <div id="contactSuccess" class="vm-s-094">
         <i class="fa-solid fa-circle-check"></i> ¡Mensaje enviado y guardado en nuestra base de soporte! Te responderemos pronto.
       </div>
     </div>
@@ -61,7 +60,7 @@
     <div class="info-section">
       <h2><i class="fa-solid fa-headset"></i> Otros Canales de Soporte</h2>
       <ul>
-        <li><i class="fa-solid fa-envelope"></i> <strong>Email:</strong> <a href="mailto:verbmastermx@gmail.com" style="color:#007AFF;">verbmastermx@gmail.com</a></li>
+        <li><i class="fa-solid fa-envelope"></i> <strong>Email:</strong> <a href="mailto:verbmastermx@gmail.com" class="vm-s-004">verbmastermx@gmail.com</a></li>
         <li><i class="fa-brands fa-github"></i> <strong>GitHub:</strong> Reporta issues en nuestro repositorio</li>
         <li><i class="fa-solid fa-clock"></i> <strong>Horario:</strong> Lunes a Viernes, 9:00 AM - 6:00 PM (CST)</li>
         <li><i class="fa-solid fa-comment-dots"></i> <strong>Redes Sociales:</strong> Síguenos en Instagram, Twitter y Facebook</li>
@@ -82,7 +81,7 @@
     </div>
   </footer>
 
-  <script src="../src/js/pages-common.js?v=20261125ac" charset="utf-8"></script>
-  <script src="../src/js/cat-assistant.js?v=20261125y" charset="utf-8"></script>
+  <script src="../src/dist/pages-common.min.js?v=20261125af" charset="utf-8"></script>
+  <script src="../src/dist/cat-assistant.min.js?v=20261125af" charset="utf-8"></script>
 </body>
 </html>

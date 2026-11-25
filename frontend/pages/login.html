@@ -7,8 +7,7 @@
     <meta name="theme-color" content="#0d3a67">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Iniciar Sesión - VerbMaster</title>
-    <link rel="stylesheet" href="../src/css/main.css?v=20261125z">
-    <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125v">
+    <link rel="stylesheet" href="../src/dist/app.min.css?v=20261125af">
     <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
@@ -16,37 +15,36 @@
 </head>
 
 <body>
-    <script src="../src/js/theme-init.js?v=20261125v" charset="utf-8"></script>
+    <script src="../src/dist/theme-init.min.js?v=20261125af" charset="utf-8"></script>
     <div
-        style="background: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%); min-height: 100vh; display: flex; flex-direction: column;">
-        <div style="padding: 24px; flex: 1;">
-            <a href="../index.html" class="glass-pill" style="display: inline-flex; align-items: center; gap: 8px;">
-                <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8;"></i>
+        class="vm-s-097">
+        <div class="vm-s-098">
+            <a href="../index.html" class="vm-s-099 glass-pill">
+                <i class="vm-s-025 fa-solid fa-chevron-left"></i>
                 <span data-i18n="profile-back">Volver</span>
             </a>
 
             <div class="auth-container">
-                <div class="auth-card">
+                <div class="auth-card" id="loginPanel">
                     <h2 class="auth-title">Bienvenido</h2>
                     <p class="auth-subtitle">Ingresa a tu cuenta para guardar tu progreso</p>
 
-                    <form class="auth-form">
+                    <form class="auth-form" id="loginForm">
                         <div class="form-group">
-                            <label class="form-label">Correo Electrónico</label>
+                            <label class="form-label" for="email">Correo Electrónico</label>
                             <input type="email" id="email" class="form-input" placeholder="ejemplo@correo.com" required>
                         </div>
 
                         <div class="form-group">
-                            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                                <label class="form-label" style="margin-bottom:0;">Contraseña</label>
-                                <a href="contacto.html?asunto=Recuperar%20acceso%20a%20mi%20cuenta" style="font-size:12.5px; color:#007AFF; text-decoration:none; font-weight:600;">¿Olvidaste tu contraseña?</a>
+                            <div class="auth-label-row">
+                                <label class="form-label auth-label-inline" for="password">Contraseña</label>
+                                <button type="button" id="openForgotPasswordBtn" class="auth-recovery-link">¿Olvidaste tu contraseña?</button>
                             </div>
                             <input type="password" id="password" class="form-input" placeholder="••••••••" required>
                         </div>
 
-                        <div id="form-error"
-                            style="display: none; background: #FFF5F5; color: #C53030; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; text-align: left; border-left: 4px solid #F56565;">
-                        </div>
+                        <div id="form-error" class="auth-feedback auth-feedback-error auth-hidden"></div>
+                        <div id="login-success-banner" class="auth-feedback auth-feedback-success auth-hidden"></div>
 
                         <button type="submit" class="btn-auth">Iniciar Sesión</button>
 
@@ -55,13 +53,73 @@
                         </div>
                     </form>
                 </div>
+
+                <div class="auth-card auth-hidden" id="forgotPasswordPanel">
+                    <h2 class="auth-title">Recuperar Contraseña</h2>
+                    <p class="auth-subtitle">Te enviaremos un enlace y código temporal a tu correo electrónico</p>
+
+                    <form class="auth-form" id="forgotPasswordForm">
+                        <div class="form-group">
+                            <label class="form-label" for="forgotEmail">Correo Electrónico</label>
+                            <input type="email" id="forgotEmail" class="form-input" placeholder="ejemplo@correo.com" required>
+                        </div>
+
+                        <div id="forgot-error" class="auth-feedback auth-feedback-error auth-hidden"></div>
+                        <div id="forgot-success" class="auth-feedback auth-feedback-success auth-hidden"></div>
+
+                        <button type="submit" class="btn-auth" id="forgotSubmitBtn">Enviar enlace de recuperación</button>
+
+                        <div class="auth-recovery-actions">
+                            <button type="button" id="goToResetStepBtn" class="auth-recovery-link">Ya tengo mi código de recuperación</button>
+                            <button type="button" id="backToLoginFromForgotBtn" class="auth-recovery-link">Volver al inicio de sesión</button>
+                        </div>
+                        <div class="auth-footer">
+                            ¿No tienes acceso a tu correo? <a href="contacto.html?asunto=Recuperar%20acceso%20a%20mi%20cuenta" class="auth-link">Contactar soporte</a>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="auth-card auth-hidden" id="resetPasswordPanel">
+                    <h2 class="auth-title">Nueva Contraseña</h2>
+                    <p class="auth-subtitle">Ingresa el código recibido en tu correo y define tu nueva contraseña</p>
+
+                    <form class="auth-form" id="resetPasswordForm">
+                        <div class="form-group">
+                            <label class="form-label" for="resetEmail">Correo Electrónico</label>
+                            <input type="email" id="resetEmail" class="form-input" placeholder="ejemplo@correo.com" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="resetToken">Código de Recuperación</label>
+                            <input type="text" id="resetToken" class="form-input" placeholder="Pega aquí el código recibido" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="resetNewPassword">Nueva Contraseña</label>
+                            <input type="password" id="resetNewPassword" class="form-input" placeholder="Mínimo 8 caracteres, 1 mayúscula y 1 número" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="form-label" for="resetConfirmPassword">Confirmar Nueva Contraseña</label>
+                            <input type="password" id="resetConfirmPassword" class="form-input" placeholder="Repite tu nueva contraseña" required>
+                        </div>
+
+                        <div id="reset-error" class="auth-feedback auth-feedback-error auth-hidden"></div>
+                        <div id="reset-success" class="auth-feedback auth-feedback-success auth-hidden"></div>
+
+                        <button type="submit" class="btn-auth" id="resetSubmitBtn">Guardar Nueva Contraseña</button>
+
+                        <div class="auth-recovery-actions">
+                            <button type="button" id="resendForgotBtn" class="auth-recovery-link">Solicitar otro código</button>
+                            <button type="button" id="backToLoginFromResetBtn" class="auth-recovery-link">Volver al inicio de sesión</button>
+                        </div>
+                    </form>
+                </div>
             </div>
-            <script src="../src/js/api-config.js?v=20261125z" charset="utf-8"></script>
-            <script src="../src/js/auth.js?v=20261125ab" charset="utf-8"></script>
-            <script src="../src/js/translations.js?v=20261125z" charset="utf-8"></script>
-            <script src="../src/js/pages-common.js?v=20261125ac" charset="utf-8"></script>
-            <footer class="footer-complex"
-                style="margin-top: 0 !important; background: transparent !important; box-shadow: none !important; border-top: 1px solid rgba(255,255,255,0.1);">
+            <script src="../src/dist/core.min.js?v=20261125af" charset="utf-8"></script>
+            <script src="../src/dist/pages-common.min.js?v=20261125af" charset="utf-8"></script>
+            <footer class="vm-s-100 footer-complex"
+               >
                 <div class="footer-content">
                     <div class="footer-columns">
                         <div class="footer-col">

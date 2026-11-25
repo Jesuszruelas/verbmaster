@@ -7,8 +7,7 @@
     <meta name="theme-color" content="#0d3a67">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Crear Cuenta - VerbMaster</title>
-    <link rel="stylesheet" href="../src/css/main.css?v=20261125z">
-    <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125v">
+    <link rel="stylesheet" href="../src/dist/app.min.css?v=20261125af">
     <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
@@ -16,12 +15,12 @@
 </head>
 
 <body>
-    <script src="../src/js/theme-init.js?v=20261125v" charset="utf-8"></script>
+    <script src="../src/dist/theme-init.min.js?v=20261125af" charset="utf-8"></script>
     <div
-        style="background: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%); min-height: 100vh; display: flex; flex-direction: column;">
-        <div style="padding: 24px; flex: 1;">
-            <a href="../index.html" class="glass-pill" style="display: inline-flex; align-items: center; gap: 8px;">
-                <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8;"></i>
+        class="vm-s-097">
+        <div class="vm-s-098">
+            <a href="../index.html" class="vm-s-099 glass-pill">
+                <i class="vm-s-025 fa-solid fa-chevron-left"></i>
                 <span data-i18n="profile-back">Volver</span>
             </a>
 
@@ -44,7 +43,7 @@
                         <div class="form-group">
                             <label class="form-label">Contraseña</label>
                             <input type="password" id="password" class="form-input" placeholder="••••••••" required>
-                            <div id="password-strength" style="font-size: 12px; margin-top: 5px; color: #718096; display: none;">Debe tener al menos 8 caracteres, 1 mayúscula y 1 número.</div>
+                            <div id="password-strength" class="vm-s-185">Debe tener al menos 8 caracteres, 1 mayúscula y 1 número.</div>
                         </div>
 
                         <div class="form-group">
@@ -59,7 +58,7 @@
                                 VerbMaster for Schools
                                 <span class="optional-badge">Opcional</span>
                             </div>
-                            <p style="font-size: 12px; color: #718096; margin-bottom: 12px; line-height: 1.5;">
+                            <p class="vm-s-186">
                                 ¿Eres parte de una institución educativa? Selecciona tu rol para acceder a funciones especiales de monitoreo y gestión de grupos.
                             </p>
                             <div class="role-selector">
@@ -76,13 +75,13 @@
                                     <span class="role-desc">Asigna ejercicios y monitorea tu grupo</span>
                                 </button>
                             </div>
-                            <div id="school-features" style="display:none; margin-top: 12px; background: linear-gradient(135deg, rgba(13,58,103,0.06), rgba(0,122,255,0.08)); border-radius: 10px; padding: 12px; font-size: 12px; color: #4a5568; line-height: 1.7;">
-                                <strong style="color:#007AFF; display:flex; align-items:center; gap:6px; margin-bottom:4px;"><i class="fa-solid fa-star"></i> Funciones para instituciones</strong>
+                            <div id="school-features" class="vm-s-187">
+                                <strong class="vm-s-188"><i class="fa-solid fa-star"></i> Funciones para instituciones</strong>
                                 <span id="school-features-text"></span>
                             </div>
                         </div>
 
-                        <div id="form-error" style="display: none; background: #FFF5F5; color: #C53030; padding: 12px; border-radius: 8px; margin-bottom: 20px; font-size: 14px; text-align: left; border-left: 4px solid #F56565; margin-top: 12px;"></div>
+                        <div id="form-error" class="vm-s-189"></div>
 
                         <button type="submit" class="btn-auth">Registrarse</button>
 
@@ -92,12 +91,10 @@
                     </form>
                 </div>
             </div>
-            <script src="../src/js/api-config.js?v=20261125z" charset="utf-8"></script>
-            <script src="../src/js/auth.js?v=20261125ab" charset="utf-8"></script>
-            <script src="../src/js/translations.js?v=20261125z" charset="utf-8"></script>
-            <script src="../src/js/pages-common.js?v=20261125ac" charset="utf-8"></script>
-            <footer class="footer-complex"
-                style="margin-top: 0 !important; background: transparent !important; box-shadow: none !important; border-top: 1px solid rgba(255,255,255,0.1);">
+            <script src="../src/dist/core.min.js?v=20261125af" charset="utf-8"></script>
+            <script src="../src/dist/pages-common.min.js?v=20261125af" charset="utf-8"></script>
+            <footer class="vm-s-100 footer-complex"
+               >
                 <div class="footer-content">
                     <div class="footer-columns">
                         <div class="footer-col">

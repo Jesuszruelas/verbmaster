@@ -522,7 +522,7 @@ test.describe('VerbMaster Frontend E2E', () => {
     const indexViolations = await page.evaluate(() => window.__cspViolations || []);
     expect(indexViolations).toEqual([]);
 
-    for (const p of ['/pages/clips.html', '/pages/quizz.html', '/pages/profile.html', '/pages/faq.html', '/pages/contacto.html']) {
+    for (const p of ['/pages/clips.html', '/pages/quizz.html', '/pages/profile.html', '/pages/faq.html', '/pages/contacto.html', '/pages/login.html', '/pages/register.html', '/pages/cursos.html']) {
       await page.goto(p);
       await page.waitForLoadState('domcontentloaded');
       const v = await page.evaluate(() => window.__cspViolations || []);
@@ -729,5 +729,75 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(check.text).toBe('');
     expect(check.title).toBe('Jesus Admin');
     expect(check.hasImg).toBe(true);
+  });
+
+  test('Password recovery flow requests reset email and submits new password cleanly', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    let forgotPayload = null;
+    let resetPayload = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/Auth/forgot-password') && req.method() === 'POST') {
+        forgotPayload = JSON.parse(req.postData() || '{}');
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            message: 'Si existe una cuenta asociada a ese correo, recibirás instrucciones para restablecer tu contraseña.',
+          }),
+        });
+      }
+      if (url.includes('/api/Auth/reset-password') && req.method() === 'POST') {
+        resetPayload = JSON.parse(req.postData() || '{}');
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            message: 'Contraseña restablecida correctamente. Ya puedes iniciar sesión.',
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        window.__cspViolations.push(`${ev.violatedDirective}:${ev.blockedURI}`);
+      });
+    });
+
+    await page.goto('/pages/login.html');
+    await page.locator('#openForgotPasswordBtn').click();
+    await expect(page.locator('#forgotPasswordPanel')).toBeVisible();
+
+    await page.fill('#forgotEmail', 'recover@test.com');
+    await page.click('#forgotSubmitBtn');
+    await expect(page.locator('#forgot-success')).toBeVisible();
+    expect(forgotPayload).toEqual({ email: 'recover@test.com' });
+
+    await page.goto('/pages/login.html?resetEmail=recover%40test.com&resetToken=abc123def456');
+    await expect(page.locator('#resetPasswordPanel')).toBeVisible();
+    await expect(page.locator('#resetEmail')).toHaveValue('recover@test.com');
+    await expect(page.locator('#resetToken')).toHaveValue('abc123def456');
+
+    await page.fill('#resetNewPassword', 'Recovered123');
+    await page.fill('#resetConfirmPassword', 'Recovered123');
+    await page.click('#resetSubmitBtn');
+
+    await expect(page.locator('#loginPanel')).toBeVisible();
+    await expect(page.locator('#login-success-banner')).toBeVisible();
+    expect(resetPayload).toEqual({
+      email: 'recover@test.com',
+      token: 'abc123def456',
+      newPassword: 'Recovered123',
+    });
+
+    const violations = await page.evaluate(() => window.__cspViolations || []);
+    expect(violations).toEqual([]);
+    expect(pageErrors).toEqual([]);
   });
 });

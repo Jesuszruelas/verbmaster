@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
         "default-src 'self'; " +
         "script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
         "script-src-attr 'none'; " +
-        "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
+        "style-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
         "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; " +
         "img-src 'self' data: blob: https:; " +
         "media-src 'self' data: blob: https:; " +

@@ -27,27 +27,88 @@
   }
 
   function initLoginPage() {
-    const loginForm = document.querySelector('.auth-form');
+    const loginForm = document.getElementById('loginForm') || document.querySelector('.auth-form');
     if (!loginForm || loginForm.classList.contains('auth-form-register')) return;
 
-    const showError = (msg) => {
-      const errBox = document.getElementById('form-error');
-      if (!errBox) return;
-      errBox.textContent = msg;
-      errBox.style.display = 'block';
+    const loginPanel = document.getElementById('loginPanel');
+    const forgotPanel = document.getElementById('forgotPasswordPanel');
+    const resetPanel = document.getElementById('resetPasswordPanel');
+
+    const setFeedback = (id, msg, visible) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (typeof msg === 'string') el.textContent = msg;
+      el.classList.toggle('auth-hidden', !visible);
+      el.style.display = visible ? 'block' : 'none';
     };
-    const clearError = () => {
-      const errBox = document.getElementById('form-error');
-      if (errBox) errBox.style.display = 'none';
+
+    const showError = (msg) => setFeedback('form-error', msg, true);
+    const clearError = () => setFeedback('form-error', '', false);
+
+    const switchPanel = (target) => {
+      const panels = [
+        { key: 'login', el: loginPanel },
+        { key: 'forgot', el: forgotPanel },
+        { key: 'reset', el: resetPanel }
+      ];
+      panels.forEach(({ key, el }) => {
+        if (!el) return;
+        const active = key === target;
+        el.classList.toggle('auth-hidden', !active);
+        el.style.display = active ? 'block' : 'none';
+      });
     };
+
+    document.getElementById('openForgotPasswordBtn')?.addEventListener('click', () => {
+      const currentEmail = (document.getElementById('email')?.value || '').trim();
+      const forgotEmailInput = document.getElementById('forgotEmail');
+      if (currentEmail && forgotEmailInput && !forgotEmailInput.value) {
+        forgotEmailInput.value = currentEmail;
+      }
+      setFeedback('forgot-error', '', false);
+      setFeedback('forgot-success', '', false);
+      switchPanel('forgot');
+    });
+
+    document.getElementById('goToResetStepBtn')?.addEventListener('click', () => {
+      const forgotEmail = (document.getElementById('forgotEmail')?.value || '').trim();
+      const resetEmailInput = document.getElementById('resetEmail');
+      if (forgotEmail && resetEmailInput && !resetEmailInput.value) {
+        resetEmailInput.value = forgotEmail;
+      }
+      setFeedback('reset-error', '', false);
+      setFeedback('reset-success', '', false);
+      switchPanel('reset');
+    });
+
+    document.getElementById('resendForgotBtn')?.addEventListener('click', () => {
+      setFeedback('forgot-error', '', false);
+      setFeedback('forgot-success', '', false);
+      switchPanel('forgot');
+    });
+
+    document.getElementById('backToLoginFromForgotBtn')?.addEventListener('click', () => switchPanel('login'));
+    document.getElementById('backToLoginFromResetBtn')?.addEventListener('click', () => switchPanel('login'));
+
+    const params = new URLSearchParams(window.location.search);
+    const resetEmailParam = params.get('resetEmail');
+    const resetTokenParam = params.get('resetToken');
+    if (resetEmailParam || resetTokenParam) {
+      const resetEmailEl = document.getElementById('resetEmail');
+      const resetTokenEl = document.getElementById('resetToken');
+      if (resetEmailEl && resetEmailParam) resetEmailEl.value = resetEmailParam;
+      if (resetTokenEl && resetTokenParam) resetTokenEl.value = resetTokenParam;
+      switchPanel('reset');
+    }
 
     loginForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       clearError();
+      setFeedback('login-success-banner', '', false);
 
       const email = (document.getElementById('email')?.value || '').trim();
       const password = document.getElementById('password')?.value || '';
-      const btn = document.querySelector('.btn-auth');
+      const btn = loginForm.querySelector('.btn-auth');
 
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(email)) {
@@ -69,6 +130,87 @@
         showError(error.message || 'Error al iniciar sesión.');
         if (btn) {
           btn.textContent = 'Iniciar Sesión';
+          btn.disabled = false;
+        }
+      }
+    });
+
+    const forgotForm = document.getElementById('forgotPasswordForm');
+    forgotForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setFeedback('forgot-error', '', false);
+      setFeedback('forgot-success', '', false);
+
+      const email = (document.getElementById('forgotEmail')?.value || '').trim();
+      const btn = document.getElementById('forgotSubmitBtn');
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return setFeedback('forgot-error', 'Por favor, ingresa un correo electrónico válido.', true);
+      }
+
+      try {
+        if (btn) {
+          btn.textContent = 'Enviando...';
+          btn.disabled = true;
+        }
+        const data = await window.auth.requestPasswordReset(email);
+        const resetEmailEl = document.getElementById('resetEmail');
+        if (resetEmailEl && !resetEmailEl.value) resetEmailEl.value = email;
+        setFeedback('forgot-success', (data && data.message) || 'Revisa tu correo para continuar.', true);
+      } catch (error) {
+        setFeedback('forgot-error', error.message || 'No se pudo enviar el correo de recuperación.', true);
+      } finally {
+        if (btn) {
+          btn.textContent = 'Enviar enlace de recuperación';
+          btn.disabled = false;
+        }
+      }
+    });
+
+    const resetForm = document.getElementById('resetPasswordForm');
+    resetForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setFeedback('reset-error', '', false);
+      setFeedback('reset-success', '', false);
+
+      const email = (document.getElementById('resetEmail')?.value || '').trim();
+      const token = (document.getElementById('resetToken')?.value || '').trim();
+      const newPassword = document.getElementById('resetNewPassword')?.value || '';
+      const confirmPassword = document.getElementById('resetConfirmPassword')?.value || '';
+      const btn = document.getElementById('resetSubmitBtn');
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return setFeedback('reset-error', 'Por favor, ingresa un correo electrónico válido.', true);
+      }
+      if (!token) {
+        return setFeedback('reset-error', 'Ingresa el código de recuperación enviado a tu correo.', true);
+      }
+      if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword)) {
+        return setFeedback('reset-error', 'La nueva contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.', true);
+      }
+      if (newPassword !== confirmPassword) {
+        return setFeedback('reset-error', 'Las contraseñas no coinciden.', true);
+      }
+
+      try {
+        if (btn) {
+          btn.textContent = 'Guardando...';
+          btn.disabled = true;
+        }
+        const res = await window.auth.resetPassword(email, token, newPassword);
+        const loginEmailEl = document.getElementById('email');
+        if (loginEmailEl) loginEmailEl.value = email;
+        setFeedback('login-success-banner', (res && res.message) || 'Contraseña restablecida. Inicia sesión con tu nueva contraseña.', true);
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+        switchPanel('login');
+      } catch (error) {
+        setFeedback('reset-error', error.message || 'No se pudo restablecer la contraseña.', true);
+      } finally {
+        if (btn) {
+          btn.textContent = 'Guardar Nueva Contraseña';
           btn.disabled = false;
         }
       }

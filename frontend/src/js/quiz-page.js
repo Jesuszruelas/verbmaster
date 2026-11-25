@@ -74,12 +74,11 @@
           const imgEl = document.createElement('img');
           imgEl.src = avatarImg;
           imgEl.alt = 'Avatar';
-          imgEl.style.cssText = 'width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; display: block;';
+          imgEl.className = 'vm-avatar-img';
           avatarContainer.appendChild(imgEl);
         } else {
           const iconEl = document.createElement('i');
-          iconEl.className = 'fa-solid fa-user-circle';
-          iconEl.style.cssText = 'color: white; font-size: 18px;';
+          iconEl.className = 'fa-solid fa-user-circle vm-avatar-fallback-icon';
           avatarContainer.appendChild(iconEl);
         }
       }

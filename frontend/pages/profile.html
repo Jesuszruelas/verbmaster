@@ -8,8 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Mi Perfil - VerbMaster</title>
-    <link rel="stylesheet" href="../src/css/main.css?v=20261125z">
-    <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125v">
+    <link rel="stylesheet" href="../src/dist/app.min.css?v=20261125af">
     <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
@@ -17,58 +16,56 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
-    <script src="../src/js/translations.js?v=20261125z" charset="utf-8"></script>
-    <script src="../src/js/api-config.js?v=20261125z" charset="utf-8"></script>
-    <script src="../src/js/auth.js?v=20261125ab" charset="utf-8"></script>
+    <script src="../src/dist/core.min.js?v=20261125af" charset="utf-8"></script>
 </head>
 
 <body class="profile-page">
-    <script src="../src/js/theme-init.js?v=20261125v" charset="utf-8"></script>
+    <script src="../src/dist/theme-init.min.js?v=20261125af" charset="utf-8"></script>
 
     <!-- Navigation (Blue iOS Style Header) -->
     <div class="nav-header-slim">
-        <a href="../index.html" class="glass-pill"
-            style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
-            <i class="fa-solid fa-chevron-left" style="font-size: 14px; opacity: 0.8;"></i>
+        <a href="../index.html" class="vm-s-024 glass-pill"
+           >
+            <i class="vm-s-025 fa-solid fa-chevron-left"></i>
             <span data-i18n="profile-back">Volver</span>
         </a>
 
-        <div class="user-menu-profile-floating" style="display: flex; align-items: center; gap: 8px;">
+        <div class="vm-s-026 user-menu-profile-floating">
 
-            <button id="darkModeToggle" class="glass-pill glass-pill-icon" title="Modo Oscuro"
-                style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+            <button id="darkModeToggle" class="vm-s-027 glass-pill glass-pill-icon" title="Modo Oscuro"
+               >
                 <i class="fa-solid fa-moon"></i>
             </button>
-            <button id="profileHeaderNotifBtn" type="button" class="glass-pill glass-pill-icon header-notif-btn" title="Notificaciones"
-                style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+            <button id="profileHeaderNotifBtn" type="button" class="vm-s-027 glass-pill glass-pill-icon header-notif-btn" title="Notificaciones"
+               >
                 <i class="fa-solid fa-bell"></i>
-                <span id="profileHeaderNotifBadge" class="header-notif-badge" style="display: none;">0</span>
+                <span id="profileHeaderNotifBadge" class="vm-s-002 header-notif-badge">0</span>
             </button>
-            <button id="profileHeaderSettingsBtn" type="button" class="glass-pill glass-pill-icon" title="Configuración"
-                style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
+            <button id="profileHeaderSettingsBtn" type="button" class="vm-s-027 glass-pill glass-pill-icon" title="Configuración"
+               >
                 <i class="fa-solid fa-gear"></i>
             </button>
         </div>
     </div>
-    <div class="header-spacer" style="height: 90px;"></div>
+    <div class="vm-s-031 header-spacer"></div>
 
     <!-- Ambient glow behind the profile container -->
-    <div class="floating-shape shape-1" style="top: 10%; left: 10%; opacity: 0.4;"></div>
-    <div class="floating-shape shape-2" style="top: 50%; right: 10%; opacity: 0.3;"></div>
+    <div class="vm-s-032 floating-shape shape-1"></div>
+    <div class="vm-s-033 floating-shape shape-2"></div>
 
     <div class="profile-container">
         <!-- Sidebar -->
         <aside class="profile-sidebar">
             <div class="user-summary">
-                <div class="avatar-large" id="avatarContainer" style="cursor: pointer; position: relative;">
+                <div class="vm-s-101 avatar-large" id="avatarContainer">
                     <img id="avatarImage" src=""
-                        style="width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: none;">
+                        class="vm-s-102">
                     <i class="fa-solid fa-user" id="avatarIcon"></i>
                     <div class="avatar-edit-overlay">
                         <i class="fa-solid fa-camera"></i>
                     </div>
                 </div>
-                <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp,image/gif" style="display: none;">
+                <input type="file" id="avatarInput" accept="image/jpeg,image/png,image/webp,image/gif" class="vm-s-002">
                 <h3 data-i18n="profile-title">Mi Perfil</h3>
                 <div class="pill-badge" id="userRoleBadge" data-i18n="profile-role-student">Estudiante</div>
             </div>
@@ -91,7 +88,7 @@
                     <i class="fa-solid fa-calendar-days"></i> <span>Actividad y Reportes</span>
                 </li>
                 <!-- Teacher Module Link (Hidden by default) -->
-                <li class="menu-item" data-tab="teacher" id="teacherTabItem" style="display:none;">
+                <li class="vm-s-037 menu-item" data-tab="teacher" id="teacherTabItem">
                     <i class="fa-solid fa-chalkboard-user"></i> <span data-i18n="profile-tab-teacher">Panel de Profesor</span>
                 </li>
                 <li class="menu-item" data-tab="stats">
@@ -99,7 +96,7 @@
                 </li>
                 <li class="menu-item" data-tab="notifications" id="notificationsTabItem">
                     <i class="fa-solid fa-bell"></i> <span>Notificaciones</span>
-                    <span id="notifSidebarBadge" class="notif-count-badge" style="display:none;">0</span>
+                    <span id="notifSidebarBadge" class="vm-s-037 notif-count-badge">0</span>
                 </li>
                 <li class="menu-item" data-tab="edit">
                     <i class="fa-solid fa-user-pen"></i> <span data-i18n="profile-tab-edit">Editar Perfil</span>
@@ -107,12 +104,12 @@
                 <li class="menu-item" data-tab="settings">
                     <i class="fa-solid fa-gear"></i> <span data-i18n="profile-tab-settings">Configuración</span>
                 </li>
-                <li class="menu-item" id="adminPanelNavItem" style="display:none;">
+                <li class="vm-s-037 menu-item" id="adminPanelNavItem">
                     <i class="fa-solid fa-shield-halved"></i> <span>Administración</span>
                 </li>
             </ul>
 
-            <div style="padding: 20px; text-align: center;">
+            <div class="vm-s-038 sidebar-logout-wrap">
                 <button id="profileLogoutBtn" type="button" class="btn-logout-sidebar" data-i18n="profile-logout">
                     <i class="fa-solid fa-right-from-bracket"></i> Cerrar Sesión
                 </button>
@@ -127,25 +124,25 @@
                 <h2 id="welcomeName" data-i18n="profile-welcome">Bienvenido de nuevo</h2>
                 <div class="stat-grid">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background: rgba(0, 122, 255, 0.1);"><i class="fa-solid fa-circle-check" style="color: #007aff;"></i></div>
+                        <div class="vm-s-103 stat-icon"><i class="vm-s-104 fa-solid fa-circle-check"></i></div>
                         <div class="stat-info">
                             <h4 data-i18n="profile-verbs-learned">Verbos Aprendidos</h4>
                             <div class="stat-value" id="statsVerbs">0</div>
                         </div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background: rgba(255, 204, 0, 0.15);"><i class="fa-solid fa-medal" style="color: #ffcc00;"></i></div>
+                        <div class="vm-s-105 stat-icon"><i class="vm-s-106 fa-solid fa-medal"></i></div>
                         <div class="stat-info">
                             <h4 data-i18n="profile-best-score">Mejor Puntuación</h4>
                             <div class="stat-value" id="statsBestScore">0</div>
                         </div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background: rgba(255, 149, 0, 0.15);"><i class="fa-solid fa-fire-flame-curved streak-flame" style="color: #ff9500;"></i></div>
+                        <div class="vm-s-107 stat-icon"><i class="vm-s-108 fa-solid fa-fire-flame-curved streak-flame"></i></div>
                         <div class="stat-info">
                             <h4 data-i18n="profile-streak">Racha Actual</h4>
                             <div class="stat-value"><span id="statsStreak">0</span> <small
-                                    style="font-size: 14px; color: #718096;" data-i18n="profile-days">días</small>
+                                    class="vm-s-109" data-i18n="profile-days">días</small>
                             </div>
                         </div>
                     </div>
@@ -176,7 +173,7 @@
                         </thead>
                         <tbody id="historyTableBody">
                             <tr>
-                                <td colspan="4" style="text-align: center; padding: 40px; color: #718096;"
+                                <td colspan="4" class="vm-s-110"
                                     data-i18n="profile-no-exams">
                                     No hay exámenes registrados
                                 </td>
@@ -191,9 +188,9 @@
                 <h2 data-i18n="profile-tab-stats">Estadísticas</h2>
                 
                 <!-- Chart.js Graph -->
-                <div class="stat-card" style="margin-bottom: 20px;">
-                    <h3 style="margin-bottom: 15px; font-size: 16px; color: #4a5568;" data-i18n="profile-chart-title">Progreso Histórico (Últimos Exámenes)</h3>
-                    <div style="position: relative; height: 250px; width: 100%;">
+                <div class="vm-s-092 stat-card">
+                    <h3 class="vm-s-111" data-i18n="profile-chart-title">Progreso Histórico (Últimos Exámenes)</h3>
+                    <div class="vm-s-112">
                         <canvas id="historyChart"></canvas>
                     </div>
                 </div>
@@ -207,15 +204,15 @@
                         historial</div>
                 </div>
 
-                <div class="stat-card" style="margin-bottom: 30px;">
-                    <h3 style="margin-bottom: 20px;" data-i18n="profile-stats-level">Progreso por Nivel</h3>
+                <div class="vm-s-113 stat-card">
+                    <h3 class="vm-s-092" data-i18n="profile-stats-level">Progreso por Nivel</h3>
                     <div class="progress-item">
                         <div class="progress-labels">
                             <span data-i18n="profile-level-basic">Básico (A1-A2)</span>
                             <span id="progressBasicLabel">0/45</span>
                         </div>
                         <div class="progress-bar">
-                            <div class="progress-fill" id="progressBasic" style="width: 0%"></div>
+                            <div class="vm-s-114 progress-fill" id="progressBasic"></div>
                         </div>
                     </div>
                     <div class="progress-item">
@@ -224,7 +221,7 @@
                             <span id="progressInterLabel">0/24</span>
                         </div>
                         <div class="progress-bar">
-                            <div class="progress-fill" id="progressInter" style="width: 0%; background: #48bb78;">
+                            <div class="vm-s-115 progress-fill" id="progressInter">
                             </div>
                         </div>
                     </div>
@@ -234,7 +231,7 @@
                             <span id="progressAdvLabel">0/22</span>
                         </div>
                         <div class="progress-bar">
-                            <div class="progress-fill" id="progressAdv" style="width: 0%; background: #ed8936;"></div>
+                            <div class="vm-s-116 progress-fill" id="progressAdv"></div>
                         </div>
                     </div>
                 </div>
@@ -252,8 +249,8 @@
                         <label data-i18n="profile-edit-email">Correo Electrónico</label>
                         <input type="email" id="editEmail" class="form-input">
                     </div>
-                    <button type="submit" class="stat-card btn-save"
-                        style="width: 100%; border: none; cursor: pointer; background: #007AFF; color: white; display: block; text-align: center; font-weight: 600;"
+                    <button type="submit" class="vm-s-117 stat-card btn-save"
+                        
                         data-i18n="profile-edit-save">
                         Guardar Cambios
                     </button>
@@ -293,18 +290,18 @@
 
                 <div class="settings-group">
                     <h3>Seguridad de la Cuenta</h3>
-                    <form id="changePasswordForm" style="display:flex; flex-direction:column; gap:12px; max-width:420px; margin-top:8px;">
+                    <form id="changePasswordForm" class="vm-s-118">
                         <div>
-                            <label class="form-label" for="currentPasswordInput" style="font-size:13px; font-weight:600;">Contraseña actual</label>
+                            <label class="vm-s-119 form-label" for="currentPasswordInput">Contraseña actual</label>
                             <input type="password" id="currentPasswordInput" class="form-input" placeholder="••••••••" required autocomplete="current-password">
                         </div>
                         <div>
-                            <label class="form-label" for="newPasswordInput" style="font-size:13px; font-weight:600;">Nueva contraseña (mín. 8 caracteres, 1 mayúscula, 1 número)</label>
+                            <label class="vm-s-119 form-label" for="newPasswordInput">Nueva contraseña (mín. 8 caracteres, 1 mayúscula, 1 número)</label>
                             <input type="password" id="newPasswordInput" class="form-input" placeholder="••••••••" required minlength="8" autocomplete="new-password">
                         </div>
-                        <div id="changePwdFeedback" style="display:none; font-size:13px; padding:10px 12px; border-radius:10px;"></div>
+                        <div id="changePwdFeedback" class="vm-s-120"></div>
                         <div>
-                            <button type="submit" id="btnChangePwd" class="btn-primary-ios" style="padding:10px 18px;">
+                            <button type="submit" id="btnChangePwd" class="vm-s-121 btn-primary-ios">
                                 <i class="fa-solid fa-key"></i> Actualizar contraseña
                             </button>
                         </div>
@@ -314,14 +311,14 @@
 
             <!-- Quiz Review Tab (MongoDB quiz_attempts) -->
             <section id="review" class="tab-content">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
-                    <div style="display:flex; align-items:center; gap:12px;">
-                        <div style="background:linear-gradient(135deg,#007AFF,#00C7BE); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
-                            <i class="fa-solid fa-list-check" style="color:white; font-size:19px;"></i>
+                <div class="vm-s-039">
+                    <div class="vm-s-122">
+                        <div class="vm-s-123">
+                            <i class="vm-s-124 fa-solid fa-list-check"></i>
                         </div>
                         <div>
-                            <h2 style="margin:0; font-size:22px;">Revisión de Quizzes</h2>
-                            <p style="margin:0; font-size:13px; color:#718096;">Detalle pregunta por pregunta almacenado en MongoDB Atlas</p>
+                            <h2 class="vm-s-040">Revisión de Quizzes</h2>
+                            <p class="vm-s-125">Detalle pregunta por pregunta almacenado en MongoDB Atlas</p>
                         </div>
                     </div>
                     <button type="button" id="btnRefreshReview" class="btn-secondary-ios"><i class="fa-solid fa-rotate"></i> Actualizar</button>
@@ -329,26 +326,26 @@
 
                 <div class="stat-grid stat-grid-3">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-file-pen" style="color:#007AFF;"></i></div>
+                        <div class="vm-s-042 stat-icon"><i class="vm-s-004 fa-solid fa-file-pen"></i></div>
                         <div class="stat-info"><h4>Intentos Detallados</h4><div class="stat-value" id="reviewTotalAttempts">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(52,199,89,0.12);"><i class="fa-solid fa-bullseye" style="color:#34C759;"></i></div>
+                        <div class="vm-s-049 stat-icon"><i class="vm-s-044 fa-solid fa-bullseye"></i></div>
                         <div class="stat-info"><h4>Precisión Promedio</h4><div class="stat-value" id="reviewAvgAccuracy">0%</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(255,59,48,0.1);"><i class="fa-solid fa-triangle-exclamation" style="color:#FF3B30;"></i></div>
+                        <div class="vm-s-126 stat-icon"><i class="vm-s-058 fa-solid fa-triangle-exclamation"></i></div>
                         <div class="stat-info"><h4>Verbos por Reforzar</h4><div class="stat-value" id="reviewWeakCount">0</div></div>
                     </div>
                 </div>
 
-                <div id="reviewWeakVerbsBox" class="stat-card" style="display:none; margin-bottom:18px;">
-                    <h4 style="margin:0 0 10px; font-size:14px;"><i class="fa-solid fa-dumbbell" style="color:#FF9500;"></i> Verbos con más errores</h4>
-                    <div id="reviewWeakVerbsChips" style="display:flex; flex-wrap:wrap; gap:8px;"></div>
+                <div id="reviewWeakVerbsBox" class="vm-s-127 stat-card">
+                    <h4 class="vm-s-128"><i class="vm-s-046 fa-solid fa-dumbbell"></i> Verbos con más errores</h4>
+                    <div id="reviewWeakVerbsChips" class="vm-s-129"></div>
                 </div>
 
                 <div id="quizAttemptsList">
-                    <div style="text-align:center; padding:40px; color:#718096;">
+                    <div class="vm-s-130">
                         <i class="fa-solid fa-spinner fa-spin"></i> Cargando revisiones...
                     </div>
                 </div>
@@ -356,14 +353,14 @@
 
             <!-- Study Notebook & Decks Tab (MongoDB study_notes) -->
             <section id="notebook" class="tab-content">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
-                    <div style="display:flex; align-items:center; gap:12px;">
-                        <div style="background:linear-gradient(135deg,#AF52DE,#5856D6); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
-                            <i class="fa-solid fa-note-sticky" style="color:white; font-size:19px;"></i>
+                <div class="vm-s-039">
+                    <div class="vm-s-122">
+                        <div class="vm-s-131">
+                            <i class="vm-s-124 fa-solid fa-note-sticky"></i>
                         </div>
                         <div>
-                            <h2 style="margin:0; font-size:22px;">Mi Cuaderno y Mazos</h2>
-                            <p style="margin:0; font-size:13px; color:#718096;">Notas personales, trucos mnemotécnicos y ejemplos propios en MongoDB</p>
+                            <h2 class="vm-s-040">Mi Cuaderno y Mazos</h2>
+                            <p class="vm-s-125">Notas personales, trucos mnemotécnicos y ejemplos propios en MongoDB</p>
                         </div>
                     </div>
                     <button type="button" id="btnNewStudyNote" class="btn-primary-ios">
@@ -371,7 +368,7 @@
                     </button>
                 </div>
 
-                <div class="admin-toolbar" style="margin-bottom:16px;">
+                <div class="vm-s-132 admin-toolbar">
                     <div class="admin-filters-left">
                         <input type="text" id="noteSearchInput" class="admin-search-input" placeholder="Buscar por verbo, nota o etiqueta...">
                         <select id="noteDeckFilter" class="admin-select">
@@ -381,7 +378,7 @@
                 </div>
 
                 <div id="studyNotesGrid" class="notes-cards-grid">
-                    <div style="text-align:center; padding:40px; color:#718096;">
+                    <div class="vm-s-130">
                         <i class="fa-solid fa-spinner fa-spin"></i> Cargando cuaderno...
                     </div>
                 </div>
@@ -389,26 +386,26 @@
 
             <!-- Activity Heatmap & My Support Tickets Tab (MongoDB learning_events + support_tickets) -->
             <section id="activity" class="tab-content">
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:20px;">
-                    <div style="display:flex; align-items:center; gap:12px;">
-                        <div style="background:linear-gradient(135deg,#34C759,#00C7BE); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
-                            <i class="fa-solid fa-calendar-days" style="color:white; font-size:19px;"></i>
+                <div class="vm-s-039">
+                    <div class="vm-s-122">
+                        <div class="vm-s-133">
+                            <i class="vm-s-124 fa-solid fa-calendar-days"></i>
                         </div>
                         <div>
-                            <h2 style="margin:0; font-size:22px;">Actividad y Reportes</h2>
-                            <p style="margin:0; font-size:13px; color:#718096;">Mapa de actividad (90 días) y seguimiento de tickets en MongoDB Atlas</p>
+                            <h2 class="vm-s-040">Actividad y Reportes</h2>
+                            <p class="vm-s-125">Mapa de actividad (90 días) y seguimiento de tickets en MongoDB Atlas</p>
                         </div>
                     </div>
                     <button type="button" id="btnRefreshActivity" class="btn-secondary-ios"><i class="fa-solid fa-rotate"></i> Actualizar</button>
                 </div>
 
-                <div class="stat-card" style="margin-bottom:20px;">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-                        <h3 style="margin:0; font-size:16px;"><i class="fa-solid fa-fire" style="color:#34C759;"></i> Mapa de Estudio (Últimos 90 días)</h3>
+                <div class="vm-s-054 stat-card">
+                    <div class="vm-s-134">
+                        <h3 class="vm-s-135"><i class="vm-s-044 fa-solid fa-fire"></i> Mapa de Estudio (Últimos 90 días)</h3>
                         <span id="activityTotalEventsBadge" class="notif-engine-pill">0 eventos registrados</span>
                     </div>
                     <div id="activityHeatmap" class="activity-heatmap-grid"></div>
-                    <div style="display:flex; justify-content:flex-end; align-items:center; gap:6px; margin-top:10px; font-size:11px; color:#718096;">
+                    <div class="vm-s-136">
                         <span>Menos</span>
                         <span class="hm-cell hm-lvl-0"></span>
                         <span class="hm-cell hm-lvl-1"></span>
@@ -419,33 +416,33 @@
                     </div>
                 </div>
 
-                <div class="stat-card" style="margin-bottom:20px;">
-                    <h3 style="margin:0 0 12px; font-size:16px;"><i class="fa-solid fa-timeline" style="color:#007AFF;"></i> Línea de Tiempo Reciente</h3>
-                    <div id="learningTimelineList" style="display:flex; flex-direction:column; gap:8px;">
-                        <div style="text-align:center; padding:24px; color:#718096;">Sin eventos recientes.</div>
+                <div class="vm-s-054 stat-card">
+                    <h3 class="vm-s-137"><i class="vm-s-004 fa-solid fa-timeline"></i> Línea de Tiempo Reciente</h3>
+                    <div id="learningTimelineList" class="vm-s-138">
+                        <div class="vm-s-139">Sin eventos recientes.</div>
                     </div>
                 </div>
 
                 <div class="stat-card">
-                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-                        <h3 style="margin:0; font-size:16px;"><i class="fa-solid fa-envelope-open-text" style="color:#FF9500;"></i> Mis Reportes y Mensajes</h3>
-                        <a href="contacto.html" class="btn-secondary-ios" style="text-decoration:none; font-size:12.5px; padding:6px 12px;"><i class="fa-solid fa-plus"></i> Nuevo mensaje</a>
+                    <div class="vm-s-134">
+                        <h3 class="vm-s-135"><i class="vm-s-046 fa-solid fa-envelope-open-text"></i> Mis Reportes y Mensajes</h3>
+                        <a href="contacto.html" class="vm-s-140 btn-secondary-ios"><i class="fa-solid fa-plus"></i> Nuevo mensaje</a>
                     </div>
-                    <div id="myTicketsList" style="display:flex; flex-direction:column; gap:10px;">
-                        <div style="text-align:center; padding:24px; color:#718096;">No has enviado reportes aún.</div>
+                    <div id="myTicketsList" class="vm-s-141">
+                        <div class="vm-s-139">No has enviado reportes aún.</div>
                     </div>
                 </div>
             </section>
 
             <!-- Notifications Tab -->
             <section id="notifications" class="tab-content">
-                <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
-                    <div style="background:linear-gradient(135deg,#007AFF,#5856D6); width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
-                        <i class="fa-solid fa-bell" style="color:white; font-size:19px;"></i>
+                <div class="vm-s-142">
+                    <div class="vm-s-143">
+                        <i class="vm-s-124 fa-solid fa-bell"></i>
                     </div>
                     <div>
-                        <h2 style="margin:0; font-size:22px;">Notificaciones</h2>
-                        <p style="margin:0; font-size:13px; color:#718096;">Alertas de racha diaria, exámenes y novedades de VerbMaster</p>
+                        <h2 class="vm-s-040">Notificaciones</h2>
+                        <p class="vm-s-125">Alertas de racha diaria, exámenes y novedades de VerbMaster</p>
                     </div>
                 </div>
 
@@ -460,7 +457,7 @@
                 </div>
 
                 <div id="notificationsList">
-                    <div style="text-align:center; padding:40px; color:#718096;">
+                    <div class="vm-s-130">
                         <i class="fa-solid fa-spinner fa-spin"></i> Cargando notificaciones...
                     </div>
                 </div>
@@ -468,28 +465,28 @@
 
             <!-- Teacher Dashboard Tab -->
             <section id="teacher" class="tab-content">
-                <div style="display:flex; align-items:center; gap:12px; margin-bottom:24px;">
-                    <div style="background:linear-gradient(135deg,#0d3a67,#007AFF); width:48px; height:48px; border-radius:14px; display:flex; align-items:center; justify-content:center;">
-                        <i class="fa-solid fa-chalkboard-user" style="color:white; font-size:20px;"></i>
+                <div class="vm-s-144">
+                    <div class="vm-s-145">
+                        <i class="vm-s-146 fa-solid fa-chalkboard-user"></i>
                     </div>
                     <div>
-                        <h2 style="margin:0; font-size:22px;">Panel de Profesor</h2>
-                        <p style="margin:0; font-size:13px; color:#718096;">VerbMaster for Schools — Gestión de grupos</p>
+                        <h2 class="vm-s-040">Panel de Profesor</h2>
+                        <p class="vm-s-125">VerbMaster for Schools — Gestión de grupos</p>
                     </div>
                 </div>
 
                 <!-- Quick stats -->
-                <div class="stat-grid" style="margin-bottom:24px;">
+                <div class="vm-s-147 stat-grid">
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(0,122,255,0.1);"><i class="fa-solid fa-users" style="color:#007AFF;"></i></div>
+                        <div class="vm-s-042 stat-icon"><i class="vm-s-004 fa-solid fa-users"></i></div>
                         <div class="stat-info"><h4>Estudiantes</h4><div class="stat-value" id="tchStatStudents">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(52,199,89,0.1);"><i class="fa-solid fa-clipboard-check" style="color:#34C759;"></i></div>
+                        <div class="vm-s-043 stat-icon"><i class="vm-s-044 fa-solid fa-clipboard-check"></i></div>
                         <div class="stat-info"><h4>Ejercicios Activos</h4><div class="stat-value" id="tchStatTasks">0</div></div>
                     </div>
                     <div class="stat-card">
-                        <div class="stat-icon" style="background:rgba(255,149,0,0.1);"><i class="fa-solid fa-chart-bar" style="color:#FF9500;"></i></div>
+                        <div class="vm-s-148 stat-icon"><i class="vm-s-046 fa-solid fa-chart-bar"></i></div>
                         <div class="stat-info"><h4>Niveles Activos</h4><div class="stat-value" id="tchStatLevels">0</div></div>
                     </div>
                 </div>
@@ -498,63 +495,63 @@
                 <div class="teacher-modules-grid">
 
                     <!-- 1. Gestión de Alumnos -->
-                    <div class="stat-card teacher-module-card" data-teacher-module="students" style="cursor:pointer;">
-                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-                            <div style="background:linear-gradient(135deg,#0d3a67,#007AFF); min-width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
-                                <i class="fa-solid fa-users" style="color:white;"></i>
+                    <div class="vm-s-149 stat-card teacher-module-card" data-teacher-module="students">
+                        <div class="vm-s-150">
+                            <div class="vm-s-151">
+                                <i class="vm-s-069 fa-solid fa-users"></i>
                             </div>
-                            <strong style="font-size:15px;">Gestión de Alumnos</strong>
+                            <strong class="vm-s-152">Gestión de Alumnos</strong>
                         </div>
-                        <p style="font-size:13px; color:#718096; margin:0 0 12px; line-height:1.5;">Agrega y organiza tus estudiantes por grupo o nivel.</p>
-                        <div id="studentListPreview" style="font-size:12px; color:#4a5568;">Sin estudiantes aún.</div>
-                        <button class="btn-teacher-open" style="margin-top:12px;"><i class="fa-solid fa-arrow-right"></i> Abrir módulo</button>
+                        <p class="vm-s-153">Agrega y organiza tus estudiantes por grupo o nivel.</p>
+                        <div id="studentListPreview" class="vm-s-154">Sin estudiantes aún.</div>
+                        <button class="vm-s-155 btn-teacher-open"><i class="fa-solid fa-arrow-right"></i> Abrir módulo</button>
                     </div>
 
                     <!-- 2. Asignar Ejercicios -->
-                    <div class="stat-card teacher-module-card" data-teacher-module="tasks" style="cursor:pointer;">
-                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-                            <div style="background:linear-gradient(135deg,#34C759,#00C7BE); min-width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
-                                <i class="fa-solid fa-file-circle-plus" style="color:white;"></i>
+                    <div class="vm-s-149 stat-card teacher-module-card" data-teacher-module="tasks">
+                        <div class="vm-s-150">
+                            <div class="vm-s-156">
+                                <i class="vm-s-069 fa-solid fa-file-circle-plus"></i>
                             </div>
-                            <strong style="font-size:15px;">Asignar Ejercicios</strong>
+                            <strong class="vm-s-152">Asignar Ejercicios</strong>
                         </div>
-                        <p style="font-size:13px; color:#718096; margin:0 0 12px; line-height:1.5;">Crea asignaciones con tipo de quiz, nivel y fecha límite.</p>
-                        <div id="taskListPreview" style="font-size:12px; color:#4a5568;">Sin ejercicios asignados.</div>
-                        <button class="btn-teacher-open" style="margin-top:12px;"><i class="fa-solid fa-arrow-right"></i> Abrir módulo</button>
+                        <p class="vm-s-153">Crea asignaciones con tipo de quiz, nivel y fecha límite.</p>
+                        <div id="taskListPreview" class="vm-s-154">Sin ejercicios asignados.</div>
+                        <button class="vm-s-155 btn-teacher-open"><i class="fa-solid fa-arrow-right"></i> Abrir módulo</button>
                     </div>
 
                     <!-- 3. Reportes de Progreso -->
-                    <div class="stat-card teacher-module-card" data-teacher-module="reports" style="cursor:pointer;">
-                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-                            <div style="background:linear-gradient(135deg,#FF9500,#FFCC00); min-width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
-                                <i class="fa-solid fa-chart-line" style="color:white;"></i>
+                    <div class="vm-s-149 stat-card teacher-module-card" data-teacher-module="reports">
+                        <div class="vm-s-150">
+                            <div class="vm-s-157">
+                                <i class="vm-s-069 fa-solid fa-chart-line"></i>
                             </div>
-                            <strong style="font-size:15px;">Reportes de Progreso</strong>
+                            <strong class="vm-s-152">Reportes de Progreso</strong>
                         </div>
-                        <p style="font-size:13px; color:#718096; margin:0 0 12px; line-height:1.5;">Ver el avance individual de cada alumno registrado.</p>
-                        <div id="reportsPreview" style="font-size:12px; color:#4a5568;">Sin datos disponibles.</div>
-                        <button class="btn-teacher-open" style="margin-top:12px;"><i class="fa-solid fa-arrow-right"></i> Ver reportes</button>
+                        <p class="vm-s-153">Ver el avance individual de cada alumno registrado.</p>
+                        <div id="reportsPreview" class="vm-s-154">Sin datos disponibles.</div>
+                        <button class="vm-s-155 btn-teacher-open"><i class="fa-solid fa-arrow-right"></i> Ver reportes</button>
                     </div>
 
                     <!-- 4. Contenido por Nivel -->
-                    <div class="stat-card teacher-module-card" data-teacher-module="levels" style="cursor:pointer;">
-                        <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
-                            <div style="background:linear-gradient(135deg,#AF52DE,#FF2D55); min-width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">
-                                <i class="fa-solid fa-sliders" style="color:white;"></i>
+                    <div class="vm-s-149 stat-card teacher-module-card" data-teacher-module="levels">
+                        <div class="vm-s-150">
+                            <div class="vm-s-158">
+                                <i class="vm-s-069 fa-solid fa-sliders"></i>
                             </div>
-                            <strong style="font-size:15px;">Contenido por Nivel</strong>
+                            <strong class="vm-s-152">Contenido por Nivel</strong>
                         </div>
-                        <p style="font-size:13px; color:#718096; margin:0 0 12px; line-height:1.5;">Activa o desactiva niveles (A1–C2) disponibles para el grupo.</p>
-                        <div id="levelsPreview" style="font-size:12px; color:#4a5568;">Cargando configuración...</div>
-                        <button class="btn-teacher-open" style="margin-top:12px;"><i class="fa-solid fa-arrow-right"></i> Configurar</button>
+                        <p class="vm-s-153">Activa o desactiva niveles (A1–C2) disponibles para el grupo.</p>
+                        <div id="levelsPreview" class="vm-s-154">Cargando configuración...</div>
+                        <button class="vm-s-155 btn-teacher-open"><i class="fa-solid fa-arrow-right"></i> Configurar</button>
                     </div>
                 </div>
             </section>
 
             <!-- ===== TEACHER MODALS ===== -->
-            <div id="teacherModalOverlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9000; align-items:center; justify-content:center;">
-                <div id="teacherModalBox" style="background:#fff; border-radius:20px; padding:30px; max-width:560px; width:90%; max-height:85vh; overflow-y:auto; position:relative;">
-                    <button type="button" id="closeTeacherModalBtn" style="position:absolute; top:14px; right:14px; background:none; border:none; font-size:20px; cursor:pointer; color:#718096;">&times;</button>
+            <div id="teacherModalOverlay" class="vm-s-159">
+                <div id="teacherModalBox" class="vm-s-160">
+                    <button type="button" id="closeTeacherModalBtn" class="vm-s-161">&times;</button>
                     <div id="teacherModalContent"></div>
                 </div>
             </div>
@@ -605,10 +602,10 @@
         </div>
     </footer>
     <!-- Modal Crear / Editar Nota de Estudio (MongoDB study_notes) -->
-    <div id="studyNoteModal" class="dict-modal-overlay" style="display:none;">
-        <div class="dict-modal-content" style="max-width:520px;">
+    <div id="studyNoteModal" class="vm-s-037 dict-modal-overlay">
+        <div class="vm-s-064 dict-modal-content">
             <div class="dict-modal-header">
-                <h2 id="studyNoteModalTitle" style="margin:0;">Nueva Nota de Estudio</h2>
+                <h2 id="studyNoteModalTitle" class="vm-s-060">Nueva Nota de Estudio</h2>
                 <button type="button" data-close-note-modal class="dict-close-btn">&times;</button>
             </div>
             <form id="studyNoteForm">
@@ -641,7 +638,7 @@
                     <label class="form-label">Ejemplo propio (opcional)</label>
                     <input type="text" id="noteExample" class="form-input" placeholder="Ej: I spoke with my team yesterday.">
                 </div>
-                <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
+                <div class="vm-s-061">
                     <button type="button" class="btn-secondary-ios" data-close-note-modal>Cancelar</button>
                     <button type="submit" class="btn-primary-ios">Guardar Nota</button>
                 </div>
@@ -649,150 +646,9 @@
         </div>
     </div>
 
-    <script src="../src/js/profile.js?v=20261125v" charset="utf-8"></script>
+    <script src="../src/dist/profile.min.js?v=20261125af" charset="utf-8"></script>
 
-    <style>
-        /* Teacher module card grid — prevent overflow */
-        #teacher .tab-content,
-        #teacher { overflow: hidden; }
-        #teacher > div[style*="grid"] { min-width: 0; overflow: hidden; }
-        .teacher-module-card {
-            transition: transform .18s, box-shadow .18s;
-            min-width: 0; overflow: hidden;
-            display: flex; flex-direction: column;
-        }
-        .teacher-module-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.12); }
-        .teacher-module-card strong,
-        .teacher-module-card p { overflow-wrap: break-word; word-break: break-word; }
-
-        /* Open module button */
-        .btn-teacher-open {
-            display: inline-flex; align-items: center; gap: 6px;
-            padding: 8px 16px; background: #007AFF; color: white;
-            border: none; border-radius: 10px; font-size: 13px; font-weight: 600;
-            cursor: pointer; margin-top: auto; align-self: flex-start;
-        }
-        .btn-teacher-open:hover { background: #0062cc; }
-
-        /* Modal shared styles */
-        .tch-modal-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
-        .tch-modal-sub   { font-size: 13px; color: #718096; margin-bottom: 20px; }
-        .tch-input {
-            width: 100%; padding: 10px 14px; border: 1.5px solid #e2e8f0;
-            border-radius: 10px; font-size: 14px; margin-bottom: 10px;
-            outline: none; box-sizing: border-box; color: #1a202c; background: #fff;
-        }
-        .tch-input:focus { border-color: #007AFF; }
-        .tch-btn-primary { padding: 10px 20px; background: #007AFF; color: #fff; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: cursor; }
-        .tch-btn-primary:hover { background: #0062cc; }
-        .tch-btn-danger  { padding: 6px 12px; background: #FFF5F5; color: #C53030; border: 1.5px solid #FED7D7; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
-        .tch-list-item   { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: #f8fafc; margin-bottom: 8px; font-size: 14px; color: #1a202c; }
-        .tch-empty       { text-align: center; color: #a0aec0; padding: 30px 0; font-size: 14px; }
-        .tch-level-row   { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f4f8; }
-
-        /* ─── Dark mode: teacher module cards on the profile page ─── */
-        body.dark-mode .teacher-module-card strong { color: #f2f2f7; }
-        body.dark-mode .teacher-module-card p      { color: #8e8e93; }
-        body.dark-mode #studentListPreview,
-        body.dark-mode #taskListPreview,
-        body.dark-mode #reportsPreview,
-        body.dark-mode #levelsPreview              { color: #a0aec0; }
-        body.dark-mode .teacher-module-card[style*="background"] {
-            background: #1c1c1e !important;
-            border: 1px solid #2c2c2e;
-        }
-
-        /* ─── Dark mode: modal box ─── */
-        body.dark-mode #teacherModalBox {
-            background: #1c1c1e !important;
-            color: #f2f2f7 !important;
-        }
-        body.dark-mode .tch-modal-title { color: #f2f2f7 !important; }
-        body.dark-mode .tch-modal-sub   { color: #8e8e93; }
-        body.dark-mode .tch-input {
-            background: #2c2c2e !important;
-            border-color: #3a3a3c !important;
-            color: #f2f2f7 !important;
-        }
-        body.dark-mode .tch-input::placeholder { color: #636366 !important; }
-        body.dark-mode .tch-list-item {
-            background: #2c2c2e !important;
-            color: #f2f2f7 !important;
-        }
-        body.dark-mode .tch-level-row {
-            border-bottom-color: #3a3a3c !important;
-        }
-        body.dark-mode .tch-level-row span,
-        body.dark-mode .tch-level-row strong,
-        body.dark-mode .tch-level-row div,
-        body.dark-mode .tch-level-row .level-label { color: #f2f2f7 !important; }
-        body.dark-mode .tch-empty { color: #636366 !important; }
-        body.dark-mode .tch-btn-danger {
-            background: #3a1a1a !important;
-            color: #ff6b6b !important;
-            border-color: #5c2c2c !important;
-        }
-        body.dark-mode #teacherModalBox table th { color: #a0aec0 !important; border-bottom-color: #3a3a3c !important; }
-        body.dark-mode #teacherModalBox table td { color: #f2f2f7 !important; border-bottom-color: #2c2c2e !important; }
-        body.dark-mode #teacherModalBox table tr:hover td { background: #2c2c2e !important; }
-        body.dark-mode #teacherModalBox div[style*="background:#f8fafc"] { background: #2c2c2e !important; }
-
-        /* ─── NoSQL Profile Modules (Review, Notebook, Heatmap) ─── */
-        .notes-cards-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-            gap: 14px;
-        }
-        .study-note-card {
-            background: rgba(255,255,255,0.85);
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            transition: transform 0.16s ease, box-shadow 0.16s ease;
-        }
-        .study-note-card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.06); }
-        body.dark-mode .study-note-card { background: #1c1c1e; border-color: #2c2c2e; color: #f2f2f7; }
-        .attempt-card {
-            background: rgba(255,255,255,0.85);
-            border: 1px solid #e2e8f0;
-            border-radius: 16px;
-            padding: 16px;
-            margin-bottom: 12px;
-        }
-        body.dark-mode .attempt-card { background: #1c1c1e; border-color: #2c2c2e; color: #f2f2f7; }
-        .activity-heatmap-grid {
-            display: grid;
-            grid-template-columns: repeat(15, 1fr);
-            gap: 5px;
-        }
-        @media (max-width: 600px) {
-            .activity-heatmap-grid { grid-template-columns: repeat(10, 1fr); }
-        }
-        .hm-cell {
-            width: 100%;
-            aspect-ratio: 1;
-            min-width: 12px;
-            max-width: 20px;
-            border-radius: 4px;
-            background: #e2e8f0;
-            display: inline-block;
-        }
-        body.dark-mode .hm-cell { background: #2c2c2e; }
-        .hm-lvl-0 { background: #e2e8f0; }
-        .hm-lvl-1 { background: #bbf7d0; }
-        .hm-lvl-2 { background: #4ade80; }
-        .hm-lvl-3 { background: #16a34a; }
-        .hm-lvl-4 { background: #15803d; }
-        body.dark-mode .hm-lvl-0 { background: #2c2c2e; }
-        body.dark-mode .hm-lvl-1 { background: #14532d; }
-        body.dark-mode .hm-lvl-2 { background: #15803d; }
-        body.dark-mode .hm-lvl-3 { background: #22c55e; }
-        body.dark-mode .hm-lvl-4 { background: #4ade80; }
-    </style>
-    <script src="../src/js/teacher-modules.js?v=20261125v" charset="utf-8"></script>
-  <script src="../src/js/cat-assistant.js?v=20261125y" charset="utf-8"></script>
+    <script src="../src/dist/teacher-modules.min.js?v=20261125af" charset="utf-8"></script>
+  <script src="../src/dist/cat-assistant.min.js?v=20261125af" charset="utf-8"></script>
 </body>
 </html>

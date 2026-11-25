@@ -107,6 +107,7 @@ namespace VerbMaster
                 .AddDbContextCheck<WebAppContext>("Database");
 
             // Dependency Injection - Services
+            builder.Services.AddSingleton<IEmailSender, EmailSenderService>();
             builder.Services.AddScoped<INotificationClient, NotificationClient>();
             builder.Services.AddScoped<IUserService, UserService>();
             builder.Services.AddScoped<IVerbService, VerbService>();
@@ -126,8 +127,24 @@ namespace VerbMaster
                 options.MemoryBufferThreshold = 52428800;
             });
 
-            // CORS (Local dev in Development + Vercel & Railway public hosting)
+            // CORS (Local dev in Development + explicit Vercel & Railway origins)
             var isDevEnv = builder.Environment.IsDevelopment();
+            var configuredCorsOrigins = (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            var explicitAllowedOrigins = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "https://verbmaster-1.vercel.app",
+                "https://verbmaster-web-production.up.railway.app",
+                "https://verbmaster-api-production.up.railway.app",
+                "https://verbmaster-notifications-production.up.railway.app"
+            };
+            foreach (var extraOrigin in configuredCorsOrigins)
+            {
+                explicitAllowedOrigins.Add(extraOrigin.TrimEnd('/'));
+            }
+
             builder.Services.AddCors(options =>
             {
                 options.AddPolicy("AllowStrict", policyBuilder =>
@@ -139,17 +156,14 @@ namespace VerbMaster
                                 origin.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase) ||
                                 origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase)
                             )) ||
-                            origin.EndsWith(".up.railway.app", StringComparison.OrdinalIgnoreCase) ||
-                            string.Equals(origin, "https://verbmaster-1.vercel.app", StringComparison.OrdinalIgnoreCase) ||
-                            (origin.StartsWith("https://verbmaster-1-", StringComparison.OrdinalIgnoreCase) &&
-                             origin.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)))
+                            explicitAllowedOrigins.Contains(origin.TrimEnd('/')))
                         .AllowAnyMethod()
                         .AllowAnyHeader()
                         .AllowCredentials();
                 });
             });
 
-            // Per-IP Rate Limiting for Login & Registration
+            // Per-IP Rate Limiting for Login, Registration & Password Reset
             builder.Services.AddRateLimiter(options =>
             {
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -173,6 +187,18 @@ namespace VerbMaster
                     {
                         PermitLimit = 5,
                         Window = TimeSpan.FromMinutes(5),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0
+                    });
+                });
+
+                options.AddPolicy("ResetLimiter", httpContext =>
+                {
+                    var key = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(10),
                         QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                         QueueLimit = 0
                     });
@@ -236,7 +262,7 @@ namespace VerbMaster
                     "default-src 'self'; " +
                     "script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
                     "script-src-attr 'none'; " +
-                    "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
+                    "style-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
                     "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; " +
                     "img-src 'self' data: blob: https:; " +
                     "media-src 'self' data: blob: https:; " +
@@ -320,6 +346,8 @@ namespace VerbMaster
                 {
                     context.Database.ExecuteSqlRaw(@"
                         ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""LastActivity"" timestamp with time zone NULL;
+                        ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""PasswordResetTokenHash"" text NULL;
+                        ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""PasswordResetExpiresUtc"" timestamp with time zone NULL;
                         ALTER TABLE ""ExamHistory"" ADD COLUMN IF NOT EXISTS ""TotalQuestions"" integer NOT NULL DEFAULT 10;
                         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON ""Users"" (""Email"");
                     ");

@@ -224,6 +224,55 @@ namespace VerbMaster.Controllers
 
             return Ok(new { message = "Contraseña actualizada correctamente." });
         }
+
+        [HttpPost("forgot-password")]
+        [EnableRateLimiting("ResetLimiter")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDTO dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Email) || !EmailValidator.IsValid(dto.Email.Trim()))
+            {
+                return BadRequest(new { message = "Ingresa un correo electrónico válido." });
+            }
+
+            var resetOrigin = ResolveSafeResetOrigin();
+            var (_, statusCode, message) = await _userService.RequestPasswordResetAsync(dto.Email, resetOrigin);
+            return StatusCode(statusCode, new { message });
+        }
+
+        [HttpPost("reset-password")]
+        [EnableRateLimiting("ResetLimiter")]
+        public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDTO dto)
+        {
+            if (dto == null ||
+                string.IsNullOrWhiteSpace(dto.Email) ||
+                string.IsNullOrWhiteSpace(dto.Token) ||
+                string.IsNullOrEmpty(dto.NewPassword))
+            {
+                return BadRequest(new { message = "Completa tu correo, el código de recuperación y la nueva contraseña." });
+            }
+
+            var (success, error) = await _userService.ResetPasswordAsync(dto.Email, dto.Token, dto.NewPassword);
+            if (!success)
+            {
+                return BadRequest(new { message = error });
+            }
+
+            return Ok(new { message = "Contraseña restablecida correctamente. Ya puedes iniciar sesión." });
+        }
+
+        private string ResolveSafeResetOrigin()
+        {
+            var origin = Request.Headers.Origin.ToString().Trim().TrimEnd('/');
+            if (string.Equals(origin, "https://verbmaster-1.vercel.app", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(origin, "https://verbmaster-web-production.up.railway.app", StringComparison.OrdinalIgnoreCase) ||
+                origin.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase) ||
+                origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase))
+            {
+                return origin;
+            }
+
+            return "https://verbmaster-1.vercel.app";
+        }
     }
 
     public class UpdateStatsRequest

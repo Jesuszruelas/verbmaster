@@ -29,24 +29,44 @@ app.use((req, res, next) => {
   next();
 });
 
-const allowedOrigins = (
-  process.env.CORS_ORIGINS ||
-  'http://127.0.0.1:5500,http://localhost:5500,http://127.0.0.1:5000,http://localhost:5000,http://127.0.0.1:8080,http://localhost:8080,https://verbmaster-1.vercel.app'
-)
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
+const allowedOrigins = Array.from(
+  new Set(
+    (
+      process.env.CORS_ORIGINS ||
+      [
+        'https://verbmaster-1.vercel.app',
+        'https://verbmaster-web-production.up.railway.app',
+        'https://verbmaster-api-production.up.railway.app',
+        'https://verbmaster-notifications-production.up.railway.app',
+        ...(isProd
+          ? []
+          : [
+              'http://127.0.0.1:5500',
+              'http://localhost:5500',
+              'http://127.0.0.1:5000',
+              'http://localhost:5000',
+              'http://127.0.0.1:8080',
+              'http://localhost:8080',
+              'http://127.0.0.1:4173',
+              'http://localhost:4173',
+            ]),
+      ].join(',')
+    )
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
+  )
+);
 
 app.use(
   cors({
     credentials: true,
     origin(origin, callback) {
+      const normalized = origin ? origin.replace(/\/+$/, '') : '';
       if (
         !origin ||
-        (!isProd && origin === 'null') ||
-        allowedOrigins.includes(origin) ||
-        /^https:\/\/[a-z0-9-]+\.up\.railway\.app$/i.test(origin) ||
-        /^https:\/\/verbmaster-1(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)
+        (!isProd && (origin === 'null' || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(normalized))) ||
+        allowedOrigins.includes(normalized)
       ) {
         return callback(null, true);
       }

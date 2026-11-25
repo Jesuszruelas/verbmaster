@@ -205,23 +205,24 @@ function initProfile(user) {
     let schoolRole = user.SchoolRole || localStorage.getItem('verbmaster_school_role');
 
     let roleDisplay = currentLang === 'es' ? 'Estudiante' : 'Student';
-    let roleBadgeStyle = '';
+    let roleBadgeClass = '';
 
     if (role === 'Admin') {
         roleDisplay = currentLang === 'es' ? 'Administrador' : 'Administrator';
-        roleBadgeStyle = 'background: linear-gradient(135deg,#0d3a67,#007AFF); color:white;';
+        roleBadgeClass = 'vm-role-badge-admin';
     } else if (schoolRole === 'Teacher') {
         roleDisplay = currentLang === 'es' ? 'Profesor' : 'Teacher';
-        roleBadgeStyle = 'background: linear-gradient(135deg,#34C759,#00C7BE); color:white;';
+        roleBadgeClass = 'vm-role-badge-teacher';
     } else if (schoolRole === 'Student') {
         roleDisplay = currentLang === 'es' ? 'Estudiante' : 'Student';
-        roleBadgeStyle = 'background: linear-gradient(135deg,#007AFF,#5856D6); color:white;';
+        roleBadgeClass = 'vm-role-badge-student';
     }
 
     const userRoleBadge = document.getElementById('userRoleBadge');
     if (userRoleBadge) {
         userRoleBadge.textContent = roleDisplay;
-        if (roleBadgeStyle) userRoleBadge.style.cssText = roleBadgeStyle;
+        userRoleBadge.classList.remove('vm-role-badge-admin', 'vm-role-badge-teacher', 'vm-role-badge-student');
+        if (roleBadgeClass) userRoleBadge.classList.add(roleBadgeClass);
     }
 
     // Show/hide the teacher tab in the sidebar
@@ -669,10 +670,10 @@ async function loadExamHistory() {
 
     historyTable.innerHTML = Array.from({ length: 4 }, () => `
         <tr aria-hidden="true">
-            <td><div class="vm-skeleton" style="width:90px; height:14px;"></div></td>
-            <td><div class="vm-skeleton" style="width:130px; height:14px;"></div></td>
-            <td><div class="vm-skeleton" style="width:52px; height:22px; border-radius:999px;"></div></td>
-            <td><div class="vm-skeleton" style="width:76px; height:14px;"></div></td>
+            <td><div class="vm-s-259 vm-skeleton"></div></td>
+            <td><div class="vm-s-260 vm-skeleton"></div></td>
+            <td><div class="vm-s-261 vm-skeleton"></div></td>
+            <td><div class="vm-s-262 vm-skeleton"></div></td>
         </tr>
     `).join('');
 
@@ -744,7 +745,7 @@ async function loadExamHistory() {
     }
 
     if (history.length === 0) {
-        historyTable.innerHTML = `<tr><td colspan="4" style="text-align: center; padding: 40px; color: #718096;" data-i18n="profile-no-exams">${t('profile-no-exams')}</td></tr>`;
+        historyTable.innerHTML = `<tr><td colspan="4" class="vm-s-110" data-i18n="profile-no-exams">${t('profile-no-exams')}</td></tr>`;
         const bestScoreEl = document.getElementById('statsBestScore');
         if (bestScoreEl) bestScoreEl.textContent = '0/10';
         return;
@@ -989,15 +990,15 @@ function updateActivityList(history) {
         if (!typeDisplay || typeDisplay.startsWith('quiz-mode-')) typeDisplay = typeRaw;
 
         return `
-        <div class="activity-item" style="display: flex; align-items: center; gap: 15px; padding: 12px; border-bottom: 1px solid #f0f4f8;">
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: ${scoreVal > 7 ? '#f0fff4' : '#fff5f5'}; display: flex; align-items: center; justify-content: center; color: ${scoreVal > 7 ? '#38a169' : '#e53e3e'};">
+        <div class="vm-s-263 activity-item">
+            <div class="vm-act-icon ${scoreVal > 7 ? 'vm-act-icon-ok' : 'vm-act-icon-err'}">
                 <i class="fa-solid ${scoreVal > 7 ? 'fa-check' : 'fa-xmark'}"></i>
             </div>
-            <div style="flex-grow: 1;">
-                <div style="font-weight: 600; font-size: 14px;">${escapeNotifHtml(typeDisplay)}</div>
-                <div style="font-size: 12px; color: #718096;">${escapeNotifHtml(formatDate(h.date || h.Date))}</div>
+            <div class="vm-s-264">
+                <div class="vm-s-265">${escapeNotifHtml(typeDisplay)}</div>
+                <div class="vm-s-266">${escapeNotifHtml(formatDate(h.date || h.Date))}</div>
             </div>
-            <div style="font-weight: 700; color: #2d3748;">${escapeNotifHtml(scoreStr)}</div>
+            <div class="vm-s-267">${escapeNotifHtml(scoreStr)}</div>
         </div>
         `;
     }).join('');
@@ -1175,8 +1176,8 @@ function renderNotifications() {
 
     if (!items.length) {
         listEl.innerHTML = `
-            <div style="text-align:center; padding:45px 20px; color:#718096; background:rgba(0,0,0,0.02); border-radius:16px;">
-                <i class="fa-regular fa-bell-slash" style="font-size:32px; margin-bottom:10px; opacity:0.5;"></i>
+            <div class="vm-s-268">
+                <i class="vm-s-269 fa-regular fa-bell-slash"></i>
                 <div>${currentNotifFilter === 'unread' ? 'No tienes notificaciones sin leer.' : 'No tienes notificaciones todavía.'}</div>
             </div>
         `;
@@ -1333,12 +1334,12 @@ window.loadQuizReview = async function () {
 
     listEl.innerHTML = Array.from({ length: 3 }, () => `
         <div class="attempt-card vm-skeleton-card" aria-hidden="true">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
-                <div style="flex:1;">
-                    <div class="vm-skeleton" style="width:45%; height:16px; margin-bottom:8px;"></div>
-                    <div class="vm-skeleton" style="width:30%; height:12px;"></div>
+            <div class="vm-s-270">
+                <div class="vm-s-218">
+                    <div class="vm-s-271 vm-skeleton"></div>
+                    <div class="vm-s-272 vm-skeleton"></div>
                 </div>
-                <div class="vm-skeleton" style="width:88px; height:28px; border-radius:10px;"></div>
+                <div class="vm-s-273 vm-skeleton"></div>
             </div>
         </div>
     `).join('');
@@ -1428,8 +1429,8 @@ window.loadQuizReview = async function () {
 
     if (attempts.length === 0) {
         listEl.innerHTML = `
-            <div style="text-align:center; padding:40px 20px; color:#718096; background:rgba(0,0,0,0.02); border-radius:16px;">
-                <i class="fa-solid fa-clipboard-question" style="font-size:30px; opacity:0.5; margin-bottom:10px;"></i>
+            <div class="vm-s-274">
+                <i class="vm-s-275 fa-solid fa-clipboard-question"></i>
                 <div>Aún no tienes intentos detallados. Completa un quiz para revisar aquí cada respuesta.</div>
             </div>
         `;
@@ -1443,38 +1444,38 @@ window.loadQuizReview = async function () {
         const answers = Array.isArray(att.respuestas) ? att.respuestas : [];
         return `
             <div class="attempt-card">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div class="vm-s-276">
                     <div>
-                        <div style="font-weight:700; font-size:15px;">${escapeNotifHtml(att.modoLabel || att.modo)} <span class="notif-data-chip">${escapeNotifHtml(att.nivel || 'todos')}</span></div>
-                        <div style="font-size:12px; color:#718096; margin-top:3px;">
+                        <div class="vm-s-206">${escapeNotifHtml(att.modoLabel || att.modo)} <span class="notif-data-chip">${escapeNotifHtml(att.nivel || 'todos')}</span></div>
+                        <div class="vm-s-277">
                             <i class="fa-regular fa-clock"></i> ${escapeNotifHtml(dateStr)} · ${att.duracionSegundos || 0}s
                         </div>
                     </div>
-                    <div style="display:flex; align-items:center; gap:10px;">
+                    <div class="vm-s-278">
                         <span class="score-badge ${pct >= 70 ? 'score-high' : pct >= 60 ? 'score-mid' : 'score-low'}">${att.puntaje}/${att.totalPreguntas} (${pct}%)</span>
-                        <button type="button" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;" data-attempt-action="toggle" data-id="${escapeNotifHtml(id)}">
+                        <button type="button" class="vm-s-236 btn-secondary-ios" data-attempt-action="toggle" data-id="${escapeNotifHtml(id)}">
                             <i class="fa-solid fa-eye"></i> Respuestas (${answers.length})
                         </button>
                     </div>
                 </div>
-                <div id="attempt-details-${escapeNotifHtml(id)}" style="display:none; margin-top:12px; padding-top:12px; border-top:1px solid rgba(128,128,128,0.16);">
-                    ${answers.length === 0 ? '<div style="font-size:13px; color:#718096;">Sin detalle de preguntas en este intento.</div>' : answers.map((r, qIdx) => `
-                        <div style="padding:8px 10px; border-radius:10px; margin-bottom:6px; font-size:13px; background:${r.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
-                            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                <div id="attempt-details-${escapeNotifHtml(id)}" class="vm-s-279">
+                    ${answers.length === 0 ? '<div class="vm-s-280">Sin detalle de preguntas en este intento.</div>' : answers.map((r, qIdx) => `
+                        <div class="vm-ans-row ${r.isCorrect ? 'vm-ans-row-ok' : 'vm-ans-row-err'}">
+                            <div class="vm-s-281">
                                 <div>
                                     <strong>#${qIdx + 1} ${escapeNotifHtml(r.verbName || '')}</strong>
-                                    <span style="opacity:0.75;">${r.prompt ? '— ' + escapeNotifHtml(r.prompt) : ''}</span>
-                                    <div style="margin-top:2px;">
+                                    <span class="vm-s-282">${r.prompt ? '— ' + escapeNotifHtml(r.prompt) : ''}</span>
+                                    <div class="vm-s-283">
                                         Tu respuesta: <b>${escapeNotifHtml(r.userAnswer || '-')}</b>
-                                        ${!r.isCorrect ? ` · Correcta: <b style="color:#16a34a;">${escapeNotifHtml(r.correctAnswer)}</b>` : ''}
+                                        ${!r.isCorrect ? ` · Correcta: <b class="vm-s-284">${escapeNotifHtml(r.correctAnswer)}</b>` : ''}
                                     </div>
                                 </div>
-                                <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                                    ${!r.isCorrect ? `<button type="button" data-attempt-action="explain" data-idx="${idx}" data-qidx="${qIdx}" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
-                                    <i class="fa-solid ${r.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${r.isCorrect ? '#16a34a' : '#dc2626'}; font-size:16px;"></i>
+                                <div class="vm-s-285">
+                                    ${!r.isCorrect ? `<button type="button" data-attempt-action="explain" data-idx="${idx}" data-qidx="${qIdx}" class="vm-s-286 ai-action-pill">Explicar</button>` : ''}
+                                    <i class="fa-solid ${r.isCorrect ? 'fa-circle-check vm-ans-icon-ok' : 'fa-circle-xmark vm-ans-icon-err'} vm-ans-icon-lg"></i>
                                 </div>
                             </div>
-                            <div id="rev-ai-${idx}-${qIdx}" style="display:none; margin-top:6px; padding:8px; border-radius:8px; background:rgba(88,86,214,0.08); font-size:12.5px; line-height:1.45;"></div>
+                            <div id="rev-ai-${idx}-${qIdx}" class="vm-s-287"></div>
                         </div>
                     `).join('')}
                 </div>
@@ -1522,11 +1523,11 @@ window.explainReviewError = async function (attemptIdx, qIdx, btnEl) {
         const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
         box.innerHTML = `
             <div><strong>${escapeNotifHtml(badge)}:</strong> ${escapeNotifHtml(data.explanation || '')}</div>
-            ${data.rule ? `<div style="margin-top:3px;"><b>Regla:</b> ${escapeNotifHtml(data.rule)}</div>` : ''}
-            ${data.mnemonic ? `<div style="margin-top:3px; color:#5856D6;"><b>Truco:</b> ${escapeNotifHtml(data.mnemonic)}</div>` : ''}
+            ${data.rule ? `<div class="vm-s-288"><b>Regla:</b> ${escapeNotifHtml(data.rule)}</div>` : ''}
+            ${data.mnemonic ? `<div class="vm-s-289"><b>Truco:</b> ${escapeNotifHtml(data.mnemonic)}</div>` : ''}
         `;
     } catch (err) {
-        box.innerHTML = `<span style="color:#d97706;">${escapeNotifHtml(err.message || 'No se pudo consultar la IA.')}</span>`;
+        box.innerHTML = `<span class="vm-s-253">${escapeNotifHtml(err.message || 'No se pudo consultar la IA.')}</span>`;
     } finally {
         if (btnEl) btnEl.disabled = false;
     }
@@ -1544,9 +1545,9 @@ window.loadStudyNotes = async function () {
 
     grid.innerHTML = Array.from({ length: 3 }, () => `
         <div class="study-note-card vm-skeleton-card" aria-hidden="true">
-            <div class="vm-skeleton" style="width:36%; height:20px; border-radius:999px; margin-bottom:10px;"></div>
-            <div class="vm-skeleton" style="width:72%; height:16px; margin-bottom:8px;"></div>
-            <div class="vm-skeleton" style="width:100%; height:36px;"></div>
+            <div class="vm-s-290 vm-skeleton"></div>
+            <div class="vm-s-291 vm-skeleton"></div>
+            <div class="vm-s-292 vm-skeleton"></div>
         </div>
     `).join('');
 
@@ -1616,8 +1617,8 @@ window.renderStudyNotes = function () {
 
     if (!filtered.length) {
         grid.innerHTML = `
-            <div style="grid-column:1/-1; text-align:center; padding:40px 20px; color:#718096; background:rgba(0,0,0,0.02); border-radius:16px;">
-                <i class="fa-regular fa-note-sticky" style="font-size:30px; opacity:0.5; margin-bottom:10px;"></i>
+            <div class="vm-s-293">
+                <i class="vm-s-275 fa-regular fa-note-sticky"></i>
                 <div>No tienes notas con este filtro. Crea una nueva o guarda una desde cualquier verbo del catálogo.</div>
             </div>
         `;
@@ -1629,21 +1630,21 @@ window.renderStudyNotes = function () {
         const tags = Array.isArray(n.etiquetas) ? n.etiquetas : [];
         return `
             <div class="study-note-card">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                <div class="vm-s-294">
                     <span class="notif-data-chip">${escapeNotifHtml(n.mazo || 'General')}</span>
-                    <div style="display:flex; gap:6px;">
-                        <button type="button" class="btn-icon-action" title="Favorito" data-note-action="favorite" data-id="${escapeNotifHtml(id)}" style="color:${n.favorito ? '#f59e0b' : '#94a3b8'};">
+                    <div class="vm-s-295">
+                        <button type="button" class="btn-icon-action ${n.favorito ? 'vm-fav-active' : 'vm-fav-muted'}" title="Favorito" data-note-action="favorite" data-id="${escapeNotifHtml(id)}">
                             <i class="fa-${n.favorito ? 'solid' : 'regular'} fa-star"></i>
                         </button>
                         <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" data-note-action="edit" data-id="${escapeNotifHtml(id)}"><i class="fa-solid fa-pen"></i></button>
                         <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-note-action="delete" data-id="${escapeNotifHtml(id)}"><i class="fa-solid fa-trash"></i></button>
                     </div>
                 </div>
-                <div style="font-weight:700; font-size:15px;">${escapeNotifHtml(n.titulo)}</div>
-                ${n.verbName ? `<div style="font-size:12px; color:#007AFF; font-weight:600;"><i class="fa-solid fa-book"></i> Verbo: ${escapeNotifHtml(n.verbName)}</div>` : ''}
-                <div style="font-size:13.5px; line-height:1.45; opacity:0.9;">${escapeNotifHtml(n.contenido)}</div>
-                ${n.ejemploPropio ? `<div style="font-size:12.5px; font-style:italic; color:#64748b; background:rgba(0,122,255,0.06); padding:8px 10px; border-radius:8px;">"${escapeNotifHtml(n.ejemploPropio)}"</div>` : ''}
-                ${tags.length ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:auto;">${tags.map(tg => `<span style="font-size:11px; padding:2px 7px; border-radius:999px; background:rgba(175,82,222,0.12); color:#9333ea;">#${escapeNotifHtml(tg)}</span>`).join('')}</div>` : ''}
+                <div class="vm-s-206">${escapeNotifHtml(n.titulo)}</div>
+                ${n.verbName ? `<div class="vm-s-296"><i class="fa-solid fa-book"></i> Verbo: ${escapeNotifHtml(n.verbName)}</div>` : ''}
+                <div class="vm-s-297">${escapeNotifHtml(n.contenido)}</div>
+                ${n.ejemploPropio ? `<div class="vm-s-298">"${escapeNotifHtml(n.ejemploPropio)}"</div>` : ''}
+                ${tags.length ? `<div class="vm-s-299">${tags.map(tg => `<span class="vm-s-300">#${escapeNotifHtml(tg)}</span>`).join('')}</div>` : ''}
             </div>
         `;
     }).join('');
@@ -1863,29 +1864,29 @@ function renderActivitySummary(summary) {
     if (timelineEl) {
         const evs = Array.isArray(summary.recentEvents) ? summary.recentEvents : [];
         if (!evs.length) {
-            timelineEl.innerHTML = `<div style="text-align:center; padding:24px; color:#718096;">Explora verbos, busca en el diccionario o haz un quiz para ver tu línea de tiempo.</div>`;
+            timelineEl.innerHTML = `<div class="vm-s-139">Explora verbos, busca en el diccionario o haz un quiz para ver tu línea de tiempo.</div>`;
         } else {
             const labels = {
-                verb_view: { icon: 'fa-book-open', color: '#007AFF', txt: 'Consultó verbo' },
-                dictionary_lookup: { icon: 'fa-magnifying-glass', color: '#5856D6', txt: 'Buscó en diccionario' },
-                quiz_start: { icon: 'fa-play', color: '#FF9500', txt: 'Inició quiz' },
-                quiz_complete: { icon: 'fa-trophy', color: '#34C759', txt: 'Completó quiz' },
-                quiz_abandon: { icon: 'fa-door-open', color: '#ef4444', txt: 'Pausó/Salió de quiz' },
-                note_created: { icon: 'fa-note-sticky', color: '#AF52DE', txt: 'Creó nota de estudio' },
-                verb_learned: { icon: 'fa-circle-check', color: '#16a34a', txt: 'Marcó verbo aprendido' },
-                ticket_sent: { icon: 'fa-flag', color: '#f59e0b', txt: 'Envió reporte/mensaje' }
+                verb_view: { icon: 'fa-book-open', cls: 'vm-tl-blue', txt: 'Consultó verbo' },
+                dictionary_lookup: { icon: 'fa-magnifying-glass', cls: 'vm-tl-indigo', txt: 'Buscó en diccionario' },
+                quiz_start: { icon: 'fa-play', cls: 'vm-tl-orange', txt: 'Inició quiz' },
+                quiz_complete: { icon: 'fa-trophy', cls: 'vm-tl-green', txt: 'Completó quiz' },
+                quiz_abandon: { icon: 'fa-door-open', cls: 'vm-tl-red', txt: 'Pausó/Salió de quiz' },
+                note_created: { icon: 'fa-note-sticky', cls: 'vm-tl-purple', txt: 'Creó nota de estudio' },
+                verb_learned: { icon: 'fa-circle-check', cls: 'vm-tl-emerald', txt: 'Marcó verbo aprendido' },
+                ticket_sent: { icon: 'fa-flag', cls: 'vm-tl-amber', txt: 'Envió reporte/mensaje' }
             };
             timelineEl.innerHTML = evs.slice(0, 12).map(ev => {
-                const meta = labels[ev.tipo] || { icon: 'fa-bolt', color: '#007AFF', txt: ev.tipo };
+                const meta = labels[ev.tipo] || { icon: 'fa-bolt', cls: 'vm-tl-blue', txt: ev.tipo };
                 const det = ev.detalles || {};
                 const extra = det.verbName || det.word || det.modeLabel || det.asunto || '';
                 const dt = ev.fechaCreacion ? new Date(ev.fechaCreacion).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '';
                 return `
-                    <div style="display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; background:rgba(128,128,128,0.06); font-size:13px;">
-                        <i class="fa-solid ${meta.icon}" style="color:${meta.color}; width:18px; text-align:center;"></i>
-                        <span style="font-weight:600;">${escapeNotifHtml(meta.txt)}</span>
+                    <div class="vm-s-301">
+                        <i class="fa-solid ${meta.icon} vm-tl-icon ${meta.cls}"></i>
+                        <span class="vm-s-201">${escapeNotifHtml(meta.txt)}</span>
                         ${extra ? `<span class="notif-data-chip">${escapeNotifHtml(extra)}</span>` : ''}
-                        <span style="margin-left:auto; font-size:11.5px; color:#718096;">${escapeNotifHtml(dt)}</span>
+                        <span class="vm-s-302">${escapeNotifHtml(dt)}</span>
                     </div>
                 `;
             }).join('');
@@ -1897,25 +1898,25 @@ function renderMyTickets(tickets) {
     const box = document.getElementById('myTicketsList');
     if (!box) return;
     if (!Array.isArray(tickets) || !tickets.length) {
-        box.innerHTML = `<div style="text-align:center; padding:24px; color:#718096;">No has enviado reportes o mensajes todavía.</div>`;
+        box.innerHTML = `<div class="vm-s-139">No has enviado reportes o mensajes todavía.</div>`;
         return;
     }
     box.innerHTML = tickets.map(tkt => {
-        const estadoBadge = tkt.estado === 'resuelto'
-            ? 'background:rgba(52,199,89,0.16); color:#15803d;'
+        const estadoClass = tkt.estado === 'resuelto'
+            ? 'vm-ticket-resolved'
             : tkt.estado === 'en_revision'
-                ? 'background:rgba(255,149,0,0.16); color:#b45309;'
-                : 'background:rgba(0,122,255,0.14); color:#0369a1;';
+                ? 'vm-ticket-review'
+                : 'vm-ticket-open';
         const replies = Array.isArray(tkt.respuestas) ? tkt.respuestas : [];
         return `
-            <div style="border:1px solid rgba(128,128,128,0.2); border-radius:12px; padding:12px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <strong style="font-size:14px;">${escapeNotifHtml(tkt.asunto)}</strong>
-                    <span style="font-size:11.5px; font-weight:700; padding:3px 9px; border-radius:999px; ${estadoBadge}">${escapeNotifHtml(tkt.estado || 'abierto')}</span>
+            <div class="vm-s-303">
+                <div class="vm-s-304">
+                    <strong class="vm-s-305">${escapeNotifHtml(tkt.asunto)}</strong>
+                    <span class="vm-ticket-badge ${estadoClass}">${escapeNotifHtml(tkt.estado || 'abierto')}</span>
                 </div>
-                <div style="font-size:13px; color:#64748b; margin-top:4px;">${escapeNotifHtml(tkt.mensaje)}</div>
+                <div class="vm-s-306">${escapeNotifHtml(tkt.mensaje)}</div>
                 ${replies.length ? `
-                    <div style="margin-top:8px; padding:8px 10px; border-radius:8px; background:rgba(52,199,89,0.08); font-size:12.5px;">
+                    <div class="vm-s-307">
                         ${replies.map(r => `<div><b>${escapeNotifHtml(r.autorNombre)}:</b> ${escapeNotifHtml(r.mensaje)}</div>`).join('')}
                     </div>
                 ` : ''}

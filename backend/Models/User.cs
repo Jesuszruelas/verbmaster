@@ -28,5 +28,7 @@ namespace VerbMaster.Models {
         public bool DarkMode { get; set; } = false;
         public string? TeacherConfigData { get; set; } // JSON of Teacher Module settings
         public DateTime? LastActivity { get; set; }
+        public string? PasswordResetTokenHash { get; set; }
+        public DateTime? PasswordResetExpiresUtc { get; set; }
     }
 }

@@ -7,63 +7,62 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Clips y Pronunciación - VerbMaster</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261125z">
-  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125v">
+  <link rel="stylesheet" href="../src/dist/app.min.css?v=20261125af">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="../src/js/api-config.js?v=20261125z" charset="utf-8"></script>
+  <script src="../src/dist/api-config.min.js?v=20261125af" charset="utf-8"></script>
 </head>
 <body>
-  <script src="../src/js/theme-init.js?v=20261125v" charset="utf-8"></script>
+  <script src="../src/dist/theme-init.min.js?v=20261125af" charset="utf-8"></script>
 
   <div class="nav-header-slim">
-    <a href="../index.html" class="glass-pill" style="text-decoration:none; font-weight:500; display:flex; align-items:center; gap:8px;">
-      <i class="fa-solid fa-chevron-left" style="font-size:14px; opacity:0.8; color:white;"></i>
-      <span style="color:white;">Volver</span>
+    <a href="../index.html" class="vm-s-067 glass-pill">
+      <i class="vm-s-068 fa-solid fa-chevron-left"></i>
+      <span class="vm-s-069">Volver</span>
     </a>
 
-    <div style="display:flex; align-items:center; gap:8px;">
-      <span id="clipsProgressCount" class="glass-pill clips-progress-pill" style="font-size:12.5px; font-weight:600;">0 / 81</span>
-      <div class="header-notif-wrap" id="headerNotifWrap" style="display: none;">
-        <button type="button" id="notifBtn" class="glass-pill glass-pill-icon header-notif-btn"
-          style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; border: none; cursor: pointer;" title="Notificaciones">
+    <div class="vm-s-022">
+      <span id="clipsProgressCount" class="vm-s-070 glass-pill clips-progress-pill">0 / 81</span>
+      <div class="vm-s-002 header-notif-wrap" id="headerNotifWrap">
+        <button type="button" id="notifBtn" class="vm-s-071 glass-pill glass-pill-icon header-notif-btn"
+          title="Notificaciones">
           <i class="fa-solid fa-bell"></i>
-          <span id="headerNotifBadge" class="header-notif-badge" style="display: none;">0</span>
+          <span id="headerNotifBadge" class="vm-s-002 header-notif-badge">0</span>
         </button>
-        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;">
+        <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown">
           <div class="hnd-header">
-            <span><i class="fa-solid fa-bell" style="color:#007AFF;"></i> Notificaciones</span>
+            <span><i class="vm-s-004 fa-solid fa-bell"></i> Notificaciones</span>
             <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn">Marcar leídas</button>
           </div>
           <div id="headerNotifList" class="hnd-list">
-            <div style="padding: 24px; text-align: center; font-size: 13px; color: #718096;">Cargando...</div>
+            <div class="vm-s-005">Cargando...</div>
           </div>
           <div class="hnd-footer">
             <a href="profile.html?tab=notifications">Ver todas en Mi Perfil →</a>
           </div>
         </div>
       </div>
-      <button id="darkModeToggle" class="glass-pill glass-pill-icon" title="Modo Oscuro"
-        style="cursor:pointer; border:none; width:36px; height:36px; padding:0; justify-content:center; color:white;">
+      <button id="darkModeToggle" class="vm-s-072 glass-pill glass-pill-icon" title="Modo Oscuro"
+       >
         <i class="fa-solid fa-moon"></i>
       </button>
-      <a href="profile.html" id="clipsProfileLink" class="glass-pill glass-pill-icon" title="Mi Perfil"
-        style="display:none; width:36px; height:36px; padding:0; justify-content:center; color:white; text-decoration:none; overflow:hidden;">
-        <div id="clipsAvatarContainer" style="width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
-          <i class="fa-solid fa-user-circle" style="color:white; font-size:18px;"></i>
+      <a href="profile.html" id="clipsProfileLink" class="vm-s-073 glass-pill glass-pill-icon" title="Mi Perfil"
+       >
+        <div id="clipsAvatarContainer" class="vm-s-074">
+          <i class="vm-s-075 fa-solid fa-user-circle"></i>
         </div>
       </a>
     </div>
   </div>
 
   <div class="page-header-blue clips-hero-header">
-    <div class="pill-badge" style="margin-bottom:10px;">
+    <div class="vm-s-076 pill-badge">
       <i class="fa-solid fa-film"></i> Caricaturas, Series y Películas
     </div>
-    <h1 style="color:white; font-size:32px; margin-bottom:8px;">Ejercicios con Video Clips</h1>
-    <p style="color:rgba(255,255,255,0.88); font-size:15px; max-width:660px; line-height:1.45;">
+    <h1 class="vm-s-077">Ejercicios con Video Clips</h1>
+    <p class="vm-s-078">
       Mira fragmentos reales de caricaturas, series de TV y películas clásicas sin copyright; escucha cómo suena y practica cómo se escribe cada verbo.
     </p>
   </div>
@@ -82,7 +81,7 @@
       <!-- Left: Playlist -->
       <aside class="clip-playlist-panel">
         <div class="clip-panel-title"><i class="fa-solid fa-clapperboard"></i> Fragmentos disponibles</div>
-        <input type="text" id="clipSearchInput" class="form-input" placeholder="Buscar verbo, serie o película..." style="margin-bottom:10px; padding:8px 12px; font-size:13px;" autocomplete="off">
+        <input type="text" id="clipSearchInput" class="vm-s-079 form-input" placeholder="Buscar verbo, serie o película..." autocomplete="off">
         <div id="clipPlaylist" class="clip-playlist-scroll"></div>
       </aside>
 
@@ -90,14 +89,14 @@
       <main class="clip-stage-panel">
         <div class="clip-stage-header">
           <div>
-            <h2 id="clipSeriesTitle" style="margin:0; font-size:20px;">Tears of Steel</h2>
+            <h2 id="clipSeriesTitle" class="vm-s-080">Tears of Steel</h2>
             <span id="clipLicenseBadge" class="clip-license-chip">CC BY 3.0 · Blender Foundation</span>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" id="clipReplayBtn" class="btn-primary-ios" style="padding:8px 14px; font-size:13px;">
+          <div class="vm-s-081">
+            <button type="button" id="clipReplayBtn" class="vm-s-082 btn-primary-ios">
               <i class="fa-solid fa-rotate-right"></i> Reproducir fragmento
             </button>
-            <button type="button" id="clipNextBtn" class="btn-secondary-ios" style="padding:8px 14px; font-size:13px;">
+            <button type="button" id="clipNextBtn" class="vm-s-082 btn-secondary-ios">
               Siguiente <i class="fa-solid fa-forward-step"></i>
             </button>
           </div>
@@ -105,14 +104,14 @@
 
         <div class="clip-video-shell">
           <video id="clipVideoPlayer" controls playsinline preload="metadata"></video>
-          <div id="clipBufferStatus" class="clip-buffer-overlay" style="display:none;">
+          <div id="clipBufferStatus" class="vm-s-037 clip-buffer-overlay">
             <i class="fa-solid fa-spinner fa-spin"></i> Preparando escena...
           </div>
         </div>
-        <div id="clipVideoFallback" class="clip-feedback clip-feedback-warn" style="display:none;">
+        <div id="clipVideoFallback" class="vm-s-037 clip-feedback clip-feedback-warn">
           No se pudo reproducir el stream del video en tu red actual.
-          <button type="button" id="clipFallbackRetryBtn" class="clip-mini-pill" style="margin-left:8px;">Reintentar video</button>
-          <button type="button" id="clipFallbackAudioBtn" class="clip-mini-pill" style="margin-left:6px;">Escuchar diálogo en audio</button>
+          <button type="button" id="clipFallbackRetryBtn" class="vm-s-083 clip-mini-pill">Reintentar video</button>
+          <button type="button" id="clipFallbackAudioBtn" class="vm-s-084 clip-mini-pill">Escuchar diálogo en audio</button>
         </div>
 
         <div class="clip-player-controls">
@@ -121,13 +120,13 @@
             <button type="button" class="clip-mini-pill" data-speed="0.75">0.75x Lento</button>
             <button type="button" class="clip-mini-pill active" data-speed="1">1.0x Normal</button>
           </div>
-          <span style="font-size:12px; color:#64748b;">Escucha la escena sin subtítulos y completa el ejercicio</span>
+          <span class="vm-s-085">Escucha la escena sin subtítulos y completa el ejercicio</span>
         </div>
 
         <!-- Listening & Writing Exercise (Horizontal Layout) -->
         <div class="clip-exercise-grid">
           <section class="clip-card-box clip-card-horizontal">
-            <h3><i class="fa-solid fa-pen-to-square" style="color:#007AFF;"></i> Escucha y escribe el verbo</h3>
+            <h3><i class="vm-s-004 fa-solid fa-pen-to-square"></i> Escucha y escribe el verbo</h3>
             <div class="clip-exercise-body">
               <div class="clip-prompt-col">
                 <p id="clipGapPrompt" class="clip-gap-sentence"></p>
@@ -145,15 +144,15 @@
                 </div>
               </div>
             </div>
-            <div id="clipExerciseFeedback" class="clip-feedback" style="display:none;"></div>
+            <div id="clipExerciseFeedback" class="vm-s-037 clip-feedback"></div>
           </section>
         </div>
       </main>
     </div>
   </div>
 
-  <script src="../src/js/pages-common.js?v=20261125ac" charset="utf-8"></script>
-  <script src="../src/js/clips.js?v=20261125ad" charset="utf-8"></script>
-  <script src="../src/js/cat-assistant.js?v=20261125y" charset="utf-8"></script>
+  <script src="../src/dist/pages-common.min.js?v=20261125af" charset="utf-8"></script>
+  <script src="../src/dist/clips.min.js?v=20261125af" charset="utf-8"></script>
+  <script src="../src/dist/cat-assistant.min.js?v=20261125af" charset="utf-8"></script>
 </body>
 </html>

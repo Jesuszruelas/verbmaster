@@ -1,0 +1,13 @@
+{
+  "name": "verbmaster-tooling",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Asset bundling and minification scripts for VerbMaster frontend",
+  "scripts": {
+    "build:assets": "node scripts/build-assets.mjs",
+    "test:e2e": "npm --prefix e2e run test:e2e"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2"
+  }
+}

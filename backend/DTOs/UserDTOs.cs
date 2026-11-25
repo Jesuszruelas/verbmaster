@@ -50,4 +50,16 @@ namespace VerbMaster.DTOs
         public string CurrentPassword { get; set; } = null!;
         public string NewPassword { get; set; } = null!;
     }
+
+    public class ForgotPasswordDTO
+    {
+        public string Email { get; set; } = null!;
+    }
+
+    public class ResetPasswordDTO
+    {
+        public string Email { get; set; } = null!;
+        public string Token { get; set; } = null!;
+        public string NewPassword { get; set; } = null!;
+    }
 }

@@ -117,6 +117,64 @@ const auth = {
         return demoRegister(name, email, password, schoolRole);
     },
 
+    async parseErrorResponse(response, fallbackMsg) {
+        try {
+            const raw = await response.text();
+            if (!raw) return fallbackMsg;
+            try {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed.message === 'string' && parsed.message.trim()) {
+                    return parsed.message.trim();
+                }
+            } catch { }
+            return raw;
+        } catch {
+            return fallbackMsg;
+        }
+    },
+
+    async requestPasswordReset(email) {
+        const cfg = window.VERBMASTER_API;
+        if (cfg && !cfg.shouldTryBackend) {
+            throw new Error('La recuperación automática por correo requiere conexión con la API en línea.');
+        }
+
+        const response = await fetch(`${AUTH_API_URL}/forgot-password`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+
+        if (!response.ok) {
+            const msg = await this.parseErrorResponse(response, 'No se pudo enviar el correo de recuperación.');
+            throw new Error(msg);
+        }
+
+        return await response.json();
+    },
+
+    async resetPassword(email, token, newPassword) {
+        const cfg = window.VERBMASTER_API;
+        if (cfg && !cfg.shouldTryBackend) {
+            throw new Error('El restablecimiento de contraseña requiere conexión con la API en línea.');
+        }
+
+        const response = await fetch(`${AUTH_API_URL}/reset-password`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, token, newPassword })
+        });
+
+        if (!response.ok) {
+            const msg = await this.parseErrorResponse(response, 'No se pudo restablecer la contraseña.');
+            throw new Error(msg);
+        }
+
+        return await response.json();
+    },
+
     async logout() {
         localStorage.removeItem('verbmaster_user');
         const cfg = window.VERBMASTER_API;
