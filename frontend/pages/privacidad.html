@@ -4,15 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Política de Privacidad - Verb Master</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261125p">
-  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125p">
+  <link rel="stylesheet" href="../src/css/main.css?v=20261125r">
+  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125r">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
 </head>
 <body>
-  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
+  <script src="../src/js/theme-init.js?v=20261125r" charset="utf-8"></script>
 
   <div class="nav-header-slim">
     <a href="../index.html" class="glass-pill" style="text-decoration: none; font-weight: 500; display: flex; align-items: center; gap: 8px;">
@@ -87,22 +87,7 @@
     </div>
   </footer>
 
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      const btn = document.getElementById('darkModeToggle');
-      const applyTheme = (isDark) => {
-        document.body.classList.toggle('dark-mode', isDark);
-        const icon = btn?.querySelector('i');
-        if (icon) { icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon'; }
-      };
-      applyTheme(localStorage.getItem('darkMode') === 'true');
-      btn?.addEventListener('click', () => {
-        const isDark = !document.body.classList.contains('dark-mode');
-        localStorage.setItem('darkMode', isDark);
-        applyTheme(isDark);
-      });
-    });
-  </script>
-  <script src="../src/js/cat-assistant.js?v=20261125k" charset="utf-8"></script>
+  <script src="../src/js/pages-common.js?v=20261125r" charset="utf-8"></script>
+  <script src="../src/js/cat-assistant.js?v=20261125r" charset="utf-8"></script>
 </body>
 </html>

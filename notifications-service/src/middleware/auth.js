@@ -5,18 +5,42 @@ const JWT_ISSUER = () => process.env.JWT_ISSUER || 'VerbMasterAPI';
 const JWT_AUDIENCE = () => process.env.JWT_AUDIENCE || 'VerbMasterUsers';
 const INTERNAL_KEY = () => process.env.INTERNAL_API_KEY || '';
 
+function extractTokenFromRequest(req) {
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const bearer = authHeader.slice(7).trim();
+    if (bearer && bearer !== 'demo-jwt-token') return bearer;
+  }
+
+  const rawCookie = req.headers.cookie || '';
+  if (rawCookie) {
+    const parts = rawCookie.split(';');
+    for (const part of parts) {
+      const idx = part.indexOf('=');
+      if (idx === -1) continue;
+      const key = part.slice(0, idx).trim();
+      if (key === 'vm_jwt') {
+        try {
+          return decodeURIComponent(part.slice(idx + 1).trim());
+        } catch {
+          return part.slice(idx + 1).trim();
+        }
+      }
+    }
+  }
+  return '';
+}
+
 function verifyJwt(req, res, next) {
   const secret = JWT_SECRET();
   if (!secret) {
     return res.status(503).json({ message: 'JWT_SECRET no configurado en el servidor.' });
   }
 
-  const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
+  const token = extractTokenFromRequest(req);
+  if (!token) {
     return res.status(401).json({ message: 'Token JWT requerido.' });
   }
-
-  const token = authHeader.slice(7).trim();
   try {
     const decoded = jwt.verify(token, secret, {
       issuer: JWT_ISSUER(),
@@ -43,12 +67,11 @@ function verifyJwt(req, res, next) {
 
 function optionalJwt(req, res, next) {
   const secret = JWT_SECRET();
-  const authHeader = req.headers.authorization || '';
-  if (!secret || !authHeader.startsWith('Bearer ')) {
+  const token = extractTokenFromRequest(req);
+  if (!secret || !token) {
     req.user = null;
     return next();
   }
-  const token = authHeader.slice(7).trim();
   try {
     const decoded = jwt.verify(token, secret, {
       issuer: JWT_ISSUER(),

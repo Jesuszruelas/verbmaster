@@ -43,7 +43,61 @@ function getAuthUser() {
     catch (e) { try { return JSON.parse(userStr); } catch (err) { return null; } }
 }
 
+function initProfileDomBindings() {
+    if (document.body.dataset.profileBindingsReady) return;
+    document.body.dataset.profileBindingsReady = '1';
+
+    document.getElementById('profileHeaderNotifBtn')?.addEventListener('click', () => window.switchTab('notifications'));
+    document.getElementById('profileHeaderSettingsBtn')?.addEventListener('click', () => window.switchTab('settings'));
+    document.getElementById('adminPanelNavItem')?.addEventListener('click', () => {
+        window.location.href = 'admin.html';
+    });
+    document.getElementById('profileLogoutBtn')?.addEventListener('click', () => logout());
+    document.getElementById('btnRefreshReview')?.addEventListener('click', () => window.loadQuizReview());
+    document.getElementById('btnNewStudyNote')?.addEventListener('click', () => window.openNoteModal());
+    document.getElementById('noteSearchInput')?.addEventListener('input', () => window.renderStudyNotes());
+    document.getElementById('noteDeckFilter')?.addEventListener('change', () => window.renderStudyNotes());
+    document.getElementById('btnRefreshActivity')?.addEventListener('click', () => window.loadActivityAndTickets());
+    document.querySelectorAll('.notif-filter-btn[data-notif-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (typeof window.setNotifFilter === 'function') {
+                window.setNotifFilter(btn.getAttribute('data-notif-filter'), btn);
+            }
+        });
+    });
+    document.getElementById('btnMarkAllNotifsRead')?.addEventListener('click', () => {
+        if (typeof window.markAllNotificationsRead === 'function') window.markAllNotificationsRead();
+    });
+    document.querySelectorAll('.teacher-module-card[data-teacher-module]').forEach((card) => {
+        card.addEventListener('click', () => {
+            if (typeof window.openTeacherModule === 'function') {
+                window.openTeacherModule(card.getAttribute('data-teacher-module'));
+            }
+        });
+    });
+    document.getElementById('teacherModalOverlay')?.addEventListener('click', (e) => {
+        if (typeof window.closeTeacherModal === 'function') window.closeTeacherModal(e);
+    });
+    document.getElementById('teacherModalBox')?.addEventListener('click', (e) => e.stopPropagation());
+    document.getElementById('closeTeacherModalBtn')?.addEventListener('click', () => {
+        if (typeof window.closeTeacherModal === 'function') window.closeTeacherModal();
+    });
+    document.getElementById('studyNoteModal')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget && typeof window.closeNoteModal === 'function') window.closeNoteModal();
+    });
+    document.querySelectorAll('[data-close-note-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            if (typeof window.closeNoteModal === 'function') window.closeNoteModal();
+        });
+    });
+    document.getElementById('studyNoteForm')?.addEventListener('submit', (e) => {
+        if (typeof window.submitStudyNoteForm === 'function') window.submitStudyNoteForm(e);
+    });
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
+    document.body.dataset.vmPageThemeManaged = '1';
+    initProfileDomBindings();
     // Check authentication
     const user = getAuthUser();
     if (!user) {
@@ -56,12 +110,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     initDarkMode();
     initAvatarUpload();
     initSaveProfile();
-    await loadExamHistory();
-    await updateLevelStats();
-    await loadNotifications();
-    loadQuizReview();
-    loadStudyNotes();
-    loadActivityAndTickets();
+    await Promise.allSettled([
+        loadExamHistory(),
+        updateLevelStats(),
+        loadNotifications(),
+        loadQuizReview(),
+        loadStudyNotes(),
+        loadActivityAndTickets()
+    ]);
 
     // Auto-switch to teacher panel if user is a teacher (after initTabs)
     const schoolRole = localStorage.getItem('verbmaster_school_role') || user.SchoolRole;
@@ -296,13 +352,11 @@ async function saveProfileImage(base64) {
     setBusy(true);
     try {
         // AI Vision Safety Check before saving profile picture
-        if (cfg && cfg.NOSQL_BASE && token && token !== 'demo-jwt-token') {
+        if (cfg && cfg.NOSQL_BASE && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
             const modRes = await fetch(`${cfg.NOSQL_BASE}/ai/moderate-avatar`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
                 body: JSON.stringify({ imageDataUrl: base64 })
             });
             const modData = await modRes.json().catch(() => ({}));
@@ -674,14 +728,11 @@ async function loadExamHistory() {
             localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(user))));
         } catch { }
 
-        const token = user.Token || user.token || '';
-        if ((!cfg || cfg.shouldTryBackend) && token && token !== 'demo-jwt-token') {
+        if ((!cfg || cfg.shouldTryBackend) && cfg && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
             fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/Auth/update-stats`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
                 body: JSON.stringify({
                     Id: user.Id || user.id,
                     VerbsLearned: user.VerbsLearned || user.verbsLearned || 0,
@@ -966,6 +1017,10 @@ function getScoreClass(scoreStr) {
 }
 
 function logout() {
+    if (window.auth && typeof window.auth.logout === 'function') {
+        window.auth.logout();
+        return;
+    }
     localStorage.removeItem('verbmaster_user');
     window.location.href = 'login.html';
 }
@@ -1024,10 +1079,11 @@ async function syncUserVerbsSummary() {
     const cfg = window.VERBMASTER_API;
     if (!userId) return;
 
-    if (cfg && cfg.shouldTryBackend && token && token !== 'demo-jwt-token') {
+    if (cfg && cfg.shouldTryBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         try {
             const res = await fetch(`${cfg.SQL_BASE}/UserVerbs/user/${userId}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({}, user)
             });
             if (res.ok) {
                 const items = await res.json();
@@ -1162,12 +1218,22 @@ function renderNotifications() {
                     </div>
                 </div>
                 <div class="notif-actions">
-                    ${!n.leida ? `<button type="button" class="btn-icon-action btn-icon-edit" title="Marcar como leída" onclick="markNotificationRead('${escapeNotifHtml(id)}')"><i class="fa-solid fa-check"></i></button>` : ''}
-                    <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteNotification('${escapeNotifHtml(id)}')"><i class="fa-solid fa-trash"></i></button>
+                    ${!n.leida ? `<button type="button" class="btn-icon-action btn-icon-edit" title="Marcar como leída" data-notif-action="read" data-id="${escapeNotifHtml(id)}"><i class="fa-solid fa-check"></i></button>` : ''}
+                    <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-notif-action="delete" data-id="${escapeNotifHtml(id)}"><i class="fa-solid fa-trash"></i></button>
                 </div>
             </div>
         `;
     }).join('');
+    if (!container.dataset.notifDelegated) {
+        container.dataset.notifDelegated = '1';
+        container.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-notif-action]');
+            if (!btn) return;
+            const nid = btn.getAttribute('data-id');
+            if (btn.getAttribute('data-notif-action') === 'read') window.markNotificationRead(nid);
+            else if (btn.getAttribute('data-notif-action') === 'delete') window.deleteNotification(nid);
+        });
+    }
 }
 
 function persistDemoNotifs(userId) {
@@ -1283,10 +1349,11 @@ window.loadQuizReview = async function () {
     let attempts = [];
     let weakVerbs = [];
 
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         try {
             const res = await fetch(`${cfg.NOSQL_BASE}/quiz-attempts/user/${uid}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({}, user)
             });
             if (res.ok) {
                 const data = await res.json();
@@ -1326,11 +1393,31 @@ window.loadQuizReview = async function () {
     }
     if (weakCountEl) weakCountEl.textContent = weakVerbs.length;
 
+    try {
+        localStorage.setItem(`verbmaster_weak_verbs_${uid}`, JSON.stringify(weakVerbs));
+    } catch { }
+
     const weakBox = document.getElementById('reviewWeakVerbsBox');
     const weakChips = document.getElementById('reviewWeakVerbsChips');
     if (weakBox && weakChips) {
         if (weakVerbs.length > 0) {
             weakBox.style.display = 'block';
+            const headerRow = weakBox.querySelector('.review-weak-header');
+            if (!headerRow) {
+                const titleEl = weakBox.querySelector('h4');
+                if (titleEl) {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'review-weak-header';
+                    titleEl.style.margin = '0';
+                    titleEl.parentNode.insertBefore(wrap, titleEl);
+                    wrap.appendChild(titleEl);
+                    const practiceLink = document.createElement('a');
+                    practiceLink.href = 'quizz.html?mode=repasar';
+                    practiceLink.className = 'btn-practice-weak';
+                    practiceLink.innerHTML = '<i class="fa-solid fa-play"></i> Practicar errores';
+                    wrap.appendChild(practiceLink);
+                }
+            }
             weakChips.innerHTML = weakVerbs.map(w => `
                 <span class="badge-pill badge-irregular">${escapeNotifHtml(w.verbName)} · ${w.errors} error(es)</span>
             `).join('');
@@ -1365,7 +1452,7 @@ window.loadQuizReview = async function () {
                     </div>
                     <div style="display:flex; align-items:center; gap:10px;">
                         <span class="score-badge ${pct >= 70 ? 'score-high' : pct >= 60 ? 'score-mid' : 'score-low'}">${att.puntaje}/${att.totalPreguntas} (${pct}%)</span>
-                        <button type="button" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;" onclick="toggleAttemptDetails('${escapeNotifHtml(id)}')">
+                        <button type="button" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;" data-attempt-action="toggle" data-id="${escapeNotifHtml(id)}">
                             <i class="fa-solid fa-eye"></i> Respuestas (${answers.length})
                         </button>
                     </div>
@@ -1383,7 +1470,7 @@ window.loadQuizReview = async function () {
                                     </div>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                                    ${!r.isCorrect ? `<button type="button" onclick="explainReviewError(${idx}, ${qIdx}, this)" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
+                                    ${!r.isCorrect ? `<button type="button" data-attempt-action="explain" data-idx="${idx}" data-qidx="${qIdx}" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
                                     <i class="fa-solid ${r.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${r.isCorrect ? '#16a34a' : '#dc2626'}; font-size:16px;"></i>
                                 </div>
                             </div>
@@ -1394,6 +1481,16 @@ window.loadQuizReview = async function () {
             </div>
         `;
     }).join('');
+    if (!listEl.dataset.attemptsDelegated) {
+        listEl.dataset.attemptsDelegated = '1';
+        listEl.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-attempt-action]');
+            if (!btn) return;
+            const action = btn.getAttribute('data-attempt-action');
+            if (action === 'toggle') window.toggleAttemptDetails(btn.getAttribute('data-id'));
+            else if (action === 'explain') window.explainReviewError(Number(btn.getAttribute('data-idx')), Number(btn.getAttribute('data-qidx')), btn);
+        });
+    }
 };
 
 window.toggleAttemptDetails = function (id) {
@@ -1459,10 +1556,11 @@ window.loadStudyNotes = async function () {
     let notes = [];
     let loadedFromServer = false;
 
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         try {
             const res = await fetch(`${cfg.NOSQL_BASE}/study-notes/user/${uid}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({}, user)
             });
             if (res.ok) {
                 const data = await res.json();
@@ -1534,11 +1632,11 @@ window.renderStudyNotes = function () {
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
                     <span class="notif-data-chip">${escapeNotifHtml(n.mazo || 'General')}</span>
                     <div style="display:flex; gap:6px;">
-                        <button type="button" class="btn-icon-action" title="Favorito" onclick="toggleNoteFavorite('${escapeNotifHtml(id)}')" style="color:${n.favorito ? '#f59e0b' : '#94a3b8'};">
+                        <button type="button" class="btn-icon-action" title="Favorito" data-note-action="favorite" data-id="${escapeNotifHtml(id)}" style="color:${n.favorito ? '#f59e0b' : '#94a3b8'};">
                             <i class="fa-${n.favorito ? 'solid' : 'regular'} fa-star"></i>
                         </button>
-                        <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" onclick="openNoteModal('${escapeNotifHtml(id)}')"><i class="fa-solid fa-pen"></i></button>
-                        <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteStudyNote('${escapeNotifHtml(id)}')"><i class="fa-solid fa-trash"></i></button>
+                        <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" data-note-action="edit" data-id="${escapeNotifHtml(id)}"><i class="fa-solid fa-pen"></i></button>
+                        <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-note-action="delete" data-id="${escapeNotifHtml(id)}"><i class="fa-solid fa-trash"></i></button>
                     </div>
                 </div>
                 <div style="font-weight:700; font-size:15px;">${escapeNotifHtml(n.titulo)}</div>
@@ -1549,6 +1647,18 @@ window.renderStudyNotes = function () {
             </div>
         `;
     }).join('');
+    if (!grid.dataset.notesDelegated) {
+        grid.dataset.notesDelegated = '1';
+        grid.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-note-action]');
+            if (!btn) return;
+            const nid = btn.getAttribute('data-id');
+            const action = btn.getAttribute('data-note-action');
+            if (action === 'favorite') window.toggleNoteFavorite(nid);
+            else if (action === 'edit') window.openNoteModal(nid);
+            else if (action === 'delete') window.deleteStudyNote(nid);
+        });
+    }
 };
 
 window.openNoteModal = function (id = null) {
@@ -1613,12 +1723,13 @@ window.submitStudyNoteForm = async function (e) {
         closeNoteModal();
     };
 
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         try {
             const url = editId ? `${cfg.NOSQL_BASE}/study-notes/${encodeURIComponent(editId)}` : `${cfg.NOSQL_BASE}/study-notes`;
             const res = await fetch(url, {
                 method: editId ? 'PUT' : 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
                 body: JSON.stringify(payload)
             });
             if (res.ok) {
@@ -1644,10 +1755,11 @@ window.toggleNoteFavorite = async function (id) {
     if (cfg) cfg.saveStoredList(`verbmaster_demo_notes_${uid}`, cachedStudyNotes);
     renderStudyNotes();
 
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('local-') && !String(id).startsWith('demo-')) {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user) && !String(id).startsWith('local-') && !String(id).startsWith('demo-')) {
         fetch(`${cfg.NOSQL_BASE}/study-notes/${encodeURIComponent(id)}`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
             body: JSON.stringify({ favorito: target.favorito })
         }).catch(() => {});
     }
@@ -1658,7 +1770,6 @@ window.deleteStudyNote = async function (id) {
     const user = getAuthUser();
     if (!user) return;
     const uid = user.Id || user.id;
-    const token = user.Token || user.token || '';
     const cfg = window.VERBMASTER_API;
 
     cachedStudyNotes = cachedStudyNotes.filter(x => String(x._id || x.id) !== String(id));
@@ -1666,10 +1777,11 @@ window.deleteStudyNote = async function (id) {
     populateNoteDeckFilter();
     renderStudyNotes();
 
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('local-') && !String(id).startsWith('demo-')) {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user) && !String(id).startsWith('local-') && !String(id).startsWith('demo-')) {
         fetch(`${cfg.NOSQL_BASE}/study-notes/${encodeURIComponent(id)}`, {
             method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` }
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({}, user)
         }).catch(() => {});
     }
 };
@@ -1681,14 +1793,14 @@ window.loadActivityAndTickets = async function () {
     const user = getAuthUser();
     if (!user) return;
     const uid = user.Id || user.id;
-    const token = user.Token || user.token || '';
     const cfg = window.VERBMASTER_API;
 
     let summary = null;
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         try {
             const res = await fetch(`${cfg.NOSQL_BASE}/learning-events/user/${uid}/summary`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({}, user)
             });
             if (res.ok) summary = await res.json();
         } catch { }
@@ -1709,10 +1821,11 @@ window.loadActivityAndTickets = async function () {
     // Load User Support Tickets
     let tickets = [];
     let ticketsFromServer = false;
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         try {
             const res = await fetch(`${cfg.NOSQL_BASE}/support-tickets/user/${uid}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({}, user)
             });
             if (res.ok) {
                 tickets = await res.json();
@@ -1836,20 +1949,18 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const user = getAuthUser();
-        const token = user?.Token || user?.token;
-        if (!token || token === 'demo-jwt-token') {
+        const cfg = window.VERBMASTER_API;
+        if (!cfg || !cfg.isRealSessionUser || !cfg.isRealSessionUser(user)) {
             return showMsg('Inicia sesión en línea para actualizar tu contraseña.', false);
         }
 
-        const authBase = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
+        const authBase = ((cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
         try {
             if (btn) btn.disabled = true;
             const res = await fetch(`${authBase}/change-password`, {
                 method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
                 body: JSON.stringify({ currentPassword, newPassword })
             });
             const data = await res.json().catch(() => ({}));

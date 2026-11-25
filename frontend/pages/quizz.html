@@ -8,20 +8,20 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Quizzes</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261125p">
-  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125p">
+  <link rel="stylesheet" href="../src/css/main.css?v=20261125r">
+  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125r">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="../src/js/translations.js?v=20261125a" charset="utf-8"></script>
-  <script src="../src/js/api-config.js?v=20261125j" charset="utf-8"></script>
+  <script src="../src/js/translations.js?v=20261125r" charset="utf-8"></script>
+  <script src="../src/js/api-config.js?v=20261125r" charset="utf-8"></script>
+  <script src="../src/js/auth.js?v=20261125r" charset="utf-8"></script>
 </head>
 
 <body>
-  <script>
-    if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
-  </script>
+  <script src="../src/js/theme-init.js?v=20261125r" charset="utf-8"></script>
   <!-- Navigation (Blue iOS Style Header) -->
   <div class="nav-header-slim">
     <a href="../index.html" class="glass-pill"
@@ -34,15 +34,15 @@
 
       <!-- Notifications -->
       <div class="header-notif-wrap" id="headerNotifWrap" style="display: none;">
-        <button type="button" id="notifBtn" onclick="toggleHeaderNotifDropdown(event)" class="glass-pill glass-pill-icon header-notif-btn"
+        <button type="button" id="notifBtn" class="glass-pill glass-pill-icon header-notif-btn"
           style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; border: none; cursor: pointer;" title="Notificaciones">
           <i class="fa-solid fa-bell"></i>
           <span id="headerNotifBadge" class="header-notif-badge" style="display: none;">0</span>
         </button>
-        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;" onclick="event.stopPropagation()">
+        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;">
           <div class="hnd-header">
             <span><i class="fa-solid fa-bell" style="color:#007AFF;"></i> Notificaciones</span>
-            <button type="button" class="hnd-mark-btn" onclick="markAllHeaderNotificationsRead()">Marcar leídas</button>
+            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn">Marcar leídas</button>
           </div>
           <div id="headerNotifList" class="hnd-list">
             <div style="padding: 24px; text-align: center; font-size: 13px; color: #718096;">Cargando...</div>
@@ -90,7 +90,7 @@
     <!-- MAIN MENU: Select Quiz Type -->
     <div id="quizMenu" class="quiz-menu-grid" style="margin-top: -45px; padding-top: 20px;">
       <!-- Card 1: Formas Verbales -->
-      <div class="quiz-option-card theme-formas animate-in delay-1" onclick="selectQuizMode('formas')">
+      <div class="quiz-option-card theme-formas animate-in delay-1" data-mode="formas">
         <div class="quiz-icon-wrapper">
           <i class="fa-solid fa-pen-nib"></i>
         </div>
@@ -101,7 +101,7 @@
       </div>
 
       <!-- Card 2: Completar el texto -->
-      <div class="quiz-option-card theme-translation animate-in delay-2" onclick="selectQuizMode('completar')">
+      <div class="quiz-option-card theme-translation animate-in delay-2" data-mode="completar">
         <div class="quiz-icon-wrapper">
           <i class="fa-solid fa-file-lines"></i>
         </div>
@@ -112,7 +112,7 @@
       </div>
 
       <!-- Card 3: Arrastrar para aprender -->
-      <div class="quiz-option-card theme-matching animate-in delay-3" onclick="selectQuizMode('arrastrar')">
+      <div class="quiz-option-card theme-matching animate-in delay-3" data-mode="arrastrar">
         <div class="quiz-icon-wrapper">
           <i class="fa-solid fa-hand-pointer"></i>
         </div>
@@ -123,7 +123,7 @@
       </div>
 
       <!-- Card 4: Supervivencia -->
-      <div class="quiz-option-card theme-survival animate-in delay-4" onclick="selectQuizMode('supervivencia')">
+      <div class="quiz-option-card theme-survival animate-in delay-4" data-mode="supervivencia">
         <div class="quiz-icon-wrapper">
           <i class="fa-solid fa-heartbeat"></i>
         </div>
@@ -134,7 +134,7 @@
       </div>
 
       <!-- Card 5: Time Attack -->
-      <div class="quiz-option-card theme-timeattack animate-in delay-5" onclick="selectQuizMode('timeattack')">
+      <div class="quiz-option-card theme-timeattack animate-in delay-5" data-mode="timeattack">
         <div class="quiz-icon-wrapper">
           <i class="fa-solid fa-stopwatch"></i>
         </div>
@@ -145,7 +145,7 @@
       </div>
 
       <!-- Card 6: Flashcards -->
-      <div class="quiz-option-card theme-flashcards animate-in delay-6" onclick="selectQuizMode('flashcards')">
+      <div class="quiz-option-card theme-flashcards animate-in delay-6" data-mode="flashcards">
         <div class="quiz-icon-wrapper">
           <i class="fa-solid fa-layer-group"></i>
         </div>
@@ -153,6 +153,18 @@
         <p class="quiz-card-desc">
           Memoriza y repasa los verbos volteando las tarjetas interactivas.
         </p>
+      </div>
+
+      <!-- Card 7: Repasar mis errores -->
+      <div class="quiz-option-card theme-errors animate-in delay-6" data-mode="repasar">
+        <div class="quiz-icon-wrapper">
+          <i class="fa-solid fa-dumbbell"></i>
+        </div>
+        <h3 class="quiz-card-title">Repasar mis errores</h3>
+        <p class="quiz-card-desc">
+          Practica solo los verbos donde has fallado hasta dominarlos por completo.
+        </p>
+        <span class="quiz-weak-pill" id="weakVerbsCountBadge">Analizando...</span>
       </div>
     </div>
 
@@ -285,10 +297,10 @@
           </div>
           <div class="mk-divider"></div>
           <div class="mk-btn-group">
-            <button class="mk-btn " data-time="15" onclick="changeTimeAttackDuration(15, this)">15</button>
-            <button class="mk-btn " data-time="60" onclick="changeTimeAttackDuration(60, this)">60</button>
-            <button class="mk-btn " data-time="120" onclick="changeTimeAttackDuration(120, this)">120</button>
-            <button class="mk-btn " data-time="180" onclick="changeTimeAttackDuration(180, this)">180</button>
+            <button type="button" class="mk-btn " data-time="15">15</button>
+            <button type="button" class="mk-btn " data-time="60">60</button>
+            <button type="button" class="mk-btn " data-time="120">120</button>
+            <button type="button" class="mk-btn " data-time="180">180</button>
           </div>
         </div>
       </div>
@@ -301,16 +313,16 @@
           </div>
           <div class="mk-divider"></div>
           <div class="mk-btn-group" style="gap: 15px;">
-            <button class="mk-btn active" onclick="changeSurvivalDifficulty('comun', this)">Fácil</button>
-            <button class="mk-btn" onclick="changeSurvivalDifficulty('intermedio', this)">Medio</button>
-            <button class="mk-btn" onclick="changeSurvivalDifficulty('avanzado', this)">Difícil</button>
+            <button type="button" class="mk-btn active" data-survival-level="comun">Fácil</button>
+            <button type="button" class="mk-btn" data-survival-level="intermedio">Medio</button>
+            <button type="button" class="mk-btn" data-survival-level="avanzado">Difícil</button>
           </div>
         </div>
       </div>
 
       <!-- Navigation Exit Menu within Quiz -->
       <div style="text-align: left; margin-bottom: 20px; padding-left: 2px;">
-        <button onclick="showMainMenu()" class="glass-pill"
+        <button type="button" id="quizBackMenuBtn" class="glass-pill"
           style="color: #4a5568; background: rgba(226, 232, 240, 0.8); border: 1px solid rgba(0,0,0,0.05); padding: 8px 16px; cursor: pointer;">
           <i class="fa-solid fa-arrow-left"></i> Volver al Menú
         </button>
@@ -335,7 +347,7 @@
             <i class="fa-solid fa-stopwatch"></i> <span id="timerValue">60s</span>
           </div>
 
-          <button type="button" id="reportQuizBtn" onclick="openQuizReportModal()" class="glass-pill"
+          <button type="button" id="reportQuizBtn" class="glass-pill"
             title="Reportar error en esta pregunta"
             style="color: #64748b; background: rgba(226, 232, 240, 0.75); border: 1px solid rgba(0,0,0,0.06); padding: 6px 12px; cursor: pointer; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
             <i class="fa-solid fa-flag" style="color: #f59e0b;"></i> <span class="hide-on-xs">Reportar</span>
@@ -354,14 +366,14 @@
     </div>
 
     <!-- Modal Reportar Error en Pregunta (MongoDB SupportTickets) -->
-    <div id="quizReportModal" class="dict-modal-overlay" style="display:none;" onclick="if(event.target===this) closeQuizReportModal()">
+    <div id="quizReportModal" class="dict-modal-overlay" style="display:none;">
       <div class="dict-modal-content" style="max-width:480px;">
         <div class="dict-modal-header">
           <h2 style="margin:0; font-size:19px;"><i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar Pregunta</h2>
-          <button onclick="closeQuizReportModal()" class="dict-close-btn">&times;</button>
+          <button type="button" data-close-quiz-report class="dict-close-btn">&times;</button>
         </div>
         <p style="font-size:13px; color:#718096; margin:0 0 14px;">¿Encontraste un error en el verbo, traducción u oración? Se enviará directo al administrador.</p>
-        <form id="quizReportForm" onsubmit="submitQuizReport(event)">
+        <form id="quizReportForm">
           <div style="background:rgba(0,122,255,0.06); border:1px solid rgba(0,122,255,0.16); border-radius:10px; padding:10px 12px; font-size:12.5px; margin-bottom:12px;" id="quizReportContextPreview">
             Pregunta actual
           </div>
@@ -371,130 +383,14 @@
           </div>
           <div id="quizReportStatus" style="display:none; margin-top:10px; font-size:13px; font-weight:600;"></div>
           <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
-            <button type="button" class="btn-secondary-ios" onclick="closeQuizReportModal()">Cancelar</button>
+            <button type="button" class="btn-secondary-ios" data-close-quiz-report>Cancelar</button>
             <button type="submit" class="btn-primary-ios" id="quizReportSubmitBtn"><i class="fa-solid fa-paper-plane"></i> Enviar Reporte</button>
           </div>
         </form>
       </div>
     </div>
-    <script>
-      // Auth Protection
-      function getAuthUser() {
-        const userStr = localStorage.getItem('verbmaster_user');
-        if (!userStr) return null;
-        try { return JSON.parse(decodeURIComponent(atob(userStr))); }
-        catch (e) { try { return JSON.parse(userStr); } catch (err) { return null; } }
-      }
-
-      const user = getAuthUser();
-      if (!user) {
-        window.location.href = 'login.html';
-      } else {
-        try {
-          // Map role to display name
-          let roleDisplay = 'Usuario';
-
-          // Name Resolution Logic (Same as profile.js?v=20261125h)
-          let displayName = user.Name || user.name || user.username;
-          if (!displayName || displayName.trim() === '') {
-            const displayEmail = user.Email || user.email;
-            if (displayEmail && displayEmail.includes('@')) {
-              let namePart = displayEmail.split('@')[0];
-              displayName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
-            }
-          }
-          if (!displayName) displayName = 'Usuario';
-
-          document.getElementById('userNameDisplay').textContent = displayName;
-
-          // Handle Avatar display safely
-          const avatarContainer = document.getElementById('userAvatarContainer');
-          if (avatarContainer) {
-            const safeAvatarFn = window.VERBMASTER_API && window.VERBMASTER_API.sanitizeAvatarUrl;
-            const avatarImg = safeAvatarFn ? safeAvatarFn(user.ProfilePicture || user.profilePicture) : '';
-            avatarContainer.innerHTML = '';
-            if (avatarImg) {
-              const imgEl = document.createElement('img');
-              imgEl.src = avatarImg;
-              imgEl.alt = 'Avatar';
-              imgEl.style.cssText = 'width: 24px; height: 24px; border-radius: 50%; object-fit: cover;';
-              avatarContainer.appendChild(imgEl);
-            } else {
-              const iconEl = document.createElement('i');
-              iconEl.className = 'fa-solid fa-user-circle';
-              iconEl.style.cssText = 'color: white; font-size: 20px;';
-              avatarContainer.appendChild(iconEl);
-            }
-          }
-        } catch (e) {
-          console.error('Error parsing user data');
-        }
-      }
-
-      window.selectedTense = 'pasado';
-
-      function toggleFilterMenu(category) {
-        if (category === 'tense') {
-          const dd = document.getElementById('tenseDropdown');
-          if (dd) {
-            dd.classList.toggle('show');
-            // If opening to the right, we might need to adjust transition
-          }
-        }
-      }
-
-      function setQuizTense(tense, targetElement) {
-        selectedTense = tense;
-        // Update main button label
-        const label = document.getElementById('tenseLabel');
-        if (label && targetElement) {
-          label.textContent = targetElement.textContent;
-          label.setAttribute('data-i18n', targetElement.getAttribute('data-i18n'));
-        }
-        // Update active state in dropdown
-        document.querySelectorAll('#tenseDropdown .filter-opt').forEach(opt => {
-          opt.classList.remove('active');
-        });
-        if (targetElement) targetElement.classList.add('active');
-        // Close dropdown
-        const dropdown = document.getElementById('tenseDropdown');
-        if (dropdown) dropdown.classList.remove('show');
-
-        // selectedTense in quiz.js will be updated by syncQuizTense
-        if (typeof selectedTense !== 'undefined') {
-          selectedTense = tense;
-        }
-      }
-
-      // Close dropdowns when clicking outside
-      window.addEventListener('click', (e) => {
-        if (!e.target.closest('.filter-group')) {
-          const dd = document.getElementById('tenseDropdown');
-          if (dd) dd.classList.remove('show');
-        }
-      });
-
-      // Initialize listeners for the dropdown options
-      document.addEventListener('DOMContentLoaded', () => {
-        const opts = document.querySelectorAll('#tenseDropdown .filter-opt');
-        opts.forEach(opt => {
-          opt.addEventListener('click', (e) => {
-            const tense = e.currentTarget.dataset.tense;
-            setQuizTense(tense, e.currentTarget);
-          });
-        });
-      });
-
-      function logout() {
-        localStorage.removeItem('verbmaster_user');
-        window.location.href = '../index.html';
-      }
-    </script>
-    <script src="../src/js/quiz.js?v=20261125n" charset="utf-8"></script>
-    <script>
-      // Load verbs immediately (uses fallback if API unavailable)
-      loadQuizVerbs();
-    </script>
+    <script src="../src/js/quiz.js?v=20261125r" charset="utf-8"></script>
+    <script src="../src/js/quiz-page.js?v=20261125r" charset="utf-8"></script>
   </div> <!-- End of .container -->
 
   <footer class="footer-complex">

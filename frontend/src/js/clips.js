@@ -1718,12 +1718,89 @@
     if (Array.isArray(raw)) completedIds = new Set(raw);
   } catch { }
 
-  function saveCompleted(id) {
-    completedIds.add(id);
+  function getClipsAuthUser() {
+    const cfg = window.VERBMASTER_API;
+    if (cfg && typeof cfg.getSessionUser === 'function') return cfg.getSessionUser();
+    const rawUser = localStorage.getItem('verbmaster_user');
+    if (!rawUser) return null;
+    try { return JSON.parse(decodeURIComponent(atob(rawUser))); }
+    catch { try { return JSON.parse(rawUser); } catch { return null; } }
+  }
+
+  function persistLocalCompleted() {
     try {
       localStorage.setItem(PROGRESS_KEY, JSON.stringify([...completedIds]));
     } catch { }
     updateProgressBadge();
+  }
+
+  function syncClipsProgressToCloud() {
+    const cfg = window.VERBMASTER_API;
+    const user = getClipsAuthUser();
+    if (!cfg || !cfg.shouldTryNotifBackend || !cfg.isRealSessionUser || !cfg.isRealSessionUser(user)) return;
+    const uid = user.Id || user.id;
+    if (!uid) return;
+    fetch(`${cfg.NOSQL_BASE}/clips-progress/user/${uid}`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
+      body: JSON.stringify({ completedIds: [...completedIds] })
+    }).catch(() => { });
+  }
+
+  async function syncClipsProgressFromCloud() {
+    const cfg = window.VERBMASTER_API;
+    const user = getClipsAuthUser();
+    if (!cfg || !cfg.shouldTryNotifBackend || !cfg.isRealSessionUser || !cfg.isRealSessionUser(user)) return;
+    const uid = user.Id || user.id;
+    if (!uid) return;
+    try {
+      const res = await fetch(`${cfg.NOSQL_BASE}/clips-progress/user/${uid}`, {
+        credentials: 'include',
+        headers: cfg.buildAuthHeaders({}, user)
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const remoteIds = Array.isArray(data.completedIds) ? data.completedIds : [];
+      const prevSize = completedIds.size;
+      remoteIds.forEach((cid) => completedIds.add(cid));
+      if (completedIds.size !== prevSize) {
+        persistLocalCompleted();
+        renderClipList();
+      }
+      if (completedIds.size > remoteIds.length) {
+        syncClipsProgressToCloud();
+      }
+    } catch { }
+  }
+
+  function saveCompleted(id) {
+    const prevSize = completedIds.size;
+    completedIds.add(id);
+    persistLocalCompleted();
+    if (completedIds.size !== prevSize) {
+      syncClipsProgressToCloud();
+    }
+  }
+
+  let nextClipPreloadEl = null;
+  function preloadNextClipMetadata() {
+    if (navigator.connection && navigator.connection.saveData) return;
+    const list = getFilteredClips();
+    if (list.length <= 1) return;
+    const nextClip = list[(activeClipIndex + 1) % list.length];
+    if (!nextClip || !nextClip.videoUrl) return;
+    if (!nextClipPreloadEl) {
+      nextClipPreloadEl = document.createElement('video');
+      nextClipPreloadEl.preload = 'metadata';
+      nextClipPreloadEl.muted = true;
+      nextClipPreloadEl.playsInline = true;
+      nextClipPreloadEl.style.display = 'none';
+    }
+    if (nextClipPreloadEl.getAttribute('data-preload-src') !== nextClip.videoUrl) {
+      nextClipPreloadEl.setAttribute('data-preload-src', nextClip.videoUrl);
+      nextClipPreloadEl.src = nextClip.videoUrl;
+    }
   }
 
   function updateProgressBadge() {
@@ -1973,6 +2050,7 @@
       } catch { }
       if (autoPlay) playFragment();
     }
+    preloadNextClipMetadata();
   }
 
   function checkClipAnswer(rawAnswer) {
@@ -2175,6 +2253,7 @@
     });
 
     updateProgressBadge();
+    syncClipsProgressFromCloud();
     const counts = {
       todos: CLIPS.length,
       caricaturas: CLIPS.filter((c) => c.category === 'caricatura').length,

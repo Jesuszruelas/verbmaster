@@ -38,14 +38,105 @@ function escapeHtml(text) {
 
 function getAuthHeaders() {
     const user = getAdminUser();
+    const cfg = window.VERBMASTER_API;
+    if (cfg && typeof cfg.buildAuthHeaders === 'function') {
+        return cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user);
+    }
     const token = user ? (user.Token || user.token || '') : '';
-    return {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    };
+    const headers = { 'Content-Type': 'application/json' };
+    if (token && token !== 'demo-jwt-token') headers['Authorization'] = `Bearer ${token}`;
+    return headers;
+}
+
+function initAdminDomBindings() {
+    if (document.body.dataset.adminBindingsReady) return;
+    document.body.dataset.adminBindingsReady = '1';
+
+    document.querySelectorAll('.sidebar-menu .menu-item[data-tab]').forEach((item) => {
+        item.addEventListener('click', () => window.switchAdminTab(item.getAttribute('data-tab')));
+    });
+    document.getElementById('adminProfileNavItem')?.addEventListener('click', () => {
+        window.location.href = 'profile.html';
+    });
+    document.getElementById('adminLogoutBtn')?.addEventListener('click', () => window.adminLogout());
+
+    document.getElementById('verbSearchInput')?.addEventListener('input', () => window.renderAdminVerbs());
+    document.getElementById('verbTypeFilter')?.addEventListener('change', () => window.renderAdminVerbs());
+    document.getElementById('verbLevelFilter')?.addEventListener('change', () => window.renderAdminVerbs());
+    document.getElementById('btnNewVerb')?.addEventListener('click', () => window.openVerbModal());
+
+    document.getElementById('sentenceSearchInput')?.addEventListener('input', () => window.renderAdminSentences());
+    document.getElementById('sentenceVerbFilter')?.addEventListener('change', () => window.renderAdminSentences());
+    document.getElementById('btnNewSentence')?.addEventListener('click', () => window.openSentenceModal());
+
+    document.getElementById('userSearchInput')?.addEventListener('input', () => window.renderAdminUsers());
+    document.getElementById('userRoleFilter')?.addEventListener('change', () => window.renderAdminUsers());
+    document.getElementById('btnNewUser')?.addEventListener('click', () => window.openUserModal());
+
+    document.getElementById('auditSearchInput')?.addEventListener('input', () => window.renderAuditLogs());
+    document.getElementById('auditTableFilter')?.addEventListener('change', () => window.renderAuditLogs());
+    document.getElementById('auditActionFilter')?.addEventListener('change', () => window.renderAuditLogs());
+    document.getElementById('btnRefreshAudit')?.addEventListener('click', () => window.loadAuditLogs());
+    document.getElementById('btnRefreshNosql')?.addEventListener('click', () => window.loadAdminNoSqlAnalytics());
+
+    document.getElementById('ticketSearchInput')?.addEventListener('input', () => window.renderAdminTickets());
+    document.getElementById('ticketStatusFilter')?.addEventListener('change', () => window.renderAdminTickets());
+    document.getElementById('ticketCategoryFilter')?.addEventListener('change', () => window.renderAdminTickets());
+    document.getElementById('btnRefreshTickets')?.addEventListener('click', () => window.loadAdminTickets());
+
+    document.getElementById('verbCrudModal')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) window.closeVerbModal();
+    });
+    document.querySelectorAll('[data-close-verb-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => window.closeVerbModal());
+    });
+    document.getElementById('verbCrudForm')?.addEventListener('submit', (e) => window.submitVerbForm(e));
+
+    document.getElementById('sentenceCrudModal')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) window.closeSentenceModal();
+    });
+    document.querySelectorAll('[data-close-sentence-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => window.closeSentenceModal());
+    });
+    document.getElementById('btnAiSuggestSentence')?.addEventListener('click', () => window.suggestSentenceWithAi());
+    document.getElementById('sentenceCrudForm')?.addEventListener('submit', (e) => window.submitSentenceForm(e));
+
+    document.getElementById('userCrudModal')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) window.closeUserModal();
+    });
+    document.querySelectorAll('[data-close-user-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => window.closeUserModal());
+    });
+    document.getElementById('userCrudForm')?.addEventListener('submit', (e) => window.submitUserForm(e));
+
+    document.getElementById('ticketReplyModal')?.addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) window.closeTicketModal();
+    });
+    document.querySelectorAll('[data-close-ticket-modal]').forEach((btn) => {
+        btn.addEventListener('click', () => window.closeTicketModal());
+    });
+    document.getElementById('ticketReplyForm')?.addEventListener('submit', (e) => window.submitTicketReply(e));
+
+    document.querySelector('.admin-main')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-admin-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-admin-action');
+        const id = btn.getAttribute('data-id');
+        const name = btn.getAttribute('data-name') || '';
+        if (action === 'edit-verb') window.openVerbModal(Number(id));
+        else if (action === 'delete-verb') window.deleteVerb(Number(id), name);
+        else if (action === 'edit-sentence') window.openSentenceModal(Number(id));
+        else if (action === 'delete-sentence') window.deleteSentence(Number(id));
+        else if (action === 'edit-user') window.openUserModal(Number(id));
+        else if (action === 'delete-user') window.deleteUser(Number(id), name);
+        else if (action === 'open-ticket') window.openTicketModal(id);
+        else if (action === 'delete-ticket') window.deleteAdminTicket(id);
+    });
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+    initAdminDarkMode();
+    initAdminDomBindings();
     const user = getAdminUser();
     if (!user) {
         window.location.href = 'login.html';
@@ -115,6 +206,10 @@ window.switchAdminTab = function (tabId) {
 };
 
 window.adminLogout = function () {
+    if (window.auth && typeof window.auth.logout === 'function') {
+        window.auth.logout();
+        return;
+    }
     localStorage.removeItem('verbmaster_user');
     window.location.href = 'login.html';
 };
@@ -199,8 +294,8 @@ window.renderAdminVerbs = function () {
                 <td><span class="badge-pill ${irregular ? 'badge-irregular' : 'badge-regular'}">${irregular ? 'Irregular' : 'Regular'}</span></td>
                 <td><span class="badge-pill badge-user">${escapeHtml(levelLabel)}</span></td>
                 <td style="text-align:center; white-space:nowrap;">
-                    <button class="btn-icon-action btn-icon-edit" title="Editar" onclick="openVerbModal(${id})"><i class="fa-solid fa-pen"></i></button>
-                    <button class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteVerb(${id}, '${escapeHtml(name)}')"><i class="fa-solid fa-trash"></i></button>
+                    <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" data-admin-action="edit-verb" data-id="${id}"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-admin-action="delete-verb" data-id="${id}" data-name="${escapeHtml(name)}"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>
         `;
@@ -446,8 +541,8 @@ window.renderAdminSentences = function () {
                 <td><code>${escapeHtml(word)}</code></td>
                 <td>${escapeHtml(trans)}</td>
                 <td style="text-align:center; white-space:nowrap;">
-                    <button class="btn-icon-action btn-icon-edit" title="Editar" onclick="openSentenceModal(${id})"><i class="fa-solid fa-pen"></i></button>
-                    <button class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteSentence(${id})"><i class="fa-solid fa-trash"></i></button>
+                    <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" data-admin-action="edit-sentence" data-id="${id}"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-admin-action="delete-sentence" data-id="${id}"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>
         `;
@@ -640,8 +735,8 @@ window.renderAdminUsers = function () {
                 <td>🔥 ${streak} ${streak === 1 ? 'día' : 'días'}</td>
                 <td>${exams}</td>
                 <td style="text-align:center; white-space:nowrap;">
-                    <button class="btn-icon-action btn-icon-edit" title="Editar" onclick="openUserModal(${id})"><i class="fa-solid fa-pen"></i></button>
-                    <button class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteUser(${id}, '${escapeHtml(name)}')"><i class="fa-solid fa-trash"></i></button>
+                    <button type="button" class="btn-icon-action btn-icon-edit" title="Editar" data-admin-action="edit-user" data-id="${id}"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-admin-action="delete-user" data-id="${id}" data-name="${escapeHtml(name)}"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>
         `;
@@ -914,13 +1009,13 @@ window.loadAdminNoSqlAnalytics = async function () {
     let attemptsData = null;
     let eventsData = null;
 
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
-        const headers = { 'Authorization': `Bearer ${token}` };
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
+        const headers = cfg.buildAuthHeaders({}, user);
         const [r1, r2, r3, r4] = await Promise.allSettled([
-            fetch(`${nosqlBase}/nosql/stats`, { headers }).then(r => r.ok ? r.json() : null),
-            fetch(`${nosqlBase}/dictionary/stats/top`, { headers }).then(r => r.ok ? r.json() : null),
-            fetch(`${nosqlBase}/quiz-attempts/admin/recent`, { headers }).then(r => r.ok ? r.json() : null),
-            fetch(`${nosqlBase}/learning-events/admin/analytics`, { headers }).then(r => r.ok ? r.json() : null)
+            fetch(`${nosqlBase}/nosql/stats`, { credentials: 'include', headers }).then(r => r.ok ? r.json() : null),
+            fetch(`${nosqlBase}/dictionary/stats/top`, { credentials: 'include', headers }).then(r => r.ok ? r.json() : null),
+            fetch(`${nosqlBase}/quiz-attempts/admin/recent`, { credentials: 'include', headers }).then(r => r.ok ? r.json() : null),
+            fetch(`${nosqlBase}/learning-events/admin/analytics`, { credentials: 'include', headers }).then(r => r.ok ? r.json() : null)
         ]);
         if (r1.status === 'fulfilled') statsData = r1.value;
         if (r2.status === 'fulfilled') dictData = r2.value;
@@ -1014,10 +1109,11 @@ window.loadAdminTickets = async function () {
     const nosqlBase = (cfg && cfg.NOSQL_BASE) || 'http://127.0.0.1:4000/api';
 
     let loadedFromServer = false;
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         try {
             const res = await fetch(`${nosqlBase}/support-tickets`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({}, user)
             });
             if (res.ok) {
                 adminTickets = await res.json();
@@ -1093,8 +1189,8 @@ window.renderAdminTickets = function () {
                 </td>
                 <td><span class="badge-pill ${badgeCls}">${escapeHtml(t.estado || 'abierto')}</span></td>
                 <td style="text-align:center; white-space:nowrap;">
-                    <button class="btn-icon-action btn-icon-edit" title="Ver y Responder" onclick="openTicketModal('${escapeHtml(id)}')"><i class="fa-solid fa-reply"></i></button>
-                    <button class="btn-icon-action btn-icon-delete" title="Eliminar" onclick="deleteAdminTicket('${escapeHtml(id)}')"><i class="fa-solid fa-trash"></i></button>
+                    <button type="button" class="btn-icon-action btn-icon-edit" title="Ver y Responder" data-admin-action="open-ticket" data-id="${escapeHtml(id)}"><i class="fa-solid fa-reply"></i></button>
+                    <button type="button" class="btn-icon-action btn-icon-delete" title="Eliminar" data-admin-action="delete-ticket" data-id="${escapeHtml(id)}"><i class="fa-solid fa-trash"></i></button>
                 </td>
             </tr>
         `;
@@ -1155,11 +1251,12 @@ window.submitTicketReply = async function (e) {
     const token = user ? (user.Token || user.token || '') : '';
     const nosqlBase = (cfg && cfg.NOSQL_BASE) || 'http://127.0.0.1:4000/api';
 
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('local-')) {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user) && !String(id).startsWith('local-')) {
         try {
             const res = await fetch(`${nosqlBase}/support-tickets/${encodeURIComponent(id)}/reply`, {
                 method: 'PUT',
-                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
                 body: JSON.stringify({ estado, mensaje })
             });
             if (res.ok) {
@@ -1205,10 +1302,11 @@ window.deleteAdminTicket = async function (id) {
     updateTicketsKpis();
     renderAdminTickets();
 
-    if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('local-')) {
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user) && !String(id).startsWith('local-')) {
         fetch(`${nosqlBase}/support-tickets/${encodeURIComponent(id)}`, {
             method: 'DELETE',
-            headers: { 'Authorization': `Bearer ${token}` }
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({}, user)
         }).catch(() => {});
     }
 };
@@ -1220,11 +1318,10 @@ window.suggestSentenceWithAi = async function () {
     const verb = adminVerbs.find(v => (v.IdVerb ?? v.idVerb) === verbId);
     const cfg = window.VERBMASTER_API;
     const user = getAdminUser();
-    const token = user ? (user.Token || user.token || '') : '';
 
     if (!verb || !hint) return;
     hint.style.display = 'block';
-    if (!token || token === 'demo-jwt-token') {
+    if (!cfg || !cfg.isRealSessionUser || !cfg.isRealSessionUser(user)) {
         hint.style.color = '#d97706';
         hint.textContent = 'Inicia sesión con tu cuenta Admin real para usar Gemini IA.';
         return;
@@ -1237,10 +1334,8 @@ window.suggestSentenceWithAi = async function () {
     try {
         const res = await fetch(`${cfg.NOSQL_BASE}/ai/generate-sentences`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
             body: JSON.stringify({
                 verbName: verb.NameVerb ?? verb.nameVerb,
                 translation: verb.Translation ?? verb.translation,

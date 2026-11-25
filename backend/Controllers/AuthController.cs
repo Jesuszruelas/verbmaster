@@ -27,6 +27,20 @@ namespace VerbMaster.Controllers
             _notificationClient = notificationClient;
         }
 
+        private CookieOptions BuildAuthCookieOptions(DateTimeOffset? expires = null)
+        {
+            var isHttps = Request.IsHttps ||
+                string.Equals(Request.Headers["X-Forwarded-Proto"].ToString(), "https", StringComparison.OrdinalIgnoreCase);
+            return new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = isHttps,
+                SameSite = isHttps ? SameSiteMode.None : SameSiteMode.Lax,
+                Path = "/",
+                Expires = expires ?? DateTimeOffset.UtcNow.AddDays(7)
+            };
+        }
+
         [HttpGet("test")]
         public IActionResult Test()
         {
@@ -48,6 +62,7 @@ namespace VerbMaster.Controllers
                 return Unauthorized("Invalid credentials.");
             }
 
+            Response.Cookies.Append("vm_jwt", response.Token, BuildAuthCookieOptions());
             return Ok(response);
         }
 
@@ -76,7 +91,43 @@ namespace VerbMaster.Controllers
                 return Conflict("User with this email already exists.");
             }
 
+            Response.Cookies.Append("vm_jwt", response.Token, BuildAuthCookieOptions());
             return CreatedAtAction(nameof(Login), new { id = response.Id }, response);
+        }
+
+        [HttpPost("logout")]
+        public IActionResult Logout()
+        {
+            Response.Cookies.Delete("vm_jwt", BuildAuthCookieOptions(DateTimeOffset.UtcNow.AddDays(-1)));
+            return Ok(new { message = "Sesión cerrada correctamente." });
+        }
+
+        [HttpGet("me")]
+        [Authorize]
+        public async Task<IActionResult> Me()
+        {
+            var userIdClaim = User.FindFirst("id")?.Value;
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            {
+                return Unauthorized();
+            }
+
+            var u = await _userService.GetUserByIdAsync(userId);
+            if (u == null) return NotFound();
+
+            return Ok(new
+            {
+                u.Id,
+                u.Name,
+                u.Email,
+                u.Role,
+                u.Streak,
+                u.VerbsLearned,
+                u.ProfilePicture,
+                u.DarkMode,
+                u.SchoolRole,
+                u.TeacherConfigData
+            });
         }
 
         [HttpPut("update-profile")]

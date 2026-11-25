@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'verbmaster-pwa-v2-20261125p';
+const CACHE_VERSION = 'verbmaster-pwa-v3-20261125r';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -8,8 +8,12 @@ const SHELL_ASSETS = [
   '/assets/icon-512.png',
   '/src/css/main.css',
   '/src/css/ios-dark-mode.css',
+  '/src/js/theme-init.js',
   '/src/js/translations.js',
   '/src/js/api-config.js',
+  '/src/js/index-page.js',
+  '/src/js/quiz-page.js',
+  '/src/js/pages-common.js',
   '/src/js/mai.js',
   '/src/js/quiz.js',
   '/src/js/clips.js',
@@ -56,7 +60,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.includes('/api/quiz-attempts/') ||
     url.pathname.includes('/api/study-notes/') ||
     url.pathname.includes('/api/learning-events/') ||
-    url.pathname.includes('/api/support-tickets/')
+    url.pathname.includes('/api/support-tickets/') ||
+    url.pathname.includes('/api/clips-progress/')
   ) {
     return;
   }
@@ -100,9 +105,25 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static CSS / JS / assets: Network-first for HTML/CSS/JS so updates land immediately;
-  // offline fallback ignores query strings so cached assets still work offline.
+  // Static CSS / JS: exact ?v= versioned assets use Cache-First for instant repeat loads;
+  // unversioned assets stay Network-First with offline fallback.
   if (url.pathname.endsWith('.css') || url.pathname.endsWith('.js')) {
+    if (url.searchParams.has('v')) {
+      event.respondWith(
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.ok) {
+              const copy = res.clone();
+              caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
+            }
+            return res;
+          });
+        }).catch(() => caches.match(req, { ignoreSearch: true }))
+      );
+      return;
+    }
+
     event.respondWith(
       fetch(req)
         .then((res) => {

@@ -13,6 +13,16 @@ let quizAttemptAnswers = [];
 let quizStartTime = Date.now();
 let questionStartTime = Date.now();
 let currentQuizLevel = 'todos';
+let __quizVerbsPromise = null;
+
+function getAuthUser() {
+    const cfg = window.VERBMASTER_API;
+    if (cfg && typeof cfg.getSessionUser === 'function') return cfg.getSessionUser();
+    const userStr = localStorage.getItem('verbmaster_user');
+    if (!userStr) return null;
+    try { return JSON.parse(decodeURIComponent(atob(userStr))); }
+    catch { try { return JSON.parse(userStr); } catch { return null; } }
+}
 
 function quizEsc(str) {
     if (window.VERBMASTER_API && typeof window.VERBMASTER_API.escapeHtml === 'function') {
@@ -130,6 +140,74 @@ if (typeof window.selectedTense === 'undefined') {
 
 const soundCorrect = new Audio('https://actions.google.com/sounds/v1/cartoon/clank_clunk.ogg'); // Placeholder sound
 const soundIncorrect = new Audio('https://actions.google.com/sounds/v1/cartoon/clang_and_wobble.ogg'); // Placeholder sound
+
+function getWeakVerbData() {
+    const user = getAuthUser();
+    const uid = user ? (user.Id || user.id) : 'guest';
+    let localFails = {};
+    let cloudWeakNames = [];
+    try {
+        localFails = JSON.parse(localStorage.getItem(`failedVerbs_${uid}`) || '{}') || {};
+    } catch { localFails = {}; }
+    try {
+        const cachedWeak = JSON.parse(localStorage.getItem(`verbmaster_weak_verbs_${uid}`) || '[]');
+        if (Array.isArray(cachedWeak)) cloudWeakNames = cachedWeak;
+    } catch { cloudWeakNames = []; }
+
+    const cloudMap = new Map();
+    cloudWeakNames.forEach((item) => {
+        if (typeof item === 'string') {
+            cloudMap.set(item.toLowerCase(), Math.max(1, cloudMap.get(item.toLowerCase()) || 1));
+        } else if (item && item.verbName) {
+            cloudMap.set(String(item.verbName).toLowerCase(), Number(item.errors || 1));
+        }
+    });
+
+    const verbs = (allVerbs || []).filter((v) => {
+        const failCount = Number(localFails[v.id] || 0);
+        const nameKey = String(v.nameVerb || v.verb || '').toLowerCase();
+        return failCount > 0 || (nameKey && cloudMap.has(nameKey));
+    }).sort((a, b) => {
+        const aScore = Number(localFails[a.id] || 0) + (cloudMap.get(String(a.nameVerb || a.verb || '').toLowerCase()) || 0);
+        const bScore = Number(localFails[b.id] || 0) + (cloudMap.get(String(b.nameVerb || b.verb || '').toLowerCase()) || 0);
+        return bScore - aScore;
+    });
+
+    const uniqueNames = new Set([
+        ...Object.keys(localFails).filter((k) => Number(localFails[k]) > 0).map((id) => `id:${id}`),
+        ...cloudMap.keys()
+    ]);
+    const totalCount = verbs.length > 0 ? verbs.length : uniqueNames.size;
+    return { verbs, totalCount };
+}
+
+function updateWeakVerbsBadge() {
+    const badge = document.getElementById('weakVerbsCountBadge');
+    if (!badge) return;
+    const { totalCount } = getWeakVerbData();
+    badge.textContent = totalCount > 0 ? `${totalCount} pendiente${totalCount === 1 ? '' : 's'}` : 'Sin errores aún';
+}
+
+async function syncWeakVerbsFromCloud() {
+    const cfg = window.VERBMASTER_API;
+    const user = getAuthUser();
+    if (!cfg || !cfg.shouldTryNotifBackend || !cfg.isRealSessionUser || !cfg.isRealSessionUser(user)) {
+        updateWeakVerbsBadge();
+        return;
+    }
+    const uid = user.Id || user.id;
+    try {
+        const res = await fetch(`${cfg.NOSQL_BASE}/quiz-attempts/user/${uid}`, {
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({}, user)
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const weakVerbs = Array.isArray(data.weakVerbs) ? data.weakVerbs : [];
+        localStorage.setItem(`verbmaster_weak_verbs_${uid}`, JSON.stringify(weakVerbs));
+    } catch { }
+    updateWeakVerbsBadge();
+}
 
 function selectQuizMode(mode) {
     currentMode = mode;
@@ -336,13 +414,10 @@ const FALLBACK_VERBS = [
 ];
 
 async function loadQuizVerbs() {
+    if (__quizVerbsPromise) return __quizVerbsPromise;
+    __quizVerbsPromise = (async () => {
     const cfg = window.VERBMASTER_API;
-    let token = '';
-    const userStr = localStorage.getItem('verbmaster_user');
-    if (userStr) {
-        try { token = JSON.parse(decodeURIComponent(atob(userStr))).Token || ''; }
-        catch (e) { try { token = JSON.parse(userStr).Token || ''; } catch (err) { } }
-    }
+    const user = getAuthUser();
 
     // Hydrate from cached verbs first for 0ms startup
     try {
@@ -354,8 +429,10 @@ async function loadQuizVerbs() {
 
     try {
         if (cfg && !cfg.shouldTryBackend) throw new Error('Static demo mode');
+        const headers = cfg && cfg.buildAuthHeaders ? cfg.buildAuthHeaders({}, user) : {};
         const response = await fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/Verbs`, {
-            headers: token ? { 'Authorization': `Bearer ${token}` } : {}
+            credentials: 'include',
+            headers
         });
         if (!response.ok) throw new Error('API error');
         const data = await response.json();
@@ -384,6 +461,8 @@ async function loadQuizVerbs() {
         allVerbs = FALLBACK_VERBS;
         console.log("Verbos cargados (fallback):", allVerbs.length);
     }
+    })();
+    return __quizVerbsPromise;
 }
 
 async function loadAllSentences() {
@@ -449,6 +528,15 @@ function proceedStart(level) {
         filtered = allVerbs;
     }
 
+    if (currentMode === 'repasar') {
+        const { verbs: weakMatches } = getWeakVerbData();
+        if (weakMatches.length === 0) {
+            alert('¡Aún no tienes errores registrados! Completa primero otro quiz para detectar tus verbos débiles.');
+            return;
+        }
+        filtered = weakMatches;
+    }
+
     if (allVerbs.length === 0) {
         alert("No se han cargado verbos. Asegúrate de que la API esté corriendo.");
         return;
@@ -464,6 +552,7 @@ function proceedStart(level) {
     if (level === 'comun') quizLength = 5;
     if (level === 'intermedio') quizLength = 8;
     if (level === 'avanzado') quizLength = 12;
+    if (currentMode === 'repasar') quizLength = Math.min(12, filtered.length);
 
     // Overrides for gamified endurance modes
     if (currentMode === 'timeattack') quizLength = 10;
@@ -830,7 +919,7 @@ function showFlashcardQuestion() {
             <span class="q-label">Flashcards</span>
             <p class="flashcard-instruction">Haz clic en la tarjeta para voltearla</p>
             
-            <div class="flashcard-container" id="flashcard" onclick="flipCard()">
+            <div class="flashcard-container" id="flashcard">
                 <!-- Front Side (English) -->
                 <div class="flashcard-face flashcard-front">
                     <h2 class="flashcard-word">${quizEsc(verb.nameVerb)}</h2>
@@ -848,10 +937,10 @@ function showFlashcardQuestion() {
             </div>
 
             <div class="flashcard-actions">
-                <button onclick="markFlashcardResult(false)" class="btn-check-premium btn-flashcard-no">
+                <button type="button" id="flashcardPrevBtn" class="btn-check-premium btn-flashcard-no">
                     <i class="fa-solid fa-arrow-left"></i> Anterior
                 </button>
-                <button onclick="markFlashcardResult(true)" class="btn-check-premium btn-flashcard-yes">
+                <button type="button" id="flashcardNextBtn" class="btn-check-premium btn-flashcard-yes">
                     Siguiente <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
@@ -859,6 +948,9 @@ function showFlashcardQuestion() {
     `;
 
     document.getElementById('questionContainer').innerHTML = questionHtml;
+    document.getElementById('flashcard')?.addEventListener('click', () => window.flipCard());
+    document.getElementById('flashcardPrevBtn')?.addEventListener('click', () => window.markFlashcardResult(false));
+    document.getElementById('flashcardNextBtn')?.addEventListener('click', () => window.markFlashcardResult(true));
     // Play pronunciation when card loads
     if (verb && verb.nameVerb) {
         playQuizAudio(verb.nameVerb, 'en');
@@ -969,6 +1061,30 @@ function checkAnswer() {
         container.classList.add('correct-bounce');
         if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('correct');
         playQuizAudio(correctAnswer); // Speak the correct answer
+
+        if (currentMode === 'repasar' && currentQuestion.verb && currentQuestion.verb.id) {
+            try {
+                const user = getAuthUser();
+                const uid = user ? (user.Id || user.id) : 'guest';
+                const failedKey = `failedVerbs_${uid}`;
+                const fails = JSON.parse(localStorage.getItem(failedKey)) || {};
+                if (fails[currentQuestion.verb.id]) {
+                    const next = Number(fails[currentQuestion.verb.id]) - 1;
+                    if (next <= 0) delete fails[currentQuestion.verb.id];
+                    else fails[currentQuestion.verb.id] = next;
+                    localStorage.setItem(failedKey, JSON.stringify(fails));
+                }
+                const weakKey = `verbmaster_weak_verbs_${uid}`;
+                const weakCached = JSON.parse(localStorage.getItem(weakKey) || '[]');
+                if (Array.isArray(weakCached) && weakCached.length > 0) {
+                    const nameLower = String(currentQuestion.verb.nameVerb || currentQuestion.verb.verb || '').toLowerCase();
+                    localStorage.setItem(weakKey, JSON.stringify(
+                        weakCached.filter((w) => String((w && w.verbName) || w || '').toLowerCase() !== nameLower)
+                    ));
+                }
+                updateWeakVerbsBadge();
+            } catch { }
+        }
     } else {
         const displayCorrect = currentQuestion.correctAnswer;
         feedback.innerHTML = `<span class="feedback-incorrect">${currentLang === 'es' ? 'Respuesta correcta:' : 'Correct answer:'} <strong>${quizEsc(displayCorrect)}</strong></span>`;
@@ -1423,7 +1539,7 @@ function showResults() {
                                 <div style="opacity:0.85;">Tu resp: <b>${quizEsc(a.userAnswer || '-')}</b> ${!a.isCorrect ? `· Correcta: <b style="color:#16a34a;">${quizEsc(a.correctAnswer)}</b>` : ''}</div>
                             </div>
                             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                                ${!a.isCorrect ? `<button type="button" onclick="explainQuizResultError(${idx}, this)" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
+                                ${!a.isCorrect ? `<button type="button" data-explain-idx="${idx}" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
                                 <i class="fa-solid ${a.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${a.isCorrect ? '#16a34a' : '#dc2626'};"></i>
                             </div>
                         </div>
@@ -1446,16 +1562,27 @@ function showResults() {
             </div>
             <div class="results-rank">${rank}</div>
             ${reviewHtml}
-            <button onclick="retryQuiz()" class="btn-check-premium" style="margin-top: 24px;">
+            <button type="button" id="quizRetryBtn" class="btn-check-premium" style="margin-top: 24px;">
                 ${t('quiz-try-again') || 'Intentar de nuevo'}
             </button>
             <div style="text-align: left;">
-                <button onclick="showMainMenu()" class="btn-header" style="margin-top: 15px; background: none; border: none; color: #4a5568; font-weight: 600; padding-left: 0;">
+                <button type="button" id="quizResultsBackBtn" class="btn-header" style="margin-top: 15px; background: none; border: none; color: #4a5568; font-weight: 600; padding-left: 0;">
                     <i class="fa-solid fa-arrow-left"></i> ${t('quiz-back-menu') || 'Volver al Menú'}
                 </button>
             </div>
         </div>
     `;
+
+    resultsContainer.querySelector('#quizRetryBtn')?.addEventListener('click', () => window.retryQuiz());
+    resultsContainer.querySelector('#quizResultsBackBtn')?.addEventListener('click', () => showMainMenu());
+    resultsContainer.querySelectorAll('[data-explain-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const qIdx = Number(btn.getAttribute('data-explain-idx'));
+            if (typeof window.explainQuizResultError === 'function') {
+                window.explainQuizResultError(qIdx, btn);
+            }
+        });
+    });
 
     saveQuizResult();
 }
@@ -1536,7 +1663,8 @@ async function saveQuizResult() {
         arrastrar: 'Arrastrar para aprender',
         flashcards: 'Flashcards',
         supervivencia: 'Supervivencia',
-        timeattack: 'Time Attack'
+        timeattack: 'Time Attack',
+        repasar: 'Repasar mis errores'
     };
     const modeLabel = modeLabels[currentMode] || 'Verbos';
 
@@ -1636,31 +1764,26 @@ async function saveQuizResult() {
         });
     }
 
-    if (cfg && cfg.shouldTryNotifBackend) {
-        const token = user.Token || user.token || '';
-        if (token && token !== 'demo-jwt-token') {
-            fetch(`${cfg.NOSQL_BASE}/quiz-attempts`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify(attemptPayload)
-            }).catch(err => console.warn('MongoDB QuizAttempt sync skipped:', err));
-        }
+    if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
+        fetch(`${cfg.NOSQL_BASE}/quiz-attempts`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
+            body: JSON.stringify(attemptPayload)
+        }).catch(err => console.warn('MongoDB QuizAttempt sync skipped:', err));
     }
 
     if (cfg && !cfg.shouldTryBackend) return;
     try {
         const sqlBase = (cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api';
-        const token = user.Token || user.token || '';
+        const authHeaders = cfg && cfg.buildAuthHeaders
+            ? cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user)
+            : { 'Content-Type': 'application/json', 'Authorization': `Bearer ${user.Token || user.token || ''}` };
         // 1. Save Result in History
         await fetch(`${sqlBase}/History`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
+            credentials: 'include',
+            headers: authHeaders,
             body: JSON.stringify({
                 UserId: user.Id || user.id,
                 Type: modeLabel,
@@ -1673,6 +1796,8 @@ async function saveQuizResult() {
         // 2. Update Stats — send computed streak directly to backend for persistence
         const statsResponse = await fetch(`${sqlBase}/Auth/update-stats`, {
             method: 'PUT',
+            credentials: 'include',
+            headers: authHeaders,
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
@@ -1938,10 +2063,12 @@ window.submitQuizReport = async function (e) {
         }
 
         if (cfg && cfg.shouldTryNotifBackend) {
-            const headers = { 'Content-Type': 'application/json' };
-            if (token && token !== 'demo-jwt-token') headers['Authorization'] = `Bearer ${token}`;
+            const headers = cfg.buildAuthHeaders
+                ? cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user)
+                : { 'Content-Type': 'application/json' };
             await fetch(`${cfg.NOSQL_BASE}/support-tickets`, {
                 method: 'POST',
+                credentials: 'include',
                 headers,
                 body: JSON.stringify(payload)
             });

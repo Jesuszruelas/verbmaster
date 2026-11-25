@@ -13,10 +13,10 @@
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="../src/js/api-config.js?v=20261125j" charset="utf-8"></script>
+  <script src="../src/js/api-config.js?v=20261125r" charset="utf-8"></script>
 </head>
 <body>
-  <script>if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');</script>
+  <script src="../src/js/theme-init.js?v=20261125r" charset="utf-8"></script>
 
   <div class="nav-header-slim">
     <a href="../index.html" class="glass-pill" style="text-decoration:none; font-weight:500; display:flex; align-items:center; gap:8px;">
@@ -27,15 +27,15 @@
     <div style="display:flex; align-items:center; gap:8px;">
       <span id="clipsProgressCount" class="glass-pill clips-progress-pill" style="font-size:12.5px; font-weight:600;">0 / 81</span>
       <div class="header-notif-wrap" id="headerNotifWrap" style="display: none;">
-        <button type="button" id="notifBtn" onclick="toggleHeaderNotifDropdown(event)" class="glass-pill glass-pill-icon header-notif-btn"
+        <button type="button" id="notifBtn" class="glass-pill glass-pill-icon header-notif-btn"
           style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; border: none; cursor: pointer;" title="Notificaciones">
           <i class="fa-solid fa-bell"></i>
           <span id="headerNotifBadge" class="header-notif-badge" style="display: none;">0</span>
         </button>
-        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;" onclick="event.stopPropagation()">
+        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;">
           <div class="hnd-header">
             <span><i class="fa-solid fa-bell" style="color:#007AFF;"></i> Notificaciones</span>
-            <button type="button" class="hnd-mark-btn" onclick="markAllHeaderNotificationsRead()">Marcar leídas</button>
+            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn">Marcar leídas</button>
           </div>
           <div id="headerNotifList" class="hnd-list">
             <div style="padding: 24px; text-align: center; font-size: 13px; color: #718096;">Cargando...</div>
@@ -175,23 +175,8 @@
     </div>
   </div>
 
-  <script>
-    document.addEventListener('DOMContentLoaded', () => {
-      const btn = document.getElementById('darkModeToggle');
-      const applyTheme = (isDark) => {
-        document.body.classList.toggle('dark-mode', isDark);
-        const icon = btn?.querySelector('i');
-        if (icon) icon.className = isDark ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
-      };
-      applyTheme(localStorage.getItem('darkMode') === 'true');
-      btn?.addEventListener('click', () => {
-        const isDark = !document.body.classList.contains('dark-mode');
-        localStorage.setItem('darkMode', isDark);
-        applyTheme(isDark);
-      });
-    });
-  </script>
-  <script src="../src/js/clips.js?v=20261125h" charset="utf-8"></script>
-  <script src="../src/js/cat-assistant.js?v=20261125k" charset="utf-8"></script>
+  <script src="../src/js/pages-common.js?v=20261125r" charset="utf-8"></script>
+  <script src="../src/js/clips.js?v=20261125r" charset="utf-8"></script>
+  <script src="../src/js/cat-assistant.js?v=20261125r" charset="utf-8"></script>
 </body>
 </html>

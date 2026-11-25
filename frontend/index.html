@@ -8,27 +8,27 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Verb Master</title>
-  <link rel="stylesheet" href="src/css/main.css?v=20261125p">
-  <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261125p">
+  <link rel="stylesheet" href="src/css/main.css?v=20261125r">
+  <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261125r">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="assets/cat-mascot.svg">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="src/js/translations.js?v=20261125a" charset="utf-8"></script>
-  <script src="src/js/api-config.js?v=20261125j" charset="utf-8"></script>
+  <script src="src/js/translations.js?v=20261125r" charset="utf-8"></script>
+  <script src="src/js/api-config.js?v=20261125r" charset="utf-8"></script>
+  <script src="src/js/auth.js?v=20261125r" charset="utf-8"></script>
 </head>
 
 <body>
-  <script>
-    if (localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
-  </script>
+  <script src="src/js/theme-init.js?v=20261125r" charset="utf-8"></script>
   <div class="header"> <!-- la sección del titulo -->
     <div class="floating-shape shape-1"></div>
     <div class="floating-shape shape-2"></div>
 
     <div class="header-buttons"> <!-- seccion de botones -->
-      <a href="#" onclick="openDictionaryModal()" class="btn-header btn-quiz"><i class="fa-solid fa-book"></i> <span data-i18n="nav-dictionary">Dictionary</span></a>
-      <a href="#" onclick="handleQuizClick()" class="btn-header btn-quiz"><span>?</span> <span
+      <a href="#" id="openDictNavBtn" class="btn-header btn-quiz"><i class="fa-solid fa-book"></i> <span data-i18n="nav-dictionary">Dictionary</span></a>
+      <a href="#" id="openQuizNavBtn" class="btn-header btn-quiz"><span>?</span> <span
           data-i18n="nav-quizzes">Quizzes</span></a>
       <a href="pages/clips.html" class="btn-header btn-quiz" title="Ejercicios con fragmentos de video sin copyright"><i class="fa-solid fa-film"></i> <span>Clips</span></a>
     </div>
@@ -39,15 +39,15 @@
         <i class="fa-solid fa-moon"></i>
       </button>
       <div class="header-notif-wrap" id="headerNotifWrap" style="display: none;">
-        <button type="button" id="notifBtn" onclick="toggleHeaderNotifDropdown(event)" class="glass-pill glass-pill-icon header-notif-btn"
+        <button type="button" id="notifBtn" class="glass-pill glass-pill-icon header-notif-btn"
           style="color: white; border: none; cursor: pointer;" title="Notificaciones">
           <i class="fa-solid fa-bell"></i>
           <span id="headerNotifBadge" class="header-notif-badge" style="display: none;">0</span>
         </button>
-        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;" onclick="event.stopPropagation()">
+        <div id="headerNotifDropdown" class="header-notif-dropdown" style="display: none;">
           <div class="hnd-header">
             <span><i class="fa-solid fa-bell" style="color:#007AFF;"></i> Notificaciones</span>
-            <button type="button" class="hnd-mark-btn" onclick="markAllHeaderNotificationsRead()">Marcar leídas</button>
+            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn">Marcar leídas</button>
           </div>
           <div id="headerNotifList" class="hnd-list">
             <div style="padding: 24px; text-align: center; font-size: 13px; color: #718096;">Cargando...</div>
@@ -65,7 +65,7 @@
         style="color: white; text-decoration: none;">
         <i class="fa-solid fa-gear"></i>
       </a>
-      <div id="userStatus" class="glass-pill" style="color: white; font-weight: 500; cursor: pointer;" title="Iniciar sesión" onclick="if(!localStorage.getItem('verbmaster_user')) window.location.href='pages/login.html'" data-i18n="user-guest">
+      <div id="userStatus" class="glass-pill" style="color: white; font-weight: 500; cursor: pointer;" title="Iniciar sesión" data-i18n="user-guest">
         Invitado
       </div>
     </div>
@@ -130,7 +130,7 @@
       </div>
       <div class="filters-container">
         <div class="filter-group" id="tenseFilterGroup">
-          <button class="filter-main-btn active" id="tenseMainBtn" onclick="toggleFilterMenu('tense')">
+          <button class="filter-main-btn active" id="tenseMainBtn">
             <span id="tenseLabel" data-i18n="filter-past">Pasado</span> <i class="fa-solid fa-chevron-down"></i>
           </button>
           <div class="filter-dropdown" id="tenseDropdown">
@@ -143,7 +143,7 @@
         <div class="filter-separator"></div>
 
         <div class="filter-group" id="typeFilterGroup">
-          <button class="filter-main-btn active" id="typeMainBtn" onclick="toggleFilterMenu('type')">
+          <button class="filter-main-btn active" id="typeMainBtn">
             <span id="typeLabel" data-i18n="filter-regular">Regulares</span> <i class="fa-solid fa-chevron-down"></i>
           </button>
           <div class="filter-dropdown" id="typeDropdown">
@@ -156,7 +156,7 @@
         <div class="filter-separator"></div>
 
         <div class="filter-group" id="levelFilterGroup">
-          <button class="filter-main-btn active" id="levelMainBtn" onclick="toggleFilterMenu('level')">
+          <button class="filter-main-btn active" id="levelMainBtn">
             <span id="levelLabel" data-i18n="filter-all-levels">Todos los niveles</span> <i
               class="fa-solid fa-chevron-down"></i>
           </button>
@@ -180,147 +180,15 @@
     <div class="pagination" id="pagination"></div>
 
   </div>
-  <script>
-    function handleQuizClick() {
-      const user = localStorage.getItem('verbmaster_user');
-      if (user) {
-        window.location.href = 'pages/quizz.html';
-      } else {
-        window.location.href = 'pages/login.html';
-      }
-    }
-
-    // Logout Function
-    function logout() {
-      localStorage.removeItem('verbmaster_user');
-      window.location.reload();
-    }
-
-    // Display User Status
-    document.addEventListener('DOMContentLoaded', () => {
-      function getAuthUser() {
-        const userStr = localStorage.getItem('verbmaster_user');
-        if (!userStr) return null;
-        try { return JSON.parse(decodeURIComponent(atob(userStr))); } 
-        catch(e) { try { return JSON.parse(userStr); } catch(err) { return null; } }
-      }
-      
-      const user = getAuthUser();
-      const statusEl = document.getElementById('userStatus');
-
-      if (user) {
-        try {
-          // Map role to display name
-          let roleDisplay = 'Usuario';
-
-          // Name Resolution Logic (Same as profile.js)
-          let displayName = user.Name || user.name || user.username;
-          const displayEmail = user.Email || user.email;
-          if (!displayName || displayName.trim() === '') {
-            if (displayEmail && displayEmail.includes('@')) {
-              let namePart = displayEmail.split('@')[0];
-              displayName = namePart.charAt(0).toUpperCase() + namePart.slice(1);
-            }
-          }
-          if (!displayName) displayName = 'Usuario';
-
-          const cfgEsc = window.VERBMASTER_API && window.VERBMASTER_API.escapeHtml
-            ? window.VERBMASTER_API.escapeHtml
-            : (s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-          const cfgSanitizeAvatar = window.VERBMASTER_API && window.VERBMASTER_API.sanitizeAvatarUrl
-            ? window.VERBMASTER_API.sanitizeAvatarUrl
-            : (() => '');
-          const safeAvatarSrc = cfgSanitizeAvatar(user.ProfilePicture || user.profilePicture);
-          const avatarHtml = safeAvatarSrc
-            ? `<img src="${cfgEsc(safeAvatarSrc)}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover;">`
-            : `<i class="fa-solid fa-user-circle"></i>`;
-
-          const userRole = user.Role || user.role || 'User';
-          const ADMIN_EMAILS = ['jesus@gmail.com', 'jesus@verbmaster.com', 'admin@verbmaster.com'];
-          if (userRole === 'Admin' || (displayEmail && ADMIN_EMAILS.includes(displayEmail))) {
-            const adminBtn = document.getElementById('adminSimBtn');
-            if (adminBtn) adminBtn.style.display = 'flex';
-          }
-
-          const notifWrap = document.getElementById('headerNotifWrap');
-          const notifBtn = document.getElementById('notifBtn');
-          if (notifWrap && notifBtn) {
-            notifWrap.style.display = 'inline-flex';
-            const uid = user.Id || user.id;
-            const tok = user.Token || user.token || '';
-            const cfg = window.VERBMASTER_API;
-            const applyNotifItems = (items) => {
-              const list = Array.isArray(items) ? items : [];
-              if (typeof window.setHeaderNotifications === 'function') {
-                window.setHeaderNotifications(list);
-              } else {
-                window.__pendingHeaderNotifs = list;
-                const unread = list.filter(n => !(n.leida ?? n.IsRead ?? n.isRead)).length;
-                const badge = document.getElementById('headerNotifBadge');
-                if (badge) {
-                  badge.textContent = unread > 9 ? '9+' : unread;
-                  badge.style.display = unread > 0 ? 'flex' : 'none';
-                }
-              }
-            };
-            if (uid && cfg && cfg.shouldTryNotifBackend && tok && tok !== 'demo-jwt-token') {
-              fetch(`${cfg.NOSQL_NOTIF_BASE}/user/${uid}`, {
-                headers: { 'Authorization': `Bearer ${tok}` }
-              })
-                .then(r => r.ok ? r.json() : (cfg.shouldTryBackend ? fetch(`${cfg.SQL_BASE}/Notifications/user/${uid}`, { headers: { 'Authorization': `Bearer ${tok}` } }).then(r2 => r2.ok ? r2.json() : null) : null))
-                .then(items => applyNotifItems(items || cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS)))
-                .catch(() => applyNotifItems(cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS)));
-            } else if (uid && cfg) {
-              applyNotifItems(cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS));
-            }
-          }
-
-          statusEl.innerHTML = `
-            <a href="pages/profile.html" style="color: white; text-decoration: none; font-weight: 600; margin-right: 15px; display: flex; align-items: center; gap: 8px;">
-                ${avatarHtml} ${cfgEsc(displayName)}
-            </a>
-          `;
-          statusEl.removeAttribute('data-i18n');
-          statusEl.onclick = null;
-          statusEl.style.cursor = '';
-          statusEl.title = '';
-          statusEl.classList.add('glass-pill');
-          statusEl.style.background = ''; // Allow glass-pill to take over
-        } catch (e) {
-          console.error('Error parsing user data', e);
-          statusEl.textContent = 'Invitado';
-          statusEl.style.cursor = 'pointer';
-          statusEl.title = 'Iniciar sesión';
-          statusEl.onclick = () => { window.location.href = 'pages/login.html'; };
-        }
-      } else {
-        statusEl.textContent = 'Invitado';
-        statusEl.style.cursor = 'pointer';
-        statusEl.title = 'Iniciar sesión';
-        statusEl.onclick = () => { window.location.href = 'pages/login.html'; };
-      }
-    });
-  </script>
-  <script>
-    function openDictionaryModal() {
-      document.getElementById('dictionaryModal').style.display = 'flex';
-      setTimeout(() => document.getElementById('dictionaryModal').classList.add('show'), 10);
-      document.getElementById('dictInput').focus();
-    }
-
-    function closeDictionaryModal() {
-      document.getElementById('dictionaryModal').classList.remove('show');
-      setTimeout(() => document.getElementById('dictionaryModal').style.display = 'none', 300);
-    }
-  </script>
-  <script src="src/js/mai.js?v=20261125p" charset="utf-8"></script>
+  <script src="src/js/mai.js?v=20261125r" charset="utf-8"></script>
+  <script src="src/js/index-page.js?v=20261125r" charset="utf-8"></script>
 
   <!-- Dictionary Modal -->
   <div id="dictionaryModal" class="dict-modal-overlay" style="display: none;">
     <div class="dict-modal-content">
       <div class="dict-modal-header">
         <h2 style="margin: 0;">Dictionary API</h2>
-        <button onclick="closeDictionaryModal()" class="dict-close-btn">&times;</button>
+        <button type="button" id="closeDictModalBtn" class="dict-close-btn">&times;</button>
       </div>
       
       <form id="dictForm" style="display: flex; gap: 10px; margin-bottom: 20px;">
@@ -351,7 +219,7 @@
   </div>
 
   <!-- Verb Detail & Contextual Sentences Modal -->
-  <div id="verbDetailModal" class="dict-modal-overlay" style="display: none;" onclick="if(event.target === this) closeVerbDetailModal()">
+  <div id="verbDetailModal" class="dict-modal-overlay" style="display: none;">
     <div class="dict-modal-content verb-detail-modal-content">
       <div class="dict-modal-header" style="margin-bottom: 14px;">
         <div style="display:flex; align-items:center; gap:8px;">
@@ -359,7 +227,7 @@
             <i class="fa-solid fa-book-open"></i> Detalle del Verbo y Oraciones
           </span>
         </div>
-        <button onclick="closeVerbDetailModal()" class="dict-close-btn">&times;</button>
+        <button type="button" id="closeVerbDetailModalBtn" class="dict-close-btn">&times;</button>
       </div>
 
       <div id="verbDetailBody">
@@ -412,24 +280,7 @@
       </div>
     </div>
   </footer>
-  <script src="src/js/cat-assistant.js?v=20261125k" charset="utf-8"></script>
-  <script>
-    (function () {
-      const params = new URLSearchParams(window.location.search);
-      const q = params.get('q');
-      const openModal = params.get('open');
-      const input = document.getElementById('searchInput');
-      if (q && input) {
-        setTimeout(() => {
-          input.value = q;
-          input.dispatchEvent(new Event('input', { bubbles: true }));
-        }, 350);
-      }
-      if (openModal === 'dict' && typeof window.openDictionaryModal === 'function') {
-        setTimeout(() => window.openDictionaryModal(), 120);
-      }
-    })();
-  </script>
+  <script src="src/js/cat-assistant.js?v=20261125r" charset="utf-8"></script>
 </body>
 
 </html>

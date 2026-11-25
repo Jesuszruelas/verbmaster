@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 using VerbMaster.Context;
 using VerbMaster.Models;
 using VerbMaster.Services.Interfaces;
@@ -7,21 +8,30 @@ namespace VerbMaster.Services
 {
     public class VerbService : IVerbService
     {
+        private const string AllVerbsCacheKey = "vm_all_verbs_v1";
         private readonly WebAppContext _context;
+        private readonly IMemoryCache? _cache;
 
-        public VerbService(WebAppContext context)
+        public VerbService(WebAppContext context, IMemoryCache? cache = null)
         {
             _context = context;
+            _cache = cache;
         }
 
         public async Task<IEnumerable<Verb>> GetAllVerbsAsync()
         {
-            return await _context.verb.OrderBy(v => v.IdVerb).ToListAsync();
+            if (_cache != null && _cache.TryGetValue(AllVerbsCacheKey, out List<Verb>? cached) && cached != null)
+            {
+                return cached;
+            }
+            var list = await _context.verb.AsNoTracking().OrderBy(v => v.IdVerb).ToListAsync();
+            _cache?.Set(AllVerbsCacheKey, list, TimeSpan.FromMinutes(30));
+            return list;
         }
 
         public async Task<Verb?> GetVerbByIdAsync(int id)
         {
-            return await _context.verb.FindAsync(id);
+            return await _context.verb.AsNoTracking().FirstOrDefaultAsync(v => v.IdVerb == id);
         }
 
         public async Task<Verb> CreateVerbAsync(Verb verb)
@@ -42,6 +52,7 @@ namespace VerbMaster.Services
 
             await _context.verb.AddAsync(verb);
             await _context.SaveChangesAsync();
+            _cache?.Remove(AllVerbsCacheKey);
             return verb;
         }
 
@@ -68,6 +79,7 @@ namespace VerbMaster.Services
                 : verb.Color;
 
             await _context.SaveChangesAsync();
+            _cache?.Remove(AllVerbsCacheKey);
             return existing;
         }
 
@@ -78,25 +90,34 @@ namespace VerbMaster.Services
 
             _context.verb.Remove(existing);
             await _context.SaveChangesAsync();
+            _cache?.Remove(AllVerbsCacheKey);
             return true;
         }
     }
 
     public class SentenceService : ISentenceService
     {
+        private const string AllSentencesCacheKey = "vm_all_sentences_v1";
         private readonly WebAppContext _context;
+        private readonly IMemoryCache? _cache;
 
-        public SentenceService(WebAppContext context)
+        public SentenceService(WebAppContext context, IMemoryCache? cache = null)
         {
             _context = context;
+            _cache = cache;
         }
 
         public async Task<IEnumerable<object>> GetAllSentencesAsync()
         {
-            return await _context.VerbSentences
+            if (_cache != null && _cache.TryGetValue(AllSentencesCacheKey, out List<object>? cached) && cached != null)
+            {
+                return cached;
+            }
+            var list = await _context.VerbSentences
+                .AsNoTracking()
                 .Include(s => s.Verb)
                 .OrderByDescending(s => s.Id)
-                .Select(s => new
+                .Select(s => (object)new
                 {
                     s.Id,
                     s.VerbId,
@@ -107,16 +128,18 @@ namespace VerbMaster.Services
                     s.Translation
                 })
                 .ToListAsync();
+            _cache?.Set(AllSentencesCacheKey, list, TimeSpan.FromMinutes(30));
+            return list;
         }
 
         public async Task<IEnumerable<VerbSentence>> GetSentencesByVerbIdAsync(int verbId)
         {
-            return await _context.VerbSentences.Where(s => s.VerbId == verbId).ToListAsync();
+            return await _context.VerbSentences.AsNoTracking().Where(s => s.VerbId == verbId).ToListAsync();
         }
 
         public async Task<IEnumerable<VerbSentence>> GetRandomSentencesAsync(int count)
         {
-            var all = await _context.VerbSentences.ToListAsync();
+            var all = await _context.VerbSentences.AsNoTracking().ToListAsync();
             return all.OrderBy(_ => Random.Shared.Next()).Take(count);
         }
 
@@ -124,6 +147,7 @@ namespace VerbMaster.Services
         {
             await _context.VerbSentences.AddAsync(sentence);
             await _context.SaveChangesAsync();
+            _cache?.Remove(AllSentencesCacheKey);
             return sentence;
         }
 
@@ -138,6 +162,7 @@ namespace VerbMaster.Services
             existing.Translation = sentence.Translation;
 
             await _context.SaveChangesAsync();
+            _cache?.Remove(AllSentencesCacheKey);
             return existing;
         }
 
@@ -148,6 +173,7 @@ namespace VerbMaster.Services
 
             _context.VerbSentences.Remove(existing);
             await _context.SaveChangesAsync();
+            _cache?.Remove(AllSentencesCacheKey);
             return true;
         }
     }

@@ -6,6 +6,7 @@
 
     const PROD_SQL_BASE = 'https://verbmaster-api-production.up.railway.app/api';
     const PROD_NOTIF_BASE = 'https://verbmaster-notifications-production.up.railway.app/api/notifications';
+    const PROD_NOTIF_ORIGIN = 'https://verbmaster-notifications-production.up.railway.app';
 
     const rawSqlOverride = isLocalHost
         ? (localStorage.getItem('verbmaster_api_url') || '').trim().replace(/\/+$/, '')
@@ -18,11 +19,65 @@
     const customSqlBase = isSafeLocalOverride(rawSqlOverride) ? rawSqlOverride : '';
     const customNotifBase = isSafeLocalOverride(rawNotifOverride) ? rawNotifOverride : '';
 
-    const SQL_BASE = customSqlBase || (isLocalHost ? 'http://127.0.0.1:5000/api' : PROD_SQL_BASE);
-    const NOSQL_NOTIF_BASE = customNotifBase || (isLocalHost ? 'http://127.0.0.1:4000/api/notifications' : PROD_NOTIF_BASE);
+    // Vercel uses same-origin /api/* rewrites so HttpOnly cookies work cleanly across desktop & mobile Safari.
+    const usesSameOriginProxy =
+        (!customSqlBase && !customNotifBase && !isLocalHost && /\.vercel\.app$/i.test(window.location.hostname)) ||
+        (!customSqlBase && !customNotifBase && isLocalHost && window.location.port === '5000');
+
+    const COOKIE_AUTH_ENABLED = usesSameOriginProxy;
+    const SQL_BASE = customSqlBase || (usesSameOriginProxy ? '/api' : (isLocalHost ? 'http://127.0.0.1:5000/api' : PROD_SQL_BASE));
+    const NOSQL_NOTIF_BASE = customNotifBase || (usesSameOriginProxy ? '/api/notifications' : (isLocalHost ? 'http://127.0.0.1:4000/api/notifications' : PROD_NOTIF_BASE));
     const NOSQL_BASE = NOSQL_NOTIF_BASE.replace(/\/notifications\/?$/, '');
     const shouldTryBackend = true;
     const shouldTryNotifBackend = true;
+
+    // Attach credentials: 'include' for API calls and drop blank Bearer headers when using HttpOnly cookies.
+    if (typeof window.fetch === 'function' && !window.fetch.__vmWrapped) {
+        const nativeFetch = window.fetch.bind(window);
+        const wrappedFetch = function (input, init) {
+            const url = typeof input === 'string' ? input : (input && input.url) || '';
+            const isApiRequest =
+                url.startsWith('/api/') ||
+                url === '/api' ||
+                (SQL_BASE && url.startsWith(SQL_BASE)) ||
+                (NOSQL_BASE && url.startsWith(NOSQL_BASE)) ||
+                url.startsWith(PROD_SQL_BASE) ||
+                url.startsWith(PROD_NOTIF_ORIGIN);
+
+            if (!isApiRequest) {
+                return nativeFetch(input, init);
+            }
+
+            const nextInit = { ...(init || {}) };
+            if (!nextInit.credentials && COOKIE_AUTH_ENABLED) {
+                nextInit.credentials = 'include';
+            }
+            if (nextInit.headers) {
+                if (typeof Headers !== 'undefined' && nextInit.headers instanceof Headers) {
+                    const h = new Headers(nextInit.headers);
+                    const authVal = (h.get('Authorization') || '').trim();
+                    if (/^Bearer\s*$/i.test(authVal) || /^Bearer\s+demo-jwt-token$/i.test(authVal)) {
+                        h.delete('Authorization');
+                    }
+                    nextInit.headers = h;
+                } else if (typeof nextInit.headers === 'object') {
+                    const copyHeaders = { ...nextInit.headers };
+                    for (const k of Object.keys(copyHeaders)) {
+                        if (k.toLowerCase() === 'authorization') {
+                            const v = String(copyHeaders[k] || '').trim();
+                            if (/^Bearer\s*$/i.test(v) || /^Bearer\s+demo-jwt-token$/i.test(v)) {
+                                delete copyHeaders[k];
+                            }
+                        }
+                    }
+                    nextInit.headers = copyHeaders;
+                }
+            }
+            return nativeFetch(input, nextInit);
+        };
+        wrappedFetch.__vmWrapped = true;
+        window.fetch = wrappedFetch;
+    }
 
     function escapeHtml(str) {
         if (str == null) return '';
@@ -163,7 +218,16 @@
         const copy = { ...user };
         delete copy.Password;
         delete copy.password;
-        if (!copy.Token && !copy.token) {
+        const tok = copy.Token || copy.token || '';
+        if (COOKIE_AUTH_ENABLED) {
+            if (tok && tok !== 'demo-jwt-token') {
+                copy.AuthCookie = true;
+                delete copy.Token;
+                delete copy.token;
+            } else if (!copy.AuthCookie && !tok) {
+                copy.Token = 'demo-jwt-token';
+            }
+        } else if (!tok) {
             copy.Token = 'demo-jwt-token';
         }
         return copy;
@@ -176,11 +240,29 @@
         catch { try { return JSON.parse(userStr); } catch { return null; } }
     }
 
+    function isRealSessionUser(user) {
+        const u = user || getSessionUser();
+        if (!u || (!u.Id && !u.id)) return false;
+        const tok = u.Token || u.token || '';
+        if (tok === 'demo-jwt-token') return false;
+        if (tok) return true;
+        return Boolean(COOKIE_AUTH_ENABLED && u.AuthCookie);
+    }
+
+    function buildAuthHeaders(extra = {}, user = null) {
+        const headers = { ...extra };
+        const u = user || getSessionUser();
+        const tok = u ? (u.Token || u.token || '') : '';
+        if (tok && tok !== 'demo-jwt-token') {
+            headers['Authorization'] = `Bearer ${tok}`;
+        }
+        return headers;
+    }
+
     async function trackLearningEvent(tipo, modulo = 'catalogo', detalles = {}) {
         const user = getSessionUser();
         if (!user) return;
         const uid = user.Id || user.id;
-        const token = user.Token || user.token || '';
         const evt = {
             _id: `local-evt-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             usuarioId: uid,
@@ -198,14 +280,12 @@
             saveStoredList(key, list.slice(0, 150));
         } catch { }
 
-        if (shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        if (shouldTryNotifBackend && isRealSessionUser(user)) {
             try {
                 await fetch(`${NOSQL_BASE}/learning-events`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${token}`
-                    },
+                    credentials: 'include',
+                    headers: buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
                     body: JSON.stringify({ tipo, modulo, detalles, userName: evt.userName })
                 });
             } catch { }
@@ -282,16 +362,13 @@
 
     async function requestAiExplain(payload) {
         const user = getSessionUser();
-        const token = user ? (user.Token || user.token || '') : '';
-        if (!token || token === 'demo-jwt-token') {
+        if (!isRealSessionUser(user)) {
             throw new Error('Inicia sesión con tu cuenta real para consultar a Gemini IA.');
         }
         const res = await fetch(`${NOSQL_BASE}/ai/explain-quiz-error`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
+            credentials: 'include',
+            headers: buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
             body: JSON.stringify(payload)
         });
         const data = await res.json().catch(() => ({}));
@@ -303,6 +380,7 @@
 
     window.VERBMASTER_API = {
         isLocalHost,
+        COOKIE_AUTH_ENABLED,
         shouldTryBackend,
         shouldTryNotifBackend,
         SQL_BASE,
@@ -319,6 +397,9 @@
         saveStoredList,
         appendDemoAudit,
         sanitizeUserSession,
+        getSessionUser,
+        isRealSessionUser,
+        buildAuthHeaders,
         trackLearningEvent,
         requestAiExplain,
         fetchDictionaryEntry
@@ -362,15 +443,101 @@
                 showOfflineToast(true);
             }
         }
+
+        // Friendly PWA Install Prompt (beforeinstallprompt on Chromium + tip on iOS Safari)
+        (function setupInstallPrompt() {
+            const DISMISS_KEY = 'verbmaster_install_dismissed_at';
+            const DISMISS_MS = 7 * 24 * 60 * 60 * 1000;
+            const isStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches
+                || window.navigator.standalone === true;
+            if (isStandalone) return;
+
+            try {
+                const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
+                if (dismissedAt && (Date.now() - dismissedAt) < DISMISS_MS) return;
+            } catch { }
+
+            let deferredInstallEvent = null;
+
+            const dismissBanner = () => {
+                document.getElementById('vmInstallBanner')?.remove();
+                try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { }
+            };
+
+            const renderBanner = (mode) => {
+                if (!document.body || document.getElementById('vmInstallBanner')) return;
+                const banner = document.createElement('div');
+                banner.id = 'vmInstallBanner';
+                banner.className = 'vm-install-banner';
+                banner.setAttribute('role', 'dialog');
+                banner.setAttribute('aria-label', 'Instalar aplicación Verb Master');
+
+                const subText = mode === 'ios'
+                    ? 'Toca Compartir y luego "Añadir a inicio"'
+                    : 'Acceso directo y modo sin conexión';
+
+                banner.innerHTML = `
+                    <div class="vm-install-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
+                    <div class="vm-install-copy">
+                        <div class="vm-install-title">Instalar Verb Master</div>
+                        <div class="vm-install-sub">${subText}</div>
+                    </div>
+                    <div class="vm-install-actions">
+                        ${mode === 'prompt' ? '<button type="button" class="vm-install-btn" id="vmInstallActionBtn">Instalar</button>' : '<button type="button" class="vm-install-btn" id="vmInstallOkBtn">Entendido</button>'}
+                        <button type="button" class="vm-install-close" id="vmInstallCloseBtn" aria-label="Cerrar">&times;</button>
+                    </div>`;
+
+                document.body.appendChild(banner);
+                banner.querySelector('#vmInstallCloseBtn')?.addEventListener('click', dismissBanner);
+                banner.querySelector('#vmInstallOkBtn')?.addEventListener('click', dismissBanner);
+                banner.querySelector('#vmInstallActionBtn')?.addEventListener('click', async () => {
+                    if (!deferredInstallEvent) { dismissBanner(); return; }
+                    try {
+                        deferredInstallEvent.prompt();
+                        const choice = await deferredInstallEvent.userChoice;
+                        if (choice && choice.outcome === 'accepted') {
+                            banner.remove();
+                        } else {
+                            dismissBanner();
+                        }
+                    } catch {
+                        dismissBanner();
+                    }
+                    deferredInstallEvent = null;
+                });
+            };
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallEvent = e;
+                renderBanner('prompt');
+            });
+
+            window.addEventListener('appinstalled', () => {
+                document.getElementById('vmInstallBanner')?.remove();
+                deferredInstallEvent = null;
+            });
+
+            const ua = window.navigator.userAgent || '';
+            const isIos = /iPad|iPhone|iPod/.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+            const isSafari = /Safari/i.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/i.test(ua);
+            if (isIos && isSafari) {
+                const showIosTip = () => setTimeout(() => renderBanner('ios'), 2500);
+                if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showIosTip);
+                else showIosTip();
+            }
+        })();
     })();
 
-    // Performance: preconnect API origins & prefetch internal HTML pages on hover/touch
+    // Performance: preconnect API/media origins & prefetch internal HTML pages on hover/touch
     (function setupFastNavigation() {
         if (typeof document === 'undefined' || !document.head) return;
 
-        [SQL_BASE, NOSQL_BASE].forEach((baseUrl) => {
+        [SQL_BASE, NOSQL_BASE, 'https://archive.org'].forEach((baseUrl) => {
             try {
-                const origin = new URL(baseUrl).origin;
+                const resolved = baseUrl.startsWith('/') ? window.location.origin : baseUrl;
+                const origin = new URL(resolved).origin;
+                if (origin === window.location.origin) return;
                 if (!document.querySelector(`link[rel="preconnect"][href="${origin}"]`)) {
                     const pc = document.createElement('link');
                     pc.rel = 'preconnect';
@@ -460,6 +627,15 @@
             const renderList = () => {
                 const listEl = document.getElementById('headerNotifList');
                 if (!listEl) return;
+                if (!listEl.dataset.notifBound) {
+                    listEl.dataset.notifBound = '1';
+                    listEl.addEventListener('click', (e) => {
+                        const item = e.target.closest('[data-notif-id]');
+                        if (item && typeof window.markHeaderNotificationRead === 'function') {
+                            window.markHeaderNotificationRead(item.getAttribute('data-notif-id'));
+                        }
+                    });
+                }
                 if (!items.length) {
                     listEl.innerHTML = `
                         <div style="padding:26px 16px; text-align:center; color:#718096; font-size:13px;">
@@ -484,7 +660,7 @@
                         ? new Date(n.fechaCreacion).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })
                         : '';
                     return `
-                        <div class="hnd-item ${n.leida ? '' : 'unread'}" onclick="markHeaderNotificationRead('${escapeText(String(n.id))}')">
+                        <div class="hnd-item ${n.leida ? '' : 'unread'}" data-notif-id="${escapeText(String(n.id))}">
                             <div class="hnd-icon ${meta.cls}"><i class="fa-solid ${meta.icon}"></i></div>
                             <div class="hnd-body">
                                 <div class="hnd-title">
@@ -531,10 +707,11 @@
                         });
                         saveStoredList(`verbmaster_demo_notifs_${uid}`, stored);
                     } catch { }
-                    if (shouldTryNotifBackend && tok && tok !== 'demo-jwt-token' && !String(id).startsWith('demo-')) {
+                    if (shouldTryNotifBackend && isRealSessionUser(user) && !String(id).startsWith('demo-')) {
                         fetch(`${NOSQL_NOTIF_BASE}/${encodeURIComponent(id)}/read`, {
                             method: 'PUT',
-                            headers: { 'Authorization': `Bearer ${tok}` }
+                            credentials: 'include',
+                            headers: buildAuthHeaders({}, user)
                         }).catch(() => { });
                     }
                 };
@@ -550,10 +727,11 @@
                         stored.forEach((item) => { item.leida = true; });
                         saveStoredList(`verbmaster_demo_notifs_${uid}`, stored);
                     } catch { }
-                    if (shouldTryNotifBackend && tok && tok !== 'demo-jwt-token') {
+                    if (shouldTryNotifBackend && isRealSessionUser(user)) {
                         fetch(`${NOSQL_NOTIF_BASE}/user/${uid}/read-all`, {
                             method: 'PUT',
-                            headers: { 'Authorization': `Bearer ${tok}` }
+                            credentials: 'include',
+                            headers: buildAuthHeaders({}, user)
                         }).catch(() => { });
                     }
                 };
@@ -573,11 +751,12 @@
             const cached = getStoredList(`verbmaster_demo_notifs_${uid}`, DEMO_NOTIFICATIONS);
             window.setHeaderNotifications(cached);
 
-            if (uid && shouldTryNotifBackend && tok && tok !== 'demo-jwt-token') {
+            if (uid && shouldTryNotifBackend && isRealSessionUser(user)) {
                 fetch(`${NOSQL_NOTIF_BASE}/user/${uid}`, {
-                    headers: { 'Authorization': `Bearer ${tok}` }
+                    credentials: 'include',
+                    headers: buildAuthHeaders({}, user)
                 })
-                    .then((r) => (r.ok ? r.json() : (shouldTryBackend ? fetch(`${SQL_BASE}/Notifications/user/${uid}`, { headers: { 'Authorization': `Bearer ${tok}` } }).then((r2) => (r2.ok ? r2.json() : null)) : null)))
+                    .then((r) => (r.ok ? r.json() : (shouldTryBackend ? fetch(`${SQL_BASE}/Notifications/user/${uid}`, { credentials: 'include', headers: buildAuthHeaders({}, user) }).then((r2) => (r2.ok ? r2.json() : null)) : null)))
                     .then((remote) => {
                         if (Array.isArray(remote)) window.setHeaderNotifications(remote);
                     })

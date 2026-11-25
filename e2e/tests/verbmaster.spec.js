@@ -335,4 +335,182 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(fbText).not.toContain('✨');
     expect(fbText).not.toContain('❌');
   });
+
+  test('Strict CSP enforces zero inline violations across primary pages and modals', async ({ page }) => {
+    await stubBackendApis(page);
+    const loggedStudent = encodeUser({
+      Id: 42,
+      Name: 'Alumno CSP',
+      Email: 'csp@example.com',
+      Role: 'User',
+      Token: 'fake-token',
+    });
+
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        window.__cspViolations.push(`${ev.violatedDirective}:${ev.blockedURI}`);
+      });
+    }, loggedStudent);
+
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.goto('/index.html');
+    // Default type filter is "regulares" (1 regular verb in SAMPLE_VERBS: work)
+    await expect(page.locator('#verbsGrid .verb-card')).toHaveCount(1);
+
+    // Switch type filter to "todos" via strict-CSP event listeners
+    await page.locator('#typeMainBtn').click();
+    await expect(page.locator('#typeDropdown')).toHaveClass(/show/);
+    await page.locator('#typeDropdown [data-type="todos"]').click();
+    await expect(page.locator('#verbsGrid .verb-card')).toHaveCount(5);
+
+    // Exercise extracted index-page & mai handlers under strict CSP
+    await page.locator('#tenseMainBtn').click();
+    await expect(page.locator('#tenseDropdown')).toHaveClass(/show/);
+    if (await page.locator('#openDictNavBtn').isVisible()) {
+      await page.locator('#openDictNavBtn').click();
+    } else {
+      await page.locator('#vmTabDictBtn').click();
+    }
+    await expect(page.locator('#dictionaryModal')).toBeVisible();
+    await page.locator('#closeDictModalBtn').click();
+    await expect(page.locator('#dictionaryModal')).toBeHidden();
+    await page.locator('#verbsGrid .verb-card .verb-header').first().click();
+    await expect(page.locator('#verbDetailModal')).toBeVisible();
+    await page.locator('#closeVerbDetailModalBtn').click();
+
+    const indexViolations = await page.evaluate(() => window.__cspViolations || []);
+    expect(indexViolations).toEqual([]);
+
+    for (const p of ['/pages/clips.html', '/pages/quizz.html', '/pages/profile.html', '/pages/faq.html', '/pages/contacto.html']) {
+      await page.goto(p);
+      await page.waitForLoadState('domcontentloaded');
+      const v = await page.evaluate(() => window.__cspViolations || []);
+      expect(v).toEqual([]);
+    }
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Repasar mis errores quiz mode launches with weak verbs and reduces count when answered right', async ({ page }) => {
+    await stubBackendApis(page);
+    const loggedStudent = encodeUser({
+      Id: 42,
+      Name: 'Alumno Weak',
+      Email: 'weak@example.com',
+      Role: 'User',
+      Token: 'fake-token',
+    });
+
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+      localStorage.setItem('failedVerbs_42', JSON.stringify({ '2': 2 }));
+      localStorage.removeItem('verbmaster_quiz_state_repasar');
+    }, loggedStudent);
+
+    await page.goto('/pages/quizz.html');
+    await expect(page.locator('#weakVerbsCountBadge')).toContainText('1 pendiente');
+
+    await page.goto('/pages/quizz.html?mode=repasar');
+    await expect(page.locator('#quizInterface')).toBeVisible();
+    await expect(page.locator('#questionContainer')).toContainText('go');
+
+    // Fill correct conjugate based on the target tense (last <strong> in .q-prompt)
+    const targetLabel = (await page.locator('#questionContainer .q-prompt strong').last().textContent()) || '';
+    let ans = 'went';
+    if (targetLabel.includes('Presente')) ans = 'go';
+    else if (targetLabel.includes('Participio')) ans = 'gone';
+    else if (targetLabel.includes('Futuro')) ans = 'will go';
+
+    await page.locator('#answerInput').fill(ans);
+    await page.locator('#checkBtn').click();
+
+    await expect.poll(async () => {
+      return await page.evaluate(() => {
+        const f = JSON.parse(localStorage.getItem('failedVerbs_42') || '{}');
+        return f['2'] || 0;
+      });
+    }).toBe(1);
+  });
+
+  test('Clips page merges cloud progress on load and PUTs updates on completion', async ({ page }) => {
+    const loggedStudent = encodeUser({
+      Id: 42,
+      Name: 'Alumno Clips',
+      Email: 'clips@example.com',
+      Role: 'User',
+      Token: 'real-looking-token',
+    });
+
+    let putPayload = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/clips-progress/user/42')) {
+        if (req.method() === 'PUT') {
+          putPayload = JSON.parse(req.postData() || '{}');
+          return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(putPayload) });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ usuarioId: 42, completedIds: ['ww-1941-pantry-run'] }),
+        });
+      }
+      if (url.includes('/api/learning-events')) {
+        return route.fulfill({ status: 201, contentType: 'application/json', body: '{"ok":true}' });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+      localStorage.removeItem('verbmaster_clips_done_v1');
+    }, loggedStudent);
+
+    await page.goto('/pages/clips.html');
+    await expect(page.locator('#clipsProgressCount')).toHaveText('1 / 81');
+
+    // Select second clip and complete it with its targetVerb via hint + check or quick choice
+    const secondItem = page.locator('#clipPlaylist .clip-list-item').nth(1);
+    await secondItem.click();
+    const targetVerb = await page.evaluate(() => {
+      const hintBtn = document.getElementById('clipHintBtn');
+      return document.querySelector('.clip-choice-pill')?.getAttribute('data-clip-opt') || '';
+    });
+    expect(targetVerb.length).toBeGreaterThan(0);
+
+    // Solve all choices until we hit the right one (max 4 quick clicks)
+    const pills = page.locator('#clipQuickChoices .clip-choice-pill');
+    const count = await pills.count();
+    for (let i = 0; i < count; i++) {
+      await pills.nth(i).click();
+      const cls = await page.locator('#clipExerciseFeedback').getAttribute('class');
+      if (cls && cls.includes('clip-feedback-ok')) break;
+    }
+
+    await expect(page.locator('#clipsProgressCount')).toHaveText('2 / 81');
+    await expect.poll(() => (putPayload && Array.isArray(putPayload.completedIds) ? putPayload.completedIds.length : 0)).toBe(2);
+  });
+
+  test('Friendly PWA install prompt renders on beforeinstallprompt and persists dismissal', async ({ page }) => {
+    await stubBackendApis(page);
+    await page.addInitScript(() => localStorage.removeItem('verbmaster_install_dismissed_at'));
+    await page.goto('/index.html');
+
+    await page.evaluate(() => {
+      const ev = new Event('beforeinstallprompt', { cancelable: true });
+      ev.prompt = async () => {};
+      ev.userChoice = Promise.resolve({ outcome: 'dismissed' });
+      window.dispatchEvent(ev);
+    });
+
+    await expect(page.locator('#vmInstallBanner')).toBeVisible();
+    await page.locator('#vmInstallCloseBtn').click();
+    await expect(page.locator('#vmInstallBanner')).toHaveCount(0);
+    const dismissedAt = await page.evaluate(() => localStorage.getItem('verbmaster_install_dismissed_at'));
+    expect(Number(dismissedAt)).toBeGreaterThan(0);
+  });
 });

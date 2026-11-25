@@ -34,10 +34,11 @@ async function loadUserLearnedVerbs() {
     if (!uid) return;
 
     const cfg = window.VERBMASTER_API;
-    if (cfg && cfg.shouldTryBackend && token && token !== 'demo-jwt-token') {
+    if (cfg && cfg.shouldTryBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         try {
             const res = await fetch(`${cfg.SQL_BASE}/UserVerbs/user/${uid}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({}, user)
             });
             if (res.ok) {
                 const list = await res.json();
@@ -182,7 +183,7 @@ function renderVerbs() {
 
     // Render Grid
     grid.innerHTML = paginatedVerbs.map((verb, index) => `
-                <div class="verb-card animate-in delay-${(index % 5) + 1}" onclick="openVerbDetail(${Number(verb.id) || 0})">
+                <div class="verb-card animate-in delay-${(index % 5) + 1}" data-verb-id="${Number(verb.id) || 0}">
                     <div class="verb-header">
                         <div class="verb-icon" style="background: ${escapeHtml(verb.color)}">
                             ${escapeHtml((verb.verb || '?')[0].toUpperCase())}
@@ -206,28 +207,28 @@ function renderVerbs() {
                             <div class="form-label">${t('form-present')}</div>
                             <div class="form-value">
                                 ${escapeHtml(verb.present)}
-                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${escapeHtml(verb.present)}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.present)}" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                         <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
                             <div class="form-label">${t('form-past')}</div>
                             <div class="form-value">
                                 ${escapeHtml(verb.past)}
-                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${escapeHtml(verb.past)}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.past)}" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                         <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
                             <div class="form-label">${t('form-participle')}</div>
                             <div class="form-value past-participle">
                                 ${escapeHtml(verb.participle)}
-                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${escapeHtml(verb.participle)}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.participle)}" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                         <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'futuro' ? '' : 'hidden-tense'}" style="${tenseFilter === 'pasado' ? 'display:none' : ''}">
                             <div class="form-label">${t('form-future')}</div>
                             <div class="form-value">
                                 ${escapeHtml(verb.future)}
-                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${escapeHtml(verb.future)}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.future)}" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                     </div>
@@ -237,6 +238,22 @@ function renderVerbs() {
                     </div>
                 </div>
             `).join('');
+
+    if (!grid.dataset.verbGridDelegated) {
+        grid.dataset.verbGridDelegated = '1';
+        grid.addEventListener('click', (e) => {
+            const audioBtn = e.target.closest('.audio-btn[data-audio-text]');
+            if (audioBtn) {
+                e.stopPropagation();
+                playAudio(audioBtn.getAttribute('data-audio-text') || '');
+                return;
+            }
+            const card = e.target.closest('.verb-card[data-verb-id]');
+            if (card) {
+                openVerbDetail(Number(card.getAttribute('data-verb-id')) || 0);
+            }
+        });
+    }
 
     renderPagination(totalPages);
 }
@@ -266,22 +283,30 @@ function renderPagination(totalPages) {
     let buttons = '';
 
     // Previous Button
-    buttons += `<button class="pagination-btn" onclick="changePage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>${t('page-prev')}</button>`;
+    buttons += `<button type="button" class="pagination-btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>${t('page-prev')}</button>`;
 
     // Page Numbers
     for (let i = 1; i <= totalPages; i++) {
         // Show limited range of pages to avoid overcrowding
         if (i === 1 || i === totalPages || (i >= currentPage - 2 && i <= currentPage + 2)) {
-            buttons += `<button class="pagination-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i}</button>`;
+            buttons += `<button type="button" class="pagination-btn ${i === currentPage ? 'active' : ''}" data-page="${i}">${i}</button>`;
         } else if (i === currentPage - 3 || i === currentPage + 3) {
             buttons += `<span style="padding: 10px;">...</span>`;
         }
     }
 
     // Next Button
-    buttons += `<button class="pagination-btn" onclick="changePage(${currentPage + 1})" ${currentPage === totalPages ? 'disabled' : ''}>${t('page-next')}</button>`;
+    buttons += `<button type="button" class="pagination-btn" data-page="${currentPage + 1}" ${currentPage === totalPages ? 'disabled' : ''}>${t('page-next')}</button>`;
 
     paginationContainer.innerHTML = buttons;
+    if (!paginationContainer.dataset.pageDelegated) {
+        paginationContainer.dataset.pageDelegated = '1';
+        paginationContainer.addEventListener('click', (e) => {
+            const btn = e.target.closest('.pagination-btn[data-page]');
+            if (!btn || btn.disabled) return;
+            changePage(Number(btn.getAttribute('data-page')));
+        });
+    }
 }
 
 function changePage(newPage) {
@@ -648,28 +673,28 @@ async function openVerbDetail(verbId) {
                     <div class="verb-detail-form-label">${t('form-present')}</div>
                     <div class="verb-detail-form-val">${escapeHtml(verb.present)}</div>
                 </div>
-                <button class="audio-btn" onclick="playAudio('${escapeHtml(verb.present)}')" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.present)}" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
             </div>
             <div class="verb-detail-form-box">
                 <div>
                     <div class="verb-detail-form-label">${t('form-past')}</div>
                     <div class="verb-detail-form-val">${escapeHtml(verb.past)}</div>
                 </div>
-                <button class="audio-btn" onclick="playAudio('${escapeHtml(verb.past)}')" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.past)}" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
             </div>
             <div class="verb-detail-form-box">
                 <div>
                     <div class="verb-detail-form-label">${t('form-participle')}</div>
                     <div class="verb-detail-form-val">${escapeHtml(verb.participle)}</div>
                 </div>
-                <button class="audio-btn" onclick="playAudio('${escapeHtml(verb.participle)}')" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.participle)}" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
             </div>
             <div class="verb-detail-form-box">
                 <div>
                     <div class="verb-detail-form-label">${t('form-future')}</div>
                     <div class="verb-detail-form-val">${escapeHtml(verb.future)}</div>
                 </div>
-                <button class="audio-btn" onclick="playAudio('${escapeHtml(verb.future)}')" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.future)}" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
             </div>
         </div>
 
@@ -685,13 +710,13 @@ async function openVerbDetail(verbId) {
 
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:14px; padding-top:12px; border-top:1px solid rgba(128,128,128,0.16);">
             <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                <button type="button" onclick="toggleVerbQuickNoteBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
+                <button type="button" data-modal-action="toggle-note" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
                     <i class="fa-solid fa-note-sticky" style="color:#AF52DE;"></i> Mi Nota / Mazo
                 </button>
-                <button type="button" onclick="loadVerbAiCoach(${verb.id})" class="ai-action-pill">
+                <button type="button" data-modal-action="ai-coach" data-verb-id="${verb.id}" class="ai-action-pill">
                     Tips IA
                 </button>
-                <button type="button" onclick="toggleVerbReportBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
+                <button type="button" data-modal-action="toggle-report" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
                     <i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar error
                 </button>
             </div>
@@ -708,7 +733,7 @@ async function openVerbDetail(verbId) {
             <textarea id="quickNoteContent" class="form-input" rows="2" placeholder="Escribe un truco o nota para recordar '${escapeHtml(verb.verb)}'..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; resize:vertical;"></textarea>
             <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; gap:8px; flex-wrap:wrap;">
                 <span id="quickNoteStatus" style="font-size:12px; color:#718096;"></span>
-                <button type="button" onclick="saveVerbQuickNote(${verb.id}, '${escapeHtml(verb.verb)}')" class="btn-primary-ios" style="padding:6px 14px; font-size:12.5px;">
+                <button type="button" data-modal-action="save-note" data-verb-id="${verb.id}" data-verb-name="${escapeHtml(verb.verb)}" class="btn-primary-ios" style="padding:6px 14px; font-size:12.5px;">
                     <i class="fa-solid fa-bookmark"></i> Guardar nota
                 </button>
             </div>
@@ -718,23 +743,47 @@ async function openVerbDetail(verbId) {
             <input type="text" id="verbReportMsg" class="form-input" placeholder="Describe el error en este verbo o traducción..." style="padding:8px 10px; font-size:13px; width:100%; box-sizing:border-box; margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
                 <span id="verbReportStatus" style="font-size:12px;"></span>
-                <button type="button" onclick="submitVerbReport(${verb.id}, '${escapeHtml(verb.verb)}')" class="btn-primary-ios" style="padding:6px 12px; font-size:12px; background:#f59e0b;">Enviar reporte</button>
+                <button type="button" data-modal-action="send-report" data-verb-id="${verb.id}" data-verb-name="${escapeHtml(verb.verb)}" class="btn-primary-ios" style="padding:6px 12px; font-size:12px; background:#f59e0b;">Enviar reporte</button>
             </div>
         </div>
 
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:18px;">
-            <button id="verbLearnedBtn" type="button" onclick="toggleVerbLearned(${verb.id})" class="btn-learned-toggle ${learnedVerbIds.has(verb.id) ? 'is-learned' : ''}">
+            <button id="verbLearnedBtn" type="button" data-modal-action="toggle-learned" data-verb-id="${verb.id}" class="btn-learned-toggle ${learnedVerbIds.has(verb.id) ? 'is-learned' : ''}">
                 <i class="fa-solid ${learnedVerbIds.has(verb.id) ? 'fa-circle-check' : 'fa-bookmark'}"></i>
                 <span>${learnedVerbIds.has(verb.id) ? 'Verbo aprendido' : 'Marcar como aprendido'}</span>
             </button>
             <div style="display:flex; gap:10px;">
-                <button onclick="closeVerbDetailModal()" class="btn-secondary-ios">Cerrar</button>
-                <button onclick="handleQuizClick()" class="btn-primary-ios">
+                <button type="button" data-modal-action="close-modal" class="btn-secondary-ios">Cerrar</button>
+                <button type="button" data-modal-action="go-quiz" class="btn-primary-ios">
                     <i class="fa-solid fa-bolt"></i> Practicar en Quiz
                 </button>
             </div>
         </div>
     `;
+
+    if (!body.dataset.detailModalDelegated) {
+        body.dataset.detailModalDelegated = '1';
+        body.addEventListener('click', (e) => {
+            const audioBtn = e.target.closest('.audio-btn[data-audio-text]');
+            if (audioBtn) {
+                playAudio(audioBtn.getAttribute('data-audio-text') || '');
+                return;
+            }
+            const btn = e.target.closest('[data-modal-action]');
+            if (!btn) return;
+            const action = btn.getAttribute('data-modal-action');
+            const vid = Number(btn.getAttribute('data-verb-id') || 0);
+            const vname = btn.getAttribute('data-verb-name') || '';
+            if (action === 'toggle-note') window.toggleVerbQuickNoteBox();
+            else if (action === 'ai-coach') window.loadVerbAiCoach(vid);
+            else if (action === 'toggle-report') window.toggleVerbReportBox();
+            else if (action === 'save-note') window.saveVerbQuickNote(vid, vname);
+            else if (action === 'send-report') window.submitVerbReport(vid, vname);
+            else if (action === 'toggle-learned') toggleVerbLearned(vid);
+            else if (action === 'close-modal') closeVerbDetailModal();
+            else if (action === 'go-quiz' && typeof window.handleQuizClick === 'function') window.handleQuizClick();
+        });
+    }
 
     modal.style.display = 'flex';
     setTimeout(() => modal.classList.add('show'), 10);
@@ -806,7 +855,7 @@ async function openVerbDetail(verbId) {
                         <div class="sentence-en">${highlightedHtml}</div>
                         <div class="sentence-es">${escapeHtml(trans)}</div>
                     </div>
-                    <button class="audio-btn" onclick="playAudio('${escapeHtml(fullSentence)}')" title="Escuchar oración">
+                    <button type="button" class="audio-btn" data-audio-text="${escapeHtml(fullSentence)}" title="Escuchar oración">
                         <i class="fa-solid fa-volume-high"></i>
                     </button>
                 </div>
@@ -867,13 +916,11 @@ async function toggleVerbLearned(verbId) {
     };
 
     try {
-        if (cfg && cfg.shouldTryBackend && token && token !== 'demo-jwt-token') {
+        if (cfg && cfg.shouldTryBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
             const res = await fetch(`${sqlBase}/UserVerbs`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
                 body: JSON.stringify({
                     UserId: uid,
                     VerbId: verbId,
@@ -945,13 +992,11 @@ window.saveVerbQuickNote = async function (verbId, verbName) {
             cfg.saveStoredList(notesKey, notes);
         }
 
-        if (cfg && cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+        if (cfg && cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
             await fetch(`${cfg.NOSQL_BASE}/study-notes`, {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
                 body: JSON.stringify(payload)
             });
         }
@@ -1009,11 +1054,10 @@ window.loadVerbAiCoach = async function (verbId) {
 
     const verb = verbs.find(v => v.id === verbId);
     const user = getMaiAuthUser();
-    const token = user ? (user.Token || user.token || '') : '';
     const cfg = window.VERBMASTER_API;
 
     box.style.display = 'block';
-    if (!token || token === 'demo-jwt-token') {
+    if (!cfg || !cfg.isRealSessionUser || !cfg.isRealSessionUser(user)) {
         box.innerHTML = `<span style="color:#d97706;">Inicia sesión con tu cuenta para consultar a Gemini IA.</span>`;
         return;
     }
@@ -1022,10 +1066,8 @@ window.loadVerbAiCoach = async function (verbId) {
     try {
         const res = await fetch(`${cfg.NOSQL_BASE}/ai/verb-coach`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
             body: JSON.stringify({
                 verbName: verb.verb,
                 present: verb.present,
@@ -1112,7 +1154,7 @@ function renderHeaderNotifications() {
             ? new Date(n.fechaCreacion).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })
             : '';
         return `
-            <div class="hnd-item ${n.leida ? '' : 'unread'}" onclick="markHeaderNotificationRead('${escapeHtml(String(n.id))}')">
+            <div class="hnd-item ${n.leida ? '' : 'unread'}" data-notif-id="${escapeHtml(String(n.id))}">
                 <div class="hnd-icon ${meta.cls}"><i class="fa-solid ${meta.icon}"></i></div>
                 <div class="hnd-body">
                     <div class="hnd-title">
@@ -1125,6 +1167,15 @@ function renderHeaderNotifications() {
             </div>
         `;
     }).join('');
+    if (!listEl.dataset.notifDelegated) {
+        listEl.dataset.notifDelegated = '1';
+        listEl.addEventListener('click', (e) => {
+            const item = e.target.closest('[data-notif-id]');
+            if (item && typeof window.markHeaderNotificationRead === 'function') {
+                window.markHeaderNotificationRead(item.getAttribute('data-notif-id'));
+            }
+        });
+    }
 }
 
 window.setHeaderNotifications = function (items) {
@@ -1168,10 +1219,11 @@ window.markHeaderNotificationRead = async function (id) {
         cfg.saveStoredList(`verbmaster_demo_notifs_${uid}`, stored);
     } catch { }
 
-    if (cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token' && !String(id).startsWith('demo-')) {
+    if (cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user) && !String(id).startsWith('demo-')) {
         fetch(`${cfg.NOSQL_NOTIF_BASE}/${encodeURIComponent(id)}/read`, {
             method: 'PUT',
-            headers: { 'Authorization': `Bearer ${token}` }
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({}, user)
         }).catch(() => {});
     }
 };
@@ -1185,7 +1237,6 @@ window.markAllHeaderNotificationsRead = async function () {
     const cfg = window.VERBMASTER_API;
     if (!user || !cfg) return;
     const uid = user.Id || user.id;
-    const token = user.Token || user.token || '';
 
     try {
         const stored = cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS);
@@ -1193,10 +1244,11 @@ window.markAllHeaderNotificationsRead = async function () {
         cfg.saveStoredList(`verbmaster_demo_notifs_${uid}`, stored);
     } catch { }
 
-    if (cfg.shouldTryNotifBackend && token && token !== 'demo-jwt-token') {
+    if (cfg.shouldTryNotifBackend && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
         fetch(`${cfg.NOSQL_NOTIF_BASE}/user/${uid}/read-all`, {
             method: 'PUT',
-            headers: { 'Authorization': `Bearer ${token}` }
+            credentials: 'include',
+            headers: cfg.buildAuthHeaders({}, user)
         }).catch(() => {});
     }
 };
@@ -1249,10 +1301,12 @@ window.submitVerbReport = async function (verbId, verbName) {
         }
 
         if (cfg && cfg.shouldTryNotifBackend) {
-            const headers = { 'Content-Type': 'application/json' };
-            if (token && token !== 'demo-jwt-token') headers['Authorization'] = `Bearer ${token}`;
+            const headers = cfg.buildAuthHeaders
+                ? cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user)
+                : { 'Content-Type': 'application/json' };
             await fetch(`${cfg.NOSQL_BASE}/support-tickets`, {
                 method: 'POST',
+                credentials: 'include',
                 headers,
                 body: JSON.stringify(payload)
             });

@@ -24,9 +24,8 @@ body.dark-mode .profile-container {
     box-shadow: 0 15px 40px rgba(0, 0, 0, 0.5) !important;
 }
 
-/* Secondary Backgrounds (Cards, Modals) */
+/* Secondary Backgrounds (Cards, Modals) - keep blur off scrolling card grids */
 body.dark-mode .card,
-body.dark-mode .verb-card,
 body.dark-mode .chart-card,
 body.dark-mode .activity-list,
 body.dark-mode .table-container,
@@ -38,6 +37,15 @@ body.dark-mode .quiz-container {
     border: 1px solid #2C2C2E !important;
     box-shadow: none !important;
     backdrop-filter: blur(20px);
+}
+
+body.dark-mode .verb-card {
+    background-color: #1C1C1E !important;
+    color: #FFFFFF !important;
+    border: 1px solid #2C2C2E !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 
 body.dark-mode .stat-card {

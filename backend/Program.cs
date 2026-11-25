@@ -13,9 +13,11 @@ using VerbMaster.Services.Interfaces;
 using VerbMaster.Middleware;
 using VerbMaster.HealthChecks;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.ResponseCompression;
 using HealthChecks.UI.Client;
 using Microsoft.Extensions.FileProviders;
 using Npgsql;
+using System.IO.Compression;
 
 namespace VerbMaster
 {
@@ -71,7 +73,23 @@ namespace VerbMaster
 
             var connectionString = ResolvePostgresConnectionString(builder.Configuration);
 
-            // Controllers & JSON serialization
+            // Controllers, Caching, Compression & JSON serialization
+            builder.Services.AddMemoryCache();
+            builder.Services.AddResponseCompression(options =>
+            {
+                options.EnableForHttps = true;
+                options.Providers.Add<BrotliCompressionProvider>();
+                options.Providers.Add<GzipCompressionProvider>();
+                options.MimeTypes = ResponseCompressionDefaults.MimeTypes.Concat(new[]
+                {
+                    "application/json",
+                    "application/manifest+json",
+                    "image/svg+xml"
+                });
+            });
+            builder.Services.Configure<BrotliCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+            builder.Services.Configure<GzipCompressionProviderOptions>(o => o.Level = CompressionLevel.Fastest);
+
             builder.Services.AddControllers()
                 .AddJsonOptions(options =>
                 {
@@ -126,7 +144,8 @@ namespace VerbMaster
                             (origin.StartsWith("https://verbmaster-1-", StringComparison.OrdinalIgnoreCase) &&
                              origin.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase)))
                         .AllowAnyMethod()
-                        .AllowAnyHeader();
+                        .AllowAnyHeader()
+                        .AllowCredentials();
                 });
             });
 
@@ -175,6 +194,18 @@ namespace VerbMaster
                         ValidAudience = JwtConfigHelper.ResolveAudience(builder.Configuration),
                         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey))
                     };
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnMessageReceived = context =>
+                        {
+                            if (string.IsNullOrEmpty(context.Token) &&
+                                context.Request.Cookies.TryGetValue("vm_jwt", out var cookieToken))
+                            {
+                                context.Token = cookieToken;
+                            }
+                            return Task.CompletedTask;
+                        }
+                    };
                 });
 
             // PostgreSQL DbContext (Npgsql)
@@ -203,7 +234,8 @@ namespace VerbMaster
                 context.Response.Headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)";
                 context.Response.Headers["Content-Security-Policy"] =
                     "default-src 'self'; " +
-                    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
+                    "script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
+                    "script-src-attr 'none'; " +
                     "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
                     "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; " +
                     "img-src 'self' data: blob: https:; " +
@@ -213,6 +245,7 @@ namespace VerbMaster
                 await next();
             });
 
+            app.UseResponseCompression();
             app.UseRateLimiter();
             app.UseCors("AllowStrict");
             app.UseAuthentication();

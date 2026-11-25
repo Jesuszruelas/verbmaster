@@ -1,4 +1,25 @@
 {
+  "rewrites": [
+    { "source": "/api/notifications", "destination": "https://verbmaster-notifications-production.up.railway.app/api/notifications" },
+    { "source": "/api/notifications/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/notifications/:path*" },
+    { "source": "/api/quiz-attempts", "destination": "https://verbmaster-notifications-production.up.railway.app/api/quiz-attempts" },
+    { "source": "/api/quiz-attempts/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/quiz-attempts/:path*" },
+    { "source": "/api/study-notes", "destination": "https://verbmaster-notifications-production.up.railway.app/api/study-notes" },
+    { "source": "/api/study-notes/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/study-notes/:path*" },
+    { "source": "/api/dictionary", "destination": "https://verbmaster-notifications-production.up.railway.app/api/dictionary" },
+    { "source": "/api/dictionary/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/dictionary/:path*" },
+    { "source": "/api/learning-events", "destination": "https://verbmaster-notifications-production.up.railway.app/api/learning-events" },
+    { "source": "/api/learning-events/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/learning-events/:path*" },
+    { "source": "/api/support-tickets", "destination": "https://verbmaster-notifications-production.up.railway.app/api/support-tickets" },
+    { "source": "/api/support-tickets/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/support-tickets/:path*" },
+    { "source": "/api/nosql", "destination": "https://verbmaster-notifications-production.up.railway.app/api/nosql" },
+    { "source": "/api/nosql/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/nosql/:path*" },
+    { "source": "/api/ai", "destination": "https://verbmaster-notifications-production.up.railway.app/api/ai" },
+    { "source": "/api/ai/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/ai/:path*" },
+    { "source": "/api/clips-progress", "destination": "https://verbmaster-notifications-production.up.railway.app/api/clips-progress" },
+    { "source": "/api/clips-progress/:path*", "destination": "https://verbmaster-notifications-production.up.railway.app/api/clips-progress/:path*" },
+    { "source": "/api/:path*", "destination": "https://verbmaster-api-production.up.railway.app/api/:path*" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
@@ -9,8 +30,20 @@
         { "key": "Permissions-Policy", "value": "camera=(), geolocation=(), microphone=(self)" },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://verbmaster-api-production.up.railway.app https://verbmaster-notifications-production.up.railway.app https://api.dictionaryapi.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; connect-src 'self' https://verbmaster-api-production.up.railway.app https://verbmaster-notifications-production.up.railway.app https://api.dictionaryapi.dev; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         }
+      ]
+    },
+    {
+      "source": "/src/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=2592000" }
       ]
     },
     {

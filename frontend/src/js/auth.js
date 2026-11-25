@@ -1,4 +1,5 @@
-const API_URL = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
+(function () {
+const AUTH_AUTH_API_URL = ((window.VERBMASTER_API && window.VERBMASTER_API.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
 
 function persistUserSession(user) {
     const cleanUser = window.VERBMASTER_API
@@ -57,8 +58,9 @@ const auth = {
         const cfg = window.VERBMASTER_API;
         if (!cfg || cfg.shouldTryBackend) {
             try {
-                const response = await fetch(`${API_URL}/login`, {
+                const response = await fetch(`${AUTH_API_URL}/login`, {
                     method: 'POST',
+                    credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email, password })
                 });
@@ -89,8 +91,9 @@ const auth = {
                 const bodyData = { name, email, password };
                 if (schoolRole) bodyData.schoolRole = schoolRole;
 
-                const response = await fetch(`${API_URL}/register`, {
+                const response = await fetch(`${AUTH_API_URL}/register`, {
                     method: 'POST',
+                    credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(bodyData)
                 });
@@ -114,8 +117,21 @@ const auth = {
         return demoRegister(name, email, password, schoolRole);
     },
 
-    logout() {
+    async logout() {
         localStorage.removeItem('verbmaster_user');
+        const cfg = window.VERBMASTER_API;
+        if (!cfg || cfg.shouldTryBackend) {
+            try {
+                await Promise.race([
+                    fetch(`${AUTH_API_URL}/logout`, {
+                        method: 'POST',
+                        credentials: 'include',
+                        keepalive: true
+                    }).catch(() => { }),
+                    new Promise((resolve) => setTimeout(resolve, 250))
+                ]);
+            } catch { }
+        }
         window.location.href = 'login.html';
     },
 
@@ -143,3 +159,4 @@ const auth = {
 };
 
 window.auth = auth;
+})();

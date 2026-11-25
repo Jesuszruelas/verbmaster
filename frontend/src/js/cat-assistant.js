@@ -193,13 +193,20 @@
     }
 
     const user = getAuthUser();
-    const token = user?.Token || user?.token || '';
-    if (!user || !token || token === 'demo-jwt-token') return;
+    const cfg = window.VERBMASTER_API;
+    const hasRealSession = cfg && cfg.isRealSessionUser
+        ? cfg.isRealSessionUser(user)
+        : Boolean(user && (user.Token || user.token) && (user.Token || user.token) !== 'demo-jwt-token');
+    if (!hasRealSession) return;
     if (!force && lastSyncedOwnerKey === owner) return;
 
     try {
+      const headers = cfg && cfg.buildAuthHeaders
+        ? cfg.buildAuthHeaders({}, user)
+        : { Authorization: `Bearer ${user.Token || user.token || ''}` };
       const res = await fetch(`${getAiBaseUrl()}/ai/chat/history`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: 'include',
+        headers,
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -509,15 +516,19 @@
     renderMessages();
 
     const user = getAuthUser();
-    const token = user?.Token || user?.token || '';
-    const headers = { 'Content-Type': 'application/json' };
-    if (token && token !== 'demo-jwt-token') {
-      headers.Authorization = `Bearer ${token}`;
+    const cfg = window.VERBMASTER_API;
+    const headers = cfg && cfg.buildAuthHeaders
+      ? cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user)
+      : { 'Content-Type': 'application/json' };
+    if (!cfg || !cfg.buildAuthHeaders) {
+      const token = user?.Token || user?.token || '';
+      if (token && token !== 'demo-jwt-token') headers.Authorization = `Bearer ${token}`;
     }
 
     try {
       const res = await fetch(`${getAiBaseUrl()}/ai/chat`, {
         method: 'POST',
+        credentials: 'include',
         headers,
         body: JSON.stringify({
           message: text,
@@ -832,12 +843,19 @@
       persistHistory();
       renderMessages();
       const user = getAuthUser();
-      const token = user?.Token || user?.token || '';
-      if (token && token !== 'demo-jwt-token') {
+      const cfg = window.VERBMASTER_API;
+      const hasRealSession = cfg && cfg.isRealSessionUser
+        ? cfg.isRealSessionUser(user)
+        : Boolean(user && (user.Token || user.token) && (user.Token || user.token) !== 'demo-jwt-token');
+      if (hasRealSession) {
         try {
+          const headers = cfg && cfg.buildAuthHeaders
+            ? cfg.buildAuthHeaders({}, user)
+            : { Authorization: `Bearer ${user.Token || user.token || ''}` };
           await fetch(`${getAiBaseUrl()}/ai/chat/history`, {
             method: 'DELETE',
-            headers: { Authorization: `Bearer ${token}` },
+            credentials: 'include',
+            headers,
           });
         } catch { }
       }

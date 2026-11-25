@@ -7,8 +7,8 @@
     <meta name="theme-color" content="#0d3a67">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <title>Crear Cuenta - Verb Master</title>
-    <link rel="stylesheet" href="../src/css/main.css?v=20261125p">
-    <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125p">
+    <link rel="stylesheet" href="../src/css/main.css?v=20261125r">
+    <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125r">
     <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
@@ -16,11 +16,7 @@
 </head>
 
 <body>
-    <script>
-        if (localStorage.getItem('darkMode') === 'true') {
-            document.body.classList.add('dark-mode');
-        }
-    </script>
+    <script src="../src/js/theme-init.js?v=20261125r" charset="utf-8"></script>
     <div
         style="background: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%); min-height: 100vh; display: flex; flex-direction: column;">
         <div style="padding: 24px; flex: 1;">
@@ -67,13 +63,13 @@
                                 ¿Eres parte de una institución educativa? Selecciona tu rol para acceder a funciones especiales de monitoreo y gestión de grupos.
                             </p>
                             <div class="role-selector">
-                                <button type="button" class="role-card" id="roleStudent" onclick="selectRole('Student')">
+                                <button type="button" class="role-card" id="roleStudent">
                                     <span class="role-check"><i class="fa-solid fa-check"></i></span>
                                     <span class="role-icon">🎓</span>
                                     <span class="role-name">Estudiante</span>
                                     <span class="role-desc">Accede a ejercicios y sigue tu progreso</span>
                                 </button>
-                                <button type="button" class="role-card" id="roleTeacher" onclick="selectRole('Teacher')">
+                                <button type="button" class="role-card" id="roleTeacher">
                                     <span class="role-check"><i class="fa-solid fa-check"></i></span>
                                     <span class="role-icon">🏫</span>
                                     <span class="role-name">Profesor</span>
@@ -98,124 +94,8 @@
             </div>
             <script src="../src/js/api-config.js?v=20261125j" charset="utf-8"></script>
             <script src="../src/js/auth.js" charset="utf-8"></script>
-            <script>
-                // Track selected school role
-                let selectedSchoolRole = null;
-
-                function selectRole(role) {
-                    if (selectedSchoolRole === role) {
-                        // Deselect if clicking the same
-                        selectedSchoolRole = null;
-                        document.getElementById('roleStudent').classList.remove('selected');
-                        document.getElementById('roleTeacher').classList.remove('selected');
-                        document.getElementById('school-features').style.display = 'none';
-                        return;
-                    }
-                    selectedSchoolRole = role;
-                    document.getElementById('roleStudent').classList.toggle('selected', role === 'Student');
-                    document.getElementById('roleTeacher').classList.toggle('selected', role === 'Teacher');
-
-                    const featuresEl = document.getElementById('school-features');
-                    const featuresTextEl = document.getElementById('school-features-text');
-                    featuresEl.style.display = 'block';
-
-                    if (role === 'Teacher') {
-                        featuresTextEl.innerHTML = '✅ Panel de administración para profesores<br>✅ Reportes de progreso por alumno<br>✅ Contenido personalizable por nivel<br>✅ Integración con plataformas educativas';
-                    } else {
-                        featuresTextEl.innerHTML = '✅ Ejercicios asignados por tu profesor<br>✅ Seguimiento de tu progreso individual<br>✅ Contenido adaptado a tu nivel de grupo<br>✅ Sincronización con Verb Master for Schools';
-                    }
-                }
-
-                // Real-time password strength validation
-                const pwdInput = document.getElementById('password');
-                const strengthTxt = document.getElementById('password-strength');
-                pwdInput.addEventListener('input', () => {
-                    strengthTxt.style.display = 'block';
-                    const val = pwdInput.value;
-                    const isValid = val.length >= 8 && /[A-Z]/.test(val) && /\d/.test(val);
-                    if (isValid) {
-                        strengthTxt.style.color = '#38A169';
-                        strengthTxt.innerHTML = '¡Contraseña fuerte! <i class="fa-solid fa-check"></i>';
-                    } else {
-                        strengthTxt.style.color = '#E53E3E';
-                        strengthTxt.textContent = 'Mínimo 8 caracteres, 1 mayúscula y 1 número.';
-                    }
-                });
-
-                function showError(msg) {
-                    const errBox = document.getElementById('form-error');
-                    errBox.textContent = msg;
-                    errBox.style.display = 'block';
-                }
-
-                function clearError() {
-                    document.getElementById('form-error').style.display = 'none';
-                }
-
-                document.querySelector('.auth-form-register').addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    clearError();
-                    
-                    const name = document.getElementById('name').value.trim();
-                    const email = document.getElementById('email').value.trim();
-                    const password = document.getElementById('password').value;
-                    const confirmPassword = document.getElementById('confirm-password').value;
-                    const btn = document.querySelector('.btn-auth');
-
-                    // Validation Rules
-                    if (!selectedSchoolRole) {
-                        return showError('Por favor, selecciona tu perfil: Estudiante o Profesor.');
-                    }
-                    if (name.length < 3) {
-                        return showError('El nombre debe tener al menos 3 caracteres.');
-                    }
-                    
-                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-                    if (!emailRegex.test(email)) {
-                        return showError('Por favor, ingresa un correo electrónico válido.');
-                    }
-
-                    if (password.length < 8 || !/[A-Z]/.test(password) || !/\d/.test(password)) {
-                        return showError('La contraseña debe tener al menos 8 caracteres, incluir una mayúscula y un número.');
-                    }
-
-                    if (password !== confirmPassword) {
-                        return showError('Las contraseñas no coinciden.');
-                    }
-
-                    try {
-                        const originalText = btn.textContent;
-                        btn.textContent = 'Registrando...';
-                        btn.disabled = true;
-
-                        // Call the auth.register function from auth.js
-                        const user = await auth.register(name, email, password, selectedSchoolRole);
-
-                        // Save school role to localStorage if selected
-                        if (selectedSchoolRole && user) {
-                            const stored = localStorage.getItem('verbmaster_user');
-                            if (stored) {
-                                try {
-                                    const parsed = JSON.parse(decodeURIComponent(atob(stored)));
-                                    parsed.SchoolRole = selectedSchoolRole;
-                                    localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(parsed))));
-                                    // Also store separately for quick access
-                                    localStorage.setItem('verbmaster_school_role', selectedSchoolRole);
-                                } catch(e) {}
-                            }
-                        }
-
-                        // User is now auto-logged in
-                        window.location.href = '../index.html';
-                    } catch (error) {
-                        console.error(error);
-                        showError(error.message || 'Ocurrió un error al registrarse.');
-                        btn.textContent = 'Registrarse';
-                        btn.disabled = false;
-                    }
-                });
-            </script>
-            <script src="../src/js/translations.js" charset="utf-8"></script>
+            <script src="../src/js/translations.js?v=20261125r" charset="utf-8"></script>
+            <script src="../src/js/pages-common.js?v=20261125r" charset="utf-8"></script>
             <footer class="footer-complex"
                 style="margin-top: 0 !important; background: transparent !important; box-shadow: none !important; border-top: 1px solid rgba(255,255,255,0.1);">
                 <div class="footer-content">
