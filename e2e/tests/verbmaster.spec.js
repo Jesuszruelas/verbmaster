@@ -148,6 +148,15 @@ test.describe('VerbMaster Frontend E2E', () => {
       expect(navStyle.rightGap).toBeGreaterThanOrEqual(8);
       expect(navStyle.bottomGap).toBeGreaterThanOrEqual(8);
 
+      // Scroll down hides navbar; scroll up reveals it again
+      await page.evaluate(() => window.scrollTo(0, 320));
+      await page.waitForTimeout(120);
+      await expect(page.locator('#vmMobileTabBar')).toHaveClass(/is-hidden/);
+      await page.evaluate(() => window.scrollTo(0, 120));
+      await page.waitForTimeout(120);
+      await expect(page.locator('#vmMobileTabBar')).not.toHaveClass(/is-hidden/);
+      await page.evaluate(() => window.scrollTo(0, 0));
+
       // Navigate via navbar to Clips and Quizzes without getting stuck
       await page.locator('#vmTabClipsBtn').click();
       await page.waitForURL('**/pages/clips.html');

@@ -989,6 +989,44 @@
         window.location.href = `${homeHref}?open=dict`;
       }
     });
+
+    if (!window.__vmTabBarScrollBound) {
+      window.__vmTabBarScrollBound = true;
+      let lastScrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+      let scrollTicking = false;
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (scrollTicking) return;
+          scrollTicking = true;
+          window.requestAnimationFrame(() => {
+            scrollTicking = false;
+            const bar = document.getElementById('vmMobileTabBar');
+            if (!bar) return;
+
+            const currentY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+            const delta = currentY - lastScrollY;
+
+            if (currentY <= 40) {
+              bar.classList.remove('is-hidden');
+              lastScrollY = currentY;
+              return;
+            }
+
+            if (Math.abs(delta) < 8) return;
+
+            if (delta > 0 && currentY > 72) {
+              bar.classList.add('is-hidden');
+            } else if (delta < 0) {
+              bar.classList.remove('is-hidden');
+            }
+            lastScrollY = currentY;
+          });
+        },
+        { passive: true }
+      );
+    }
   }
 
   if (document.readyState === 'loading') {
