@@ -135,6 +135,75 @@
     }
   }
 
+  let cachedVoices = [];
+  if ('speechSynthesis' in window) {
+    try {
+      cachedVoices = window.speechSynthesis.getVoices() || [];
+      window.speechSynthesis.onvoiceschanged = () => {
+        cachedVoices = window.speechSynthesis.getVoices() || [];
+      };
+    } catch {}
+  }
+
+  function pickMishiVoice() {
+    const voices = (window.speechSynthesis.getVoices && window.speechSynthesis.getVoices()) || cachedVoices || [];
+    const esVoices = voices.filter((v) => /^es/i.test(v.lang));
+    if (!esVoices.length) return null;
+
+    const brightPattern = /(dalia|paulina|paloma|sabina|helena|laura|monica|mónica|sofia|sofía|camila|lucia|lucía|elena|valeria|ximena|google español|natural)/i;
+    const malePattern = /(jorge|raul|raúl|alvaro|álvaro|pablo|tomas|tomás|carlos|enrique|diego|mateo)/i;
+
+    return (
+      esVoices.find((v) => /es[-_](MX|US|419)/i.test(v.lang) && brightPattern.test(v.name)) ||
+      esVoices.find((v) => brightPattern.test(v.name)) ||
+      esVoices.find((v) => /es[-_](MX|US|419)/i.test(v.lang) && !malePattern.test(v.name)) ||
+      esVoices.find((v) => !malePattern.test(v.name)) ||
+      esVoices[0]
+    );
+  }
+
+  function playMishiMeowChime() {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      const ctx = new AudioCtx();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const harmonic = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(640, now);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.08);
+      osc.frequency.exponentialRampToValueAtTime(540, now + 0.24);
+
+      harmonic.type = 'sine';
+      harmonic.frequency.setValueAtTime(1280, now);
+      harmonic.frequency.exponentialRampToValueAtTime(1920, now + 0.08);
+      harmonic.frequency.exponentialRampToValueAtTime(1040, now + 0.24);
+
+      const harmGain = ctx.createGain();
+      harmGain.gain.setValueAtTime(0.22, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.045);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+
+      osc.connect(gain);
+      harmonic.connect(harmGain);
+      harmGain.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc.start(now);
+      harmonic.start(now);
+      osc.stop(now + 0.26);
+      harmonic.stop(now + 0.26);
+      osc.onended = () => {
+        try { ctx.close(); } catch {}
+      };
+    } catch {}
+  }
+
   function stopSpeaking() {
     if ('speechSynthesis' in window) {
       try {
@@ -151,13 +220,16 @@
     if (!clean) return;
     try {
       window.speechSynthesis.cancel();
+      playMishiMeowChime();
       const utter = new SpeechSynthesisUtterance(clean);
       utter.lang = 'es-MX';
-      utter.rate = 1.03;
-      utter.pitch = 1.06;
-      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      const esVoice = voices.find((v) => /es[-_](MX|US|ES|419)/i.test(v.lang)) || voices.find((v) => /^es/i.test(v.lang));
-      if (esVoice) utter.voice = esVoice;
+      utter.rate = 1.08;
+      utter.pitch = 1.52;
+      const mishiVoice = pickMishiVoice();
+      if (mishiVoice) {
+        utter.voice = mishiVoice;
+        if (mishiVoice.lang) utter.lang = mishiVoice.lang;
+      }
       utter.onstart = () => setCatState('speaking');
       utter.onend = () => {
         if (!isListening && !isBusy) setCatState('idle');
