@@ -1264,7 +1264,7 @@ window.loadQuizReview = async function () {
                                     </div>
                                 </div>
                                 <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
-                                    ${!r.isCorrect ? `<button type="button" onclick="explainReviewError(${idx}, ${qIdx}, this)" class="btn-secondary-ios" style="padding:4px 9px; font-size:11.5px; color:#5856D6;">✨ Explicar</button>` : ''}
+                                    ${!r.isCorrect ? `<button type="button" onclick="explainReviewError(${idx}, ${qIdx}, this)" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
                                     <i class="fa-solid ${r.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${r.isCorrect ? '#16a34a' : '#dc2626'}; font-size:16px;"></i>
                                 </div>
                             </div>

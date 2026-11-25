@@ -632,8 +632,8 @@ async function openVerbDetail(verbId) {
                 <button type="button" onclick="toggleVerbQuickNoteBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
                     <i class="fa-solid fa-note-sticky" style="color:#AF52DE;"></i> Mi Nota / Mazo
                 </button>
-                <button type="button" onclick="loadVerbAiCoach(${verb.id})" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px; color:#5856D6;">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Tips IA
+                <button type="button" onclick="loadVerbAiCoach(${verb.id})" class="ai-action-pill">
+                    Tips IA
                 </button>
                 <button type="button" onclick="toggleVerbReportBox()" class="btn-secondary-ios" style="padding:6px 12px; font-size:12.5px;">
                     <i class="fa-solid fa-flag" style="color:#f59e0b;"></i> Reportar error
@@ -987,7 +987,7 @@ window.loadVerbAiCoach = async function (verbId) {
         const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
         box.innerHTML = `
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                <strong style="color:#5856D6;"><i class="fa-solid fa-wand-magic-sparkles"></i> Coach IA (${escapeHtml(badge)})</strong>
+                <strong style="color:#5856D6;">Coach IA (${escapeHtml(badge)})</strong>
             </div>
             ${data.summary ? `<div style="margin-bottom:6px;">${escapeHtml(data.summary)}</div>` : ''}
             ${colls.length ? `<div style="margin-bottom:6px;"><b>Expresiones útiles:</b><ul style="margin:4px 0 0 18px; padding:0;">${colls.map(c => `<li>${escapeHtml(c)}</li>`).join('')}</ul></div>` : ''}

@@ -1217,7 +1217,7 @@ function showResults() {
                                 <div style="opacity:0.85;">Tu resp: <b>${a.userAnswer || '-'}</b> ${!a.isCorrect ? `· Correcta: <b style="color:#16a34a;">${a.correctAnswer}</b>` : ''}</div>
                             </div>
                             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
-                                ${!a.isCorrect ? `<button type="button" onclick="explainQuizResultError(${idx}, this)" style="border:none; background:rgba(88,86,214,0.15); color:#5856D6; font-size:11.5px; font-weight:700; padding:4px 9px; border-radius:8px; cursor:pointer;">✨ Explicar</button>` : ''}
+                                ${!a.isCorrect ? `<button type="button" onclick="explainQuizResultError(${idx}, this)" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
                                 <i class="fa-solid ${a.isCorrect ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${a.isCorrect ? '#16a34a' : '#dc2626'};"></i>
                             </div>
                         </div>
