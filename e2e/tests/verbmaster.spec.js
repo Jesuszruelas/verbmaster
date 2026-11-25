@@ -220,7 +220,8 @@ test.describe('VerbMaster Frontend E2E', () => {
 
       // Opening Dictionary via mobile navbar keeps navbar visible above the modal and sits cleanly above it
       await page.locator('#vmTabDictBtn').click();
-      await expect(page.locator('#dictionaryModal')).toBeVisible();
+      await expect(page.locator('#dictionaryModal')).toHaveClass(/show/);
+      await page.waitForTimeout(350);
       const dictAboveNav = await page.evaluate(() => {
         const modal = document.getElementById('dictionaryModal');
         const content = modal?.querySelector('.dict-modal-content');
@@ -467,6 +468,8 @@ test.describe('VerbMaster Frontend E2E', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto('/index.html');
+    await expect(page).toHaveTitle('VerbMaster');
+    await expect(page.locator('.hero-title')).toHaveText('VerbMaster');
     // Default filters show all 5 SAMPLE_VERBS ("Todos" / "Todos" / "Todos los niveles")
     await expect(page.locator('#tenseLabel')).toHaveText(/Todos/i);
     await expect(page.locator('#typeLabel')).toHaveText(/Todos/i);

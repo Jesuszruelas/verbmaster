@@ -5,7 +5,7 @@ const translations = {
         "nav-dictionary": "Dictionary",
         "nav-quizzes": "Quizzes",
         "user-guest": "Invitado",
-        "title-main": "Verb Master",
+        "title-main": "VerbMaster",
         "subtitle-main": "Domina los verbos en sus diversas formas",
 
         // Search & Filters
@@ -124,7 +124,7 @@ const translations = {
         "nav-dictionary": "Dictionary",
         "nav-quizzes": "Quizzes",
         "user-guest": "Guest",
-        "title-main": "Verb Master",
+        "title-main": "VerbMaster",
         "subtitle-main": "Master verbs in their various forms",
 
         // Search & Filters

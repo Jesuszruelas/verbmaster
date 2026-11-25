@@ -100,7 +100,7 @@
       if (featuresTextEl) {
         featuresTextEl.innerHTML = role === 'Teacher'
           ? '✅ Panel de administración para profesores<br>✅ Reportes de progreso por alumno<br>✅ Contenido personalizable por nivel<br>✅ Integración con plataformas educativas'
-          : '✅ Ejercicios asignados por tu profesor<br>✅ Seguimiento de tu progreso individual<br>✅ Contenido adaptado a tu nivel de grupo<br>✅ Sincronización con Verb Master for Schools';
+          : '✅ Ejercicios asignados por tu profesor<br>✅ Seguimiento de tu progreso individual<br>✅ Contenido adaptado a tu nivel de grupo<br>✅ Sincronización con VerbMaster for Schools';
       }
     }
 

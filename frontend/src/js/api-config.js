@@ -470,7 +470,7 @@
                 banner.id = 'vmInstallBanner';
                 banner.className = 'vm-install-banner';
                 banner.setAttribute('role', 'dialog');
-                banner.setAttribute('aria-label', 'Instalar aplicación Verb Master');
+                banner.setAttribute('aria-label', 'Instalar aplicación VerbMaster');
 
                 const subText = mode === 'ios'
                     ? 'Toca Compartir y luego "Añadir a inicio"'
@@ -479,7 +479,7 @@
                 banner.innerHTML = `
                     <div class="vm-install-icon"><i class="fa-solid fa-mobile-screen-button"></i></div>
                     <div class="vm-install-copy">
-                        <div class="vm-install-title">Instalar Verb Master</div>
+                        <div class="vm-install-title">Instalar VerbMaster</div>
                         <div class="vm-install-sub">${subText}</div>
                     </div>
                     <div class="vm-install-actions">

@@ -7100,14 +7100,14 @@ a,
 		z-index: 3400 !important;
 		align-items: flex-end !important;
 		justify-content: center !important;
-		padding: 12px 10px calc(78px + env(safe-area-inset-bottom)) !important;
+		padding: 12px 10px calc(82px + env(safe-area-inset-bottom)) !important;
 		box-sizing: border-box !important;
 	}
 
 	#dictionaryModal .dict-modal-content {
 		width: 100% !important;
 		max-width: 500px !important;
-		max-height: calc(88dvh - 84px - env(safe-area-inset-bottom)) !important;
+		max-height: calc(88dvh - 88px - env(safe-area-inset-bottom)) !important;
 		border-radius: 24px !important;
 		padding: 18px 16px !important;
 		overflow-y: auto;
