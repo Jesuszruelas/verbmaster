@@ -448,3 +448,25 @@ body.dark-mode .vm-skeleton {
     background: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 25%, rgba(255, 255, 255, 0.16) 50%, rgba(255, 255, 255, 0.08) 75%);
     background-size: 200% 100%;
 }
+
+/* Verb Detail Modal IPA Pill & Empty Sentences Box in Dark Mode */
+body.dark-mode .phonetic-pill {
+    background: rgba(10, 132, 255, 0.18) !important;
+    border: 1px solid rgba(56, 189, 248, 0.36) !important;
+    color: #e0f2fe !important;
+}
+
+body.dark-mode .phonetic-pill span {
+    color: #e0f2fe !important;
+}
+
+body.dark-mode .phonetic-pill button,
+body.dark-mode .phonetic-pill i {
+    color: #60a5fa !important;
+}
+
+body.dark-mode .verb-sentences-empty {
+    background: #2C2C2E !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    color: #94a3b8 !important;
+}

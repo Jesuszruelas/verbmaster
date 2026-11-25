@@ -74,11 +74,19 @@ test.describe('VerbMaster Frontend E2E', () => {
 
     await page.route('**/api/**', async (route) => {
       const url = route.request().url();
+      const corsHeaders = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': '*',
+      };
+      if (route.request().method() === 'OPTIONS') {
+        return route.fulfill({ status: 204, headers: corsHeaders });
+      }
       if (url.includes('/api/Verbs')) {
         await verbsGate;
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
+          headers: corsHeaders,
           body: JSON.stringify(SAMPLE_VERBS),
         });
       }
@@ -86,15 +94,25 @@ test.describe('VerbMaster Frontend E2E', () => {
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
+          headers: corsHeaders,
           body: JSON.stringify([
             { id: 1, verbId: 3, verbName: 'work', sentence: 'We [GAP] hard.', correctWord: 'work', translation: 'Trabajamos duro.' },
           ]),
         });
       }
-      if (url.includes('/api/dictionary/')) {
-        return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+      if (url.toLowerCase().includes('/api/dictionary/')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          headers: corsHeaders,
+          body: JSON.stringify({
+            word: 'work',
+            phonetic: '/wɜːrk/',
+            audioUrl: 'https://api.dictionaryapi.dev/media/pronunciations/en/work-us.mp3',
+          }),
+        });
       }
-      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: corsHeaders, body: '[]' });
     });
 
     await page.addInitScript(() => {
@@ -124,12 +142,23 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(colors.bg).not.toBe(colors.fg);
     expect(colors.bg).not.toBe('rgb(255, 255, 255)');
 
+    // Also verify IPA phonetic pill contrast in dark mode
+    const ipaPill = page.locator('#verbDetailPhoneticArea .phonetic-pill');
+    await expect(ipaPill).toBeVisible();
+    const ipaColors = await ipaPill.evaluate((el) => {
+      const st = getComputedStyle(el);
+      const spanSt = getComputedStyle(el.querySelector('span'));
+      return { bg: st.backgroundColor, spanColor: spanSt.color };
+    });
+    expect(ipaColors.bg).not.toBe('rgb(235, 248, 255)');
+    expect(ipaColors.spanColor).not.toBe(ipaColors.bg);
+
     // Close modal and ensure scroll is at top before checking resting navbar geometry
     await page.locator('#verbDetailModal .dict-close-btn').click();
     const isMobile = await page.evaluate(() => window.innerWidth <= 768);
     if (isMobile) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(450);
       const navStyle = await page.locator('#vmMobileTabBar').evaluate((el) => {
         const st = getComputedStyle(el);
         const r = el.getBoundingClientRect();

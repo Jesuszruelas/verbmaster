@@ -814,7 +814,7 @@ async function openVerbDetail(verbId) {
         }).join('');
     } else {
         sentencesEl.innerHTML = `
-            <div style="text-align:center; padding:18px; color:#718096; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1;">
+            <div class="verb-sentences-empty">
                 No hay oraciones registradas aún en la base de datos para este verbo.
             </div>
         `;

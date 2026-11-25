@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'verbmaster-pwa-v2-20261125n';
+const CACHE_VERSION = 'verbmaster-pwa-v2-20261125p';
 const SHELL_ASSETS = [
   '/',
   '/index.html',

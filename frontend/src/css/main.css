@@ -4273,12 +4273,22 @@ body.dark-mode .contact-form textarea::placeholder {
 	align-items: center;
 	gap: 8px;
 	background: #ebf8ff;
+	border: 1px solid rgba(0, 122, 255, 0.2);
 	color: #007AFF;
 	padding: 5px 12px;
 	border-radius: 999px;
 	font-size: 13px;
 	font-weight: 600;
 	margin-top: 6px;
+}
+
+.verb-sentences-empty {
+	text-align: center;
+	padding: 18px;
+	color: #718096;
+	background: #f8fafc;
+	border-radius: 12px;
+	border: 1px dashed #cbd5e1;
 }
 
 .verb-detail-forms-grid {
