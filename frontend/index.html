@@ -3,9 +3,12 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0d3a67">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Verb Master</title>
-  <link rel="stylesheet" href="src/css/main.css?v=20261124p">
+  <link rel="stylesheet" href="src/css/main.css?v=20261124r">
   <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261124g">
   <link rel="icon" type="image/svg+xml" href="assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
@@ -400,16 +403,21 @@
       </div>
     </div>
   </footer>
-  <script src="src/js/cat-assistant.js?v=20261124p" charset="utf-8"></script>
+  <script src="src/js/cat-assistant.js?v=20261124r" charset="utf-8"></script>
   <script>
     (function () {
-      const q = new URLSearchParams(window.location.search).get('q');
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get('q');
+      const openModal = params.get('open');
       const input = document.getElementById('searchInput');
       if (q && input) {
         setTimeout(() => {
           input.value = q;
           input.dispatchEvent(new Event('input', { bubbles: true }));
         }, 350);
+      }
+      if (openModal === 'dict' && typeof window.openDictionaryModal === 'function') {
+        setTimeout(() => window.openDictionaryModal(), 120);
       }
     })();
   </script>

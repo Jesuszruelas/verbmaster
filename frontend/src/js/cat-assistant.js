@@ -791,6 +791,8 @@
       toggleCatChat(true);
     });
 
+    mountMobileTabBar();
+
     updateTtsBtnUi();
     updateVoiceUi();
     renderMessages();
@@ -799,6 +801,66 @@
     window.addEventListener('storage', (ev) => {
       if (ev.key === 'verbmaster_user') {
         syncUserConversationFromServer(true);
+        mountMobileTabBar();
+      }
+    });
+  }
+
+  function mountMobileTabBar() {
+    const existing = document.getElementById('vmMobileTabBar');
+    if (existing) existing.remove();
+
+    const path = (window.location.pathname || '').toLowerCase();
+    const inPages = path.includes('/pages/');
+    const homeHref = inPages ? '../index.html' : 'index.html';
+    const clipsHref = inPages ? 'clips.html' : 'pages/clips.html';
+    const quizHref = inPages ? 'quizz.html' : 'pages/quizz.html';
+    const loginHref = inPages ? 'login.html' : 'pages/login.html';
+    const profileHref = inPages ? 'profile.html' : 'pages/profile.html';
+
+    const user = getAuthUser();
+    const isClips = path.includes('clips');
+    const isQuiz = path.includes('quizz');
+    const isProfile = path.includes('profile') || path.includes('admin');
+    const isHome = !isClips && !isQuiz && !isProfile && (path.endsWith('/') || path.endsWith('index.html') || !inPages);
+
+    const barHtml = `
+      <nav id="vmMobileTabBar" class="vm-mobile-tabbar" aria-label="Navegación rápida">
+        <a href="${homeHref}" class="vm-tab-item ${isHome ? 'is-active' : ''}">
+          <i class="fa-solid fa-book-open"></i>
+          <span>Verbos</span>
+        </a>
+        <a href="${clipsHref}" class="vm-tab-item ${isClips ? 'is-active' : ''}">
+          <i class="fa-solid fa-film"></i>
+          <span>Clips</span>
+        </a>
+        <button type="button" id="vmTabQuizBtn" class="vm-tab-item ${isQuiz ? 'is-active' : ''}">
+          <i class="fa-solid fa-circle-question"></i>
+          <span>Quizzes</span>
+        </button>
+        <button type="button" id="vmTabDictBtn" class="vm-tab-item">
+          <i class="fa-solid fa-book"></i>
+          <span>Diccionario</span>
+        </button>
+        <a href="${user ? profileHref : loginHref}" class="vm-tab-item ${isProfile ? 'is-active' : ''}">
+          <i class="fa-solid fa-user"></i>
+          <span>${user ? 'Perfil' : 'Entrar'}</span>
+        </a>
+      </nav>`;
+
+    document.body.insertAdjacentHTML('beforeend', barHtml);
+    document.body.classList.add('vm-has-tabbar');
+
+    document.getElementById('vmTabQuizBtn')?.addEventListener('click', () => {
+      const hasUser = Boolean(localStorage.getItem('verbmaster_user'));
+      window.location.href = hasUser ? quizHref : loginHref;
+    });
+
+    document.getElementById('vmTabDictBtn')?.addEventListener('click', () => {
+      if (typeof window.openDictionaryModal === 'function') {
+        window.openDictionaryModal();
+      } else {
+        window.location.href = `${homeHref}?open=dict`;
       }
     });
   }
