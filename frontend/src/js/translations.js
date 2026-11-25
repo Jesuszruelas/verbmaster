@@ -33,7 +33,7 @@ const translations = {
         "page-next": "Siguiente",
 
         // Quiz Page
-        "quiz-back": "Volver a Verbos",
+        "quiz-back": "Volver",
         "quiz-logout": "Salir",
         "quiz-test-knowledge": "Pon a prueba tus conocimientos",
         "quiz-subtitle": "Practica y mejora tu dominio de los verbos en inglés",
@@ -152,7 +152,7 @@ const translations = {
         "page-next": "Next",
 
         // Quiz Page
-        "quiz-back": "Back to Verbs",
+        "quiz-back": "Back",
         "quiz-logout": "Logout",
         "quiz-test-knowledge": "Test your knowledge",
         "quiz-subtitle": "Practice and improve your mastery of English verbs",

@@ -4798,24 +4798,96 @@ body.dark-mode .contact-form textarea::placeholder {
 		padding: 4px 10px;
 	}
 
+	.mobile-sidebar-toggle {
+		display: flex !important;
+		align-items: center;
+		justify-content: space-between;
+		width: calc(100% - 24px);
+		margin: 10px 12px;
+		padding: 11px 14px;
+		border-radius: 14px;
+		border: 1px solid rgba(15, 23, 42, 0.1);
+		background: #f8fafc;
+		color: #0f172a;
+		font-family: inherit;
+		font-size: 14px;
+		font-weight: 700;
+		cursor: pointer;
+		transition: background 0.18s ease, border-color 0.18s ease;
+	}
+
+	body.dark-mode .mobile-sidebar-toggle {
+		background: rgba(255, 255, 255, 0.06);
+		border-color: rgba(255, 255, 255, 0.12);
+		color: #f8fafc;
+	}
+
+	.mobile-sidebar-toggle-left {
+		display: inline-flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.mobile-sidebar-toggle-left i {
+		color: #007AFF;
+	}
+
+	.mobile-sidebar-toggle-right {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		font-size: 12.5px;
+		font-weight: 600;
+		color: #007AFF;
+	}
+
+	.mobile-sidebar-chevron {
+		transition: transform 0.2s ease;
+	}
+
+	.profile-sidebar.is-mobile-open .mobile-sidebar-chevron {
+		transform: rotate(180deg);
+	}
+
 	.profile-sidebar .sidebar-menu {
+		display: none;
+		flex-direction: column;
+		gap: 4px;
+		padding: 4px 12px 10px;
+		overflow: visible;
+	}
+
+	.profile-sidebar.is-mobile-open .sidebar-menu {
 		display: flex;
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		gap: 6px;
-		padding: 10px 12px;
+		animation: fadeIn 0.18s ease;
 	}
 
 	.profile-sidebar .menu-item {
 		margin-bottom: 0;
-		padding: 8px 12px;
-		font-size: 13px;
-		white-space: nowrap;
-		flex-shrink: 0;
+		padding: 11px 14px;
+		font-size: 14px;
+		font-weight: 600;
+		border-radius: 12px;
+		min-height: 44px;
+		box-sizing: border-box;
+		width: 100%;
 	}
 
 	.profile-sidebar > div[style*="padding: 20px"] {
 		display: none;
+	}
+
+	.profile-sidebar.is-mobile-open > div[style*="padding: 20px"] {
+		display: block !important;
+		padding: 6px 12px 14px !important;
+		border-top: 1px solid rgba(148, 163, 184, 0.2);
+	}
+
+	.profile-sidebar.is-mobile-open .btn-logout-sidebar {
+		margin: 4px 0 0 !important;
+		width: 100% !important;
+		border-radius: 12px !important;
+		min-height: 44px;
 	}
 
 	.profile-content {
@@ -6486,7 +6558,8 @@ a,
 	-webkit-tap-highlight-color: transparent;
 }
 
-.vm-mobile-tabbar {
+.vm-mobile-tabbar,
+.mobile-sidebar-toggle {
 	display: none;
 }
 

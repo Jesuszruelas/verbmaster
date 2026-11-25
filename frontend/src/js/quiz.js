@@ -1636,8 +1636,15 @@ document.addEventListener('DOMContentLoaded', () => {
             shouldIntercept = true;
         }
 
-        // Intercept logout button or any other nav header button (excluding dark mode)
-        if (targetBtn && targetBtn.closest('.nav-header-slim') && targetBtn.id !== 'darkModeToggle') {
+        // Intercept nav header buttons that leave the page (exclude dark mode, notifications, Mishi)
+        if (
+            targetBtn &&
+            targetBtn.closest('.nav-header-slim') &&
+            targetBtn.id !== 'darkModeToggle' &&
+            targetBtn.id !== 'notifBtn' &&
+            !targetBtn.closest('#headerNotifWrap') &&
+            !targetBtn.closest('#catAiWrap')
+        ) {
             shouldIntercept = true;
         }
 

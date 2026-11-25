@@ -516,4 +516,72 @@
             initHeaderNotifications();
         }
     })();
+
+    // Collapsible Mobile Drawer for Profile & Admin Sidebars (respecting role-visible menu items)
+    (function setupMobileProfileSidebarDrawer() {
+        if (typeof document === 'undefined') return;
+
+        function initDrawer() {
+            const sidebar = document.querySelector('.profile-sidebar');
+            const summary = sidebar?.querySelector('.user-summary');
+            const menu = sidebar?.querySelector('.sidebar-menu');
+            if (!sidebar || !summary || !menu) return;
+            if (document.getElementById('mobileProfileMenuToggle')) return;
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.id = 'mobileProfileMenuToggle';
+            toggleBtn.className = 'mobile-sidebar-toggle';
+            toggleBtn.setAttribute('aria-expanded', 'false');
+            toggleBtn.innerHTML = `
+                <span class="mobile-sidebar-toggle-left">
+                    <i class="fa-solid fa-bars"></i>
+                    <span id="mobileSidebarCurrentLabel">Opciones del menú</span>
+                </span>
+                <span class="mobile-sidebar-toggle-right">
+                    <span>Opciones</span>
+                    <i class="fa-solid fa-chevron-down mobile-sidebar-chevron"></i>
+                </span>`;
+
+            summary.insertAdjacentElement('afterend', toggleBtn);
+
+            function syncToggleFromActive() {
+                const activeItem = menu.querySelector('.menu-item.active') || menu.querySelector('.menu-item');
+                if (!activeItem) return;
+                const iconEl = activeItem.querySelector('i');
+                const labelEl = activeItem.querySelector('span:not(.notif-count-badge)');
+                const toggleIcon = toggleBtn.querySelector('.mobile-sidebar-toggle-left > i');
+                const toggleLabel = document.getElementById('mobileSidebarCurrentLabel');
+                if (toggleIcon && iconEl) toggleIcon.className = iconEl.className;
+                if (toggleLabel && labelEl) toggleLabel.textContent = labelEl.textContent.trim();
+            }
+
+            toggleBtn.addEventListener('click', () => {
+                const isOpen = sidebar.classList.toggle('is-mobile-open');
+                toggleBtn.setAttribute('aria-expanded', String(isOpen));
+            });
+
+            menu.addEventListener('click', (e) => {
+                const item = e.target.closest('.menu-item');
+                if (!item) return;
+                setTimeout(() => {
+                    syncToggleFromActive();
+                    if (window.innerWidth <= 768) {
+                        sidebar.classList.remove('is-mobile-open');
+                        toggleBtn.setAttribute('aria-expanded', 'false');
+                    }
+                }, 0);
+            });
+
+            const observer = new MutationObserver(() => syncToggleFromActive());
+            observer.observe(menu, { attributes: true, childList: true, subtree: true, attributeFilter: ['class', 'style'] });
+            setTimeout(syncToggleFromActive, 80);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initDrawer);
+        } else {
+            initDrawer();
+        }
+    })();
 })();
