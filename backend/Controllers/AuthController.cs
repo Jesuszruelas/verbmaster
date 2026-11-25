@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
+using System.Text.RegularExpressions;
 using VerbMaster.DTOs;
 using VerbMaster.Services;
 using VerbMaster.Services.Interfaces;
@@ -13,11 +14,17 @@ namespace VerbMaster.Controllers
     public class AuthController : ControllerBase
     {
         private readonly IUserService _userService;
+        private readonly INotificationClient? _notificationClient;
         private static readonly EmailAddressAttribute EmailValidator = new();
+        private static readonly Regex SafeRasterAvatarRegex = new(
+            @"^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled
+        );
 
-        public AuthController(IUserService userService)
+        public AuthController(IUserService userService, INotificationClient? notificationClient = null)
         {
             _userService = userService;
+            _notificationClient = notificationClient;
         }
 
         [HttpGet("test")]
@@ -82,7 +89,33 @@ namespace VerbMaster.Controllers
                 return Unauthorized();
             }
 
-            var response = await _userService.UpdateProfileAsync(userId, updateDto);
+            if (updateDto != null && !string.IsNullOrWhiteSpace(updateDto.ProfilePicture))
+            {
+                var pic = updateDto.ProfilePicture.Trim();
+                if (pic.Length > 2_300_000 || !SafeRasterAvatarRegex.IsMatch(pic))
+                {
+                    return BadRequest(new { message = "Formato de imagen no válido. Solo se permiten imágenes JPG, PNG, WEBP o GIF (máx. 1.6 MB)." });
+                }
+
+                var currentUser = await _userService.GetUserByIdAsync(userId);
+                bool avatarChanged = currentUser == null || !string.Equals(currentUser.ProfilePicture, pic, StringComparison.Ordinal);
+
+                if (avatarChanged && _notificationClient != null)
+                {
+                    var (approved, reason) = await _notificationClient.ModerateAvatarAsync(pic);
+                    if (!approved)
+                    {
+                        return BadRequest(new
+                        {
+                            message = string.IsNullOrWhiteSpace(reason)
+                                ? "La imagen seleccionada contiene contenido obsceno o inapropiado para una foto de perfil."
+                                : reason
+                        });
+                    }
+                }
+            }
+
+            var response = await _userService.UpdateProfileAsync(userId, updateDto!);
             if (response == null)
             {
                 return NotFound("User not found.");

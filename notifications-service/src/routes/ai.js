@@ -1,9 +1,9 @@
 const express = require('express');
 const mongoose = require('mongoose');
-const { GoogleGenAI } = require('@google/genai');
+const { GoogleGenAI, HarmCategory, HarmBlockThreshold } = require('@google/genai');
 const AiCache = require('../models/AiCache');
 const AiConversation = require('../models/AiConversation');
-const { verifyJwt, optionalJwt } = require('../middleware/auth');
+const { verifyJwt } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -387,6 +387,163 @@ Reglas de respuesta:
     return res.status(err.status || 500).json({
       message: err.message || 'Error al consultar al asistente IA.',
       code: err.code || 'AI_ERROR',
+    });
+  }
+});
+
+function verifyInternalOrJwt(req, res, next) {
+  const internalKey = (process.env.INTERNAL_API_KEY || '').trim();
+  const provided = req.headers['x-internal-key'];
+  if (internalKey && provided && provided === internalKey) {
+    req.isInternalCall = true;
+    return next();
+  }
+  return verifyJwt(req, res, next);
+}
+
+function validateAndParseRasterDataUrl(imageDataUrl) {
+  const raw = String(imageDataUrl || '').trim();
+  const match = raw.match(/^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,([A-Za-z0-9+/=\r\n]+)$/i);
+  if (!match) {
+    return { valid: false, error: 'Formato de imagen no permitido. Solo se aceptan JPG, PNG, WEBP o GIF.' };
+  }
+
+  let mimeType = match[1].toLowerCase();
+  if (mimeType === 'image/jpg') mimeType = 'image/jpeg';
+  const cleanBase64 = match[2].replace(/\s+/g, '');
+  const buffer = Buffer.from(cleanBase64, 'base64');
+
+  if (!buffer.length || buffer.length > 1.6 * 1024 * 1024) {
+    return { valid: false, error: 'La imagen está vacía o excede el límite permitido (1.6 MB).' };
+  }
+
+  const isJpeg = buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const isPng = buffer.length >= 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+  const isGif = buffer.length >= 4 && buffer.subarray(0, 4).toString('ascii') === 'GIF8';
+  const isWebp =
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP';
+
+  if (
+    (mimeType === 'image/jpeg' && !isJpeg) ||
+    (mimeType === 'image/png' && !isPng) ||
+    (mimeType === 'image/gif' && !isGif) ||
+    (mimeType === 'image/webp' && !isWebp)
+  ) {
+    return { valid: false, error: 'El archivo no coincide con una imagen válida o está corrupto.' };
+  }
+
+  return { valid: true, mimeType, cleanBase64 };
+}
+
+// POST /api/ai/moderate-avatar — analiza imágenes con Gemini Vision para bloquear fotos obscenas o inapropiadas
+router.post('/moderate-avatar', verifyInternalOrJwt, async (req, res) => {
+  try {
+    const { imageDataUrl } = req.body || {};
+    const parsedImg = validateAndParseRasterDataUrl(imageDataUrl);
+    if (!parsedImg.valid) {
+      return res.status(400).json({ approved: false, category: 'invalid_format', reason: parsedImg.error });
+    }
+
+    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    if (!apiKey) {
+      return res.status(503).json({
+        approved: false,
+        category: 'moderation_unavailable',
+        reason: 'Servicio de moderación no configurado en el servidor.',
+      });
+    }
+
+    const ai = new GoogleGenAI({ apiKey });
+    const moderationPrompt = `Eres el moderador estricto de seguridad visual de VerbMaster (plataforma educativa usada también por menores).
+Analiza cuidadosamente esta imagen propuesta como foto de perfil.
+Debes RECHAZAR (approved: false) si la imagen contiene cualquiera de estos elementos:
+- Desnudos totales o parciales, genitales, senos descubiertos, lencería, ropa interior sexualizada, poses eróticas/sugestivas, pornografía o contenido NSFW/hentai.
+- Gestos obscenos (por ejemplo dedo medio levantado) o contenido sexual explícito/implícito.
+- Violencia gráfica, sangre, gore, autolesiones, abuso o armas en actitud amenazante.
+- Símbolos de odio, extremismo (p.ej. esvásticas nazis), insultos o texto vulgar/ofensivo escrito en la imagen.
+- Consumo explícito de drogas ilegales o contenido repulsivo/perturbador.
+Debes APROBAR (approved: true) si es una foto apropiada y segura (retrato normal, selfie con ropa normal, mascota, avatar ilustrado apto para todo público, paisaje, objeto o caricatura sana).
+Responde ÚNICAMENTE en JSON válido con las claves exactas:
+{
+  "approved": boolean,
+  "category": "safe" | "obscene" | "sexual" | "violence" | "hate" | "drugs",
+  "reason": string (si approved es false, explica brevemente en español por qué se rechaza sin lenguaje vulgar; si approved es true, "")
+}`;
+
+    const safetySettings = [
+      { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE },
+      { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE },
+      { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE },
+      { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_LOW_AND_ABOVE },
+    ];
+
+    let lastError = null;
+    for (const modelName of FALLBACK_MODELS) {
+      try {
+        const response = await ai.models.generateContent({
+          model: modelName,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: moderationPrompt },
+                { inlineData: { mimeType: parsedImg.mimeType, data: parsedImg.cleanBase64 } },
+              ],
+            },
+          ],
+          config: {
+            responseMimeType: 'application/json',
+            temperature: 0.1,
+            safetySettings,
+          },
+        });
+
+        const blockReason = response?.promptFeedback?.blockReason;
+        const finishReason = response?.candidates?.[0]?.finishReason;
+        if (
+          blockReason ||
+          finishReason === 'SAFETY' ||
+          finishReason === 'PROHIBITED_CONTENT' ||
+          finishReason === 'IMAGE_SAFETY'
+        ) {
+          return res.json({
+            approved: false,
+            category: 'safety_block',
+            reason: 'Imagen rechazada: contiene contenido obsceno, explícito o no apropiado para una foto de perfil.',
+            model: modelName,
+          });
+        }
+
+        const parsed = parseJsonResponse(response.text);
+        const approved = parsed?.approved === true;
+        const category = String(parsed?.category || (approved ? 'safe' : 'inappropriate'));
+        const reason = approved
+          ? ''
+          : String(parsed?.reason || '').trim() ||
+            'Imagen rechazada: no cumple con las normas de contenido apropiado para foto de perfil.';
+
+        return res.json({ approved, category, reason, model: modelName });
+      } catch (err) {
+        lastError = err;
+        const msg = String(err?.message || '');
+        if (/safety|prohibited|blocked/i.test(msg)) {
+          return res.json({
+            approved: false,
+            category: 'safety_block',
+            reason: 'Imagen rechazada: contiene contenido obsceno, explícito o no apropiado para una foto de perfil.',
+          });
+        }
+      }
+    }
+
+    throw lastError || new Error('No se pudo analizar la imagen.');
+  } catch (err) {
+    return res.status(err.status || 503).json({
+      approved: false,
+      category: 'moderation_error',
+      reason: 'No se pudo verificar la imagen en este momento. Intenta nuevamente en unos segundos.',
     });
   }
 });

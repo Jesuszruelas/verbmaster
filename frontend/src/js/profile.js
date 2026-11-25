@@ -196,6 +196,61 @@ function updateAvatarUI(profilePicture) {
     }
 }
 
+function compressAvatarFile(file) {
+    return new Promise((resolve, reject) => {
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        const fileType = (file.type || '').toLowerCase();
+        if (!allowedTypes.includes(fileType)) {
+            reject(new Error(currentLang === 'es'
+                ? 'Formato no permitido. Usa únicamente imágenes JPG, PNG, WEBP o GIF.'
+                : 'Invalid format. Only JPG, PNG, WEBP, or GIF images are allowed.'));
+            return;
+        }
+        if (file.size > 10 * 1024 * 1024) {
+            reject(new Error(currentLang === 'es'
+                ? 'La imagen es demasiado pesada (máx. 10 MB).'
+                : 'Image is too large (max 10 MB).'));
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error(currentLang === 'es' ? 'No se pudo leer la imagen.' : 'Could not read image.'));
+        reader.onload = (event) => {
+            const rawDataUrl = event.target.result;
+            if (fileType === 'image/gif' && file.size <= 1.4 * 1024 * 1024) {
+                resolve(rawDataUrl);
+                return;
+            }
+            const img = new Image();
+            img.onerror = () => reject(new Error(currentLang === 'es' ? 'El archivo no es una imagen válida.' : 'File is not a valid image.'));
+            img.onload = () => {
+                const maxSide = 512;
+                let w = img.naturalWidth || img.width;
+                let h = img.naturalHeight || img.height;
+                if (!w || !h) {
+                    reject(new Error(currentLang === 'es' ? 'Imagen corrupta o sin dimensiones.' : 'Corrupted image.'));
+                    return;
+                }
+                if (w > maxSide || h > maxSide) {
+                    const ratio = Math.min(maxSide / w, maxSide / h);
+                    w = Math.max(1, Math.round(w * ratio));
+                    h = Math.max(1, Math.round(h * ratio));
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = w;
+                canvas.height = h;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, w, h);
+                ctx.drawImage(img, 0, 0, w, h);
+                resolve(canvas.toDataURL('image/jpeg', 0.86));
+            };
+            img.src = rawDataUrl;
+        };
+        reader.readAsDataURL(file);
+    });
+}
+
 function initAvatarUpload() {
     const container = document.getElementById('avatarContainer');
     const input = document.getElementById('avatarInput');
@@ -204,22 +259,19 @@ function initAvatarUpload() {
 
     container.addEventListener('click', () => input.click());
 
-    input.addEventListener('change', (e) => {
+    input.addEventListener('change', async (e) => {
         const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = async (event) => {
-                const base64 = event.target.result;
+        if (!file) return;
 
-                // Ask for confirmation
-                if (confirm(currentLang === 'es' ? '¿Deseas guardar esta imagen como tu nueva foto de perfil?' : 'Do you want to save this image as your new profile picture?')) {
-                    await saveProfileImage(base64);
-                } else {
-                    // Reset input so it can be selected again
-                    input.value = '';
-                }
-            };
-            reader.readAsDataURL(file);
+        try {
+            const safeBase64 = await compressAvatarFile(file);
+            if (confirm(currentLang === 'es' ? '¿Deseas guardar esta imagen como tu nueva foto de perfil?' : 'Do you want to save this image as your new profile picture?')) {
+                await saveProfileImage(safeBase64);
+            }
+        } catch (err) {
+            alert(err.message || (currentLang === 'es' ? 'Imagen no válida.' : 'Invalid image.'));
+        } finally {
+            input.value = '';
         }
     });
 }
@@ -230,31 +282,57 @@ async function saveProfileImage(base64) {
 
     const userId = user.Id || user.id || 0;
     const cfg = window.VERBMASTER_API;
-    const updatedData = {
-        Id: parseInt(userId),
-        Name: document.getElementById('editUsername').value || user.Name || user.name,
-        Email: document.getElementById('editEmail').value || user.Email || user.email,
-        ProfilePicture: base64
+    const token = user.Token || user.token || '';
+    const avatarContainer = document.getElementById('avatarContainer');
+    const setBusy = (busy) => {
+        if (!avatarContainer) return;
+        avatarContainer.style.opacity = busy ? '0.55' : '1';
+        avatarContainer.style.pointerEvents = busy ? 'none' : '';
     };
 
-    const persistLocalProfile = (nextUser) => {
-        const obfuscated = btoa(encodeURIComponent(JSON.stringify(nextUser)));
-        localStorage.setItem('verbmaster_user', obfuscated);
-        if (cfg) {
-            const list = cfg.getStoredList('verbmaster_demo_users', cfg.DEMO_USERS);
-            const idx = list.findIndex(u => String(u.Id ?? u.id) === String(userId));
-            if (idx >= 0) {
-                list[idx] = { ...list[idx], Name: nextUser.Name, Email: nextUser.Email, ProfilePicture: nextUser.ProfilePicture };
-                cfg.saveStoredList('verbmaster_demo_users', list);
+    setBusy(true);
+    try {
+        // AI Vision Safety Check before saving profile picture
+        if (cfg && cfg.NOSQL_BASE && token && token !== 'demo-jwt-token') {
+            const modRes = await fetch(`${cfg.NOSQL_BASE}/ai/moderate-avatar`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ imageDataUrl: base64 })
+            });
+            const modData = await modRes.json().catch(() => ({}));
+            if (!modRes.ok || modData.approved !== true) {
+                throw new Error(modData.reason || (currentLang === 'es'
+                    ? 'Imagen rechazada: contiene contenido obsceno o no apropiado para una foto de perfil.'
+                    : 'Image rejected: inappropriate or obscene content for a profile picture.'));
             }
         }
-        updateAvatarUI(base64);
-        initProfile(nextUser);
-        alert(currentLang === 'es' ? '¡Foto de perfil actualizada correctamente!' : 'Profile picture updated successfully!');
-    };
 
-    try {
-        const token = user.Token || user.token || '';
+        const updatedData = {
+            Id: parseInt(userId),
+            Name: document.getElementById('editUsername').value || user.Name || user.name,
+            Email: document.getElementById('editEmail').value || user.Email || user.email,
+            ProfilePicture: base64
+        };
+
+        const persistLocalProfile = (nextUser) => {
+            const obfuscated = btoa(encodeURIComponent(JSON.stringify(nextUser)));
+            localStorage.setItem('verbmaster_user', obfuscated);
+            if (cfg) {
+                const list = cfg.getStoredList('verbmaster_demo_users', cfg.DEMO_USERS);
+                const idx = list.findIndex(u => String(u.Id ?? u.id) === String(userId));
+                if (idx >= 0) {
+                    list[idx] = { ...list[idx], Name: nextUser.Name, Email: nextUser.Email, ProfilePicture: nextUser.ProfilePicture };
+                    cfg.saveStoredList('verbmaster_demo_users', list);
+                }
+            }
+            updateAvatarUI(base64);
+            initProfile(nextUser);
+            alert(currentLang === 'es' ? '¡Foto de perfil actualizada correctamente!' : 'Profile picture updated successfully!');
+        };
+
         if (!cfg || cfg.shouldTryBackend) {
             const response = await fetch(`${API_URL}/update-profile`, {
                 method: 'PUT',
@@ -268,7 +346,12 @@ async function saveProfileImage(base64) {
 
             if (!response.ok) {
                 const errorText = await response.text();
-                throw new Error(errorText || `Error del servidor (${response.status})`);
+                let cleanMsg = errorText;
+                try {
+                    const parsedErr = JSON.parse(errorText);
+                    if (parsedErr && parsedErr.message) cleanMsg = parsedErr.message;
+                } catch { }
+                throw new Error(cleanMsg || `Error del servidor (${response.status})`);
             }
 
             const newUser = await response.json();
@@ -278,12 +361,24 @@ async function saveProfileImage(base64) {
         }
         persistLocalProfile({ ...user, ...updatedData });
     } catch (error) {
-        if ((error instanceof TypeError || /failed to fetch/i.test(error.message || '')) && cfg) {
-            persistLocalProfile({ ...user, ...updatedData });
+        if ((error instanceof TypeError || /failed to fetch/i.test(error.message || '')) && cfg && !/rechazada|apropiada|obsceno|moderation/i.test(error.message || '')) {
+            const fallbackUser = {
+                ...user,
+                Name: document.getElementById('editUsername').value || user.Name || user.name,
+                Email: document.getElementById('editEmail').value || user.Email || user.email,
+                ProfilePicture: base64
+            };
+            const obfuscated = btoa(encodeURIComponent(JSON.stringify(fallbackUser)));
+            localStorage.setItem('verbmaster_user', obfuscated);
+            updateAvatarUI(base64);
+            initProfile(fallbackUser);
+            alert(currentLang === 'es' ? '¡Foto de perfil actualizada correctamente!' : 'Profile picture updated successfully!');
             return;
         }
         console.error("Error saving avatar:", error);
-        alert((currentLang === 'es' ? 'Error al guardar la imagen: ' : 'Error saving image: ') + error.message);
+        alert((currentLang === 'es' ? 'No se guardó la imagen: ' : 'Could not save image: ') + error.message);
+    } finally {
+        setBusy(false);
     }
 }
 

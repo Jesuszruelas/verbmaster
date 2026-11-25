@@ -128,5 +128,48 @@ namespace VerbMaster.Services
                 return (503, JsonSerializer.Serialize(new { message = "Servicio de notificaciones (MongoDB Atlas / Node.js) no disponible temporalmente." }));
             }
         }
+
+        public async Task<(bool Approved, string Reason)> ModerateAvatarAsync(string imageDataUrl)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient();
+                client.Timeout = TimeSpan.FromSeconds(14);
+
+                var payload = JsonSerializer.Serialize(new { imageDataUrl });
+                using var req = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/api/ai/moderate-avatar")
+                {
+                    Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                };
+                if (!string.IsNullOrEmpty(InternalKey))
+                {
+                    req.Headers.Add("x-internal-key", InternalKey);
+                }
+
+                using var res = await client.SendAsync(req);
+                var body = await res.Content.ReadAsStringAsync();
+
+                using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+                var root = doc.RootElement;
+                bool approved = root.TryGetProperty("approved", out var appProp) && appProp.ValueKind == JsonValueKind.True;
+                string reason = root.TryGetProperty("reason", out var reasonProp) && reasonProp.ValueKind == JsonValueKind.String
+                    ? (reasonProp.GetString() ?? string.Empty)
+                    : string.Empty;
+
+                if (!res.IsSuccessStatusCode)
+                {
+                    return (false, string.IsNullOrWhiteSpace(reason)
+                        ? "No se pudo verificar si la imagen es apropiada en este momento."
+                        : reason);
+                }
+
+                return (approved, reason);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Avatar moderation request failed.");
+                return (false, "No se pudo verificar que la imagen sea apropiada en este momento. Intenta de nuevo en unos segundos.");
+            }
+        }
     }
 }
