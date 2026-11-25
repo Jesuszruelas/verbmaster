@@ -860,7 +860,7 @@
     renderClipList();
     renderSubtitles();
 
-    document.getElementById('clipSeriesTitle').textContent = `${clip.series} · "${clip.targetVerb}"`;
+    document.getElementById('clipSeriesTitle').textContent = `${clip.series} · ${clip.categoryLabel}`;
     document.getElementById('clipLicenseBadge').textContent = clip.license;
     document.getElementById('clipGapPrompt').innerHTML = clip.quoteGap.replace(
       '[GAP]',
@@ -872,6 +872,16 @@
     document.getElementById('clipPhoneticEs').textContent = clip.phoneticEs;
     document.getElementById('clipFormsValue').textContent = clip.verbForms;
     document.getElementById('clipSpellingTip').textContent = clip.spellingTip;
+
+    const writtenGuide = document.getElementById('clipWrittenGuide');
+    const toggleWrittenBtn = document.getElementById('clipToggleWrittenBtn');
+    const alreadyDone = completedIds.has(clip.id);
+    if (writtenGuide) writtenGuide.style.display = alreadyDone ? 'block' : 'none';
+    if (toggleWrittenBtn) {
+      toggleWrittenBtn.innerHTML = alreadyDone
+        ? '<i class="fa-solid fa-eye-slash"></i> Ocultar escritura'
+        : '<i class="fa-solid fa-eye"></i> Mostrar cómo se escribe';
+    }
 
     const dictInput = document.getElementById('clipWriteInput');
     if (dictInput) {
@@ -960,6 +970,13 @@
     if (isCorrect) {
       saveCompleted(clip.id);
       renderClipList();
+      const writtenGuide = document.getElementById('clipWrittenGuide');
+      const toggleWrittenBtn = document.getElementById('clipToggleWrittenBtn');
+      if (writtenGuide) writtenGuide.style.display = 'block';
+      if (toggleWrittenBtn) toggleWrittenBtn.innerHTML = '<i class="fa-solid fa-eye-slash"></i> Ocultar escritura';
+      if (feedback) {
+        feedback.innerHTML = `<strong>Correcto: "${clip.targetVerb}"</strong> · Frase completa: <em>"${clip.quoteFull}"</em><br>Pronunciación: ${clip.ipa} (${clip.phoneticEs}). ${clip.spellingTip}`;
+      }
       if (window.VERBMASTER_API && window.VERBMASTER_API.trackLearningEvent) {
         window.VERBMASTER_API.trackLearningEvent('clip_exercise', 'clips', {
           clipId: clip.id,
@@ -1075,13 +1092,15 @@
       });
     });
 
-    document.querySelectorAll('[data-sub-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('[data-sub-mode]').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        subtitleMode = btn.getAttribute('data-sub-mode') || 'both';
-        renderSubtitles();
-      });
+    document.getElementById('clipToggleWrittenBtn')?.addEventListener('click', () => {
+      const guide = document.getElementById('clipWrittenGuide');
+      const btn = document.getElementById('clipToggleWrittenBtn');
+      if (!guide || !btn) return;
+      const open = guide.style.display === 'none';
+      guide.style.display = open ? 'block' : 'none';
+      btn.innerHTML = open
+        ? '<i class="fa-solid fa-eye-slash"></i> Ocultar escritura'
+        : '<i class="fa-solid fa-eye"></i> Mostrar cómo se escribe';
     });
 
     document.querySelectorAll('[data-speed]').forEach((btn) => {

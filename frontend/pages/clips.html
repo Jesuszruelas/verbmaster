@@ -87,19 +87,12 @@
 
         <div class="clip-player-controls">
           <div class="clip-control-group">
-            <span>Subtítulos:</span>
-            <button type="button" class="clip-mini-pill active" data-sub-mode="both">EN + ES</button>
-            <button type="button" class="clip-mini-pill" data-sub-mode="en">Solo EN</button>
-            <button type="button" class="clip-mini-pill" data-sub-mode="hide">Ocultar (Oído)</button>
-          </div>
-          <div class="clip-control-group">
             <span>Velocidad:</span>
             <button type="button" class="clip-mini-pill" data-speed="0.75">0.75x Lento</button>
             <button type="button" class="clip-mini-pill active" data-speed="1">1.0x Normal</button>
           </div>
+          <span style="font-size:12px; color:#64748b;">Escucha la escena sin subtítulos y completa el ejercicio</span>
         </div>
-
-        <div id="clipSubtitleOverlay" class="clip-subtitle-box"></div>
 
         <!-- Exercise + Pronunciation Grid -->
         <div class="clip-exercise-grid">
@@ -131,11 +124,18 @@
                 <strong id="clipPhoneticEs">FÓ-lou</strong>
               </div>
             </div>
-            <div class="clip-forms-strip">
-              <span>Formas:</span>
-              <strong id="clipFormsValue">follow · followed · followed</strong>
+            <div id="clipWrittenGuide" style="display:none; margin-bottom:10px; padding:10px 12px; border-radius:12px; background:rgba(0,122,255,0.06); border:1px solid rgba(0,122,255,0.14);">
+              <div class="clip-forms-strip">
+                <span>Formas:</span>
+                <strong id="clipFormsValue">follow · followed · followed</strong>
+              </div>
+              <p id="clipSpellingTip" class="clip-spelling-tip" style="margin-bottom:0;"></p>
             </div>
-            <p id="clipSpellingTip" class="clip-spelling-tip"></p>
+            <div style="margin-bottom:10px;">
+              <button type="button" id="clipToggleWrittenBtn" class="clip-mini-pill">
+                <i class="fa-solid fa-eye"></i> Mostrar cómo se escribe
+              </button>
+            </div>
 
             <div class="clip-audio-actions">
               <button type="button" id="clipSpeakWordSlowBtn" class="ai-action-pill"><i class="fa-solid fa-volume-low"></i> Palabra lento</button>
@@ -167,7 +167,7 @@
       });
     });
   </script>
-  <script src="../src/js/clips.js?v=20261124m" charset="utf-8"></script>
+  <script src="../src/js/clips.js?v=20261124n" charset="utf-8"></script>
   <script src="../src/js/cat-assistant.js?v=20261124j" charset="utf-8"></script>
 </body>
 </html>
