@@ -8,6 +8,11 @@
 }
  */
 
+:root {
+	--vm-safe-top: env(safe-area-inset-top, 0px);
+	--vm-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 * {
 	margin: 0;
 	padding: 0;
@@ -126,8 +131,12 @@ body {
 }
 
 /* Adjust User Status and Dark Mode when scrolled */
+.header>div[style*="position: absolute"] {
+	top: calc(16px + var(--vm-safe-top)) !important;
+}
+
 .header.scrolled>div[style*="position: absolute"] {
-	top: 15px !important;
+	top: calc(14px + var(--vm-safe-top)) !important;
 }
 
 .header.scrolled .btn-header {
@@ -137,7 +146,8 @@ body {
 
 /* Slim Header for Profile and Quizzes */
 .nav-header-slim {
-	height: 70px;
+	min-height: calc(64px + var(--vm-safe-top));
+	height: auto;
 	background: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%);
 	position: fixed;
 	top: 0;
@@ -147,7 +157,7 @@ body {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 0 40px;
+	padding: calc(10px + var(--vm-safe-top)) 40px 10px;
 	box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
 }
 
@@ -6741,9 +6751,20 @@ a,
 		transform: translateX(0) translateY(0);
 	}
 
-	/* Ensure slim header user menu never overflows on narrow screens */
+	/* Ensure slim header & standalone PWA top bars clear iPhone notch / Dynamic Island cleanly */
 	.nav-header-slim {
-		padding-top: env(safe-area-inset-top);
+		height: auto !important;
+		min-height: calc(56px + var(--vm-safe-top)) !important;
+		padding: calc(10px + var(--vm-safe-top)) 12px 10px !important;
+		box-sizing: border-box !important;
+	}
+
+	.profile-page .header-spacer {
+		height: calc(76px + var(--vm-safe-top)) !important;
+	}
+
+	.page-header-blue {
+		padding-top: calc(78px + var(--vm-safe-top)) !important;
 	}
 
 	.nav-header-slim .glass-pill-icon {
@@ -6783,18 +6804,24 @@ a,
 	}
 
 	.header {
-		padding: calc(48px + env(safe-area-inset-top)) 12px 16px !important;
-		min-height: 146px !important;
+		padding: calc(64px + var(--vm-safe-top)) 12px 16px !important;
+		min-height: calc(162px + var(--vm-safe-top)) !important;
 	}
 
 	.header-spacer {
-		height: 158px !important;
+		height: calc(174px + var(--vm-safe-top)) !important;
+	}
+
+	.header>div[style*="position: absolute"],
+	.header.scrolled>div[style*="position: absolute"] {
+		top: calc(12px + var(--vm-safe-top)) !important;
+		right: 12px !important;
 	}
 
 	.header.scrolled {
-		height: calc(54px + env(safe-area-inset-top)) !important;
-		min-height: calc(54px + env(safe-area-inset-top)) !important;
-		padding: env(safe-area-inset-top) 12px 0 !important;
+		height: calc(62px + var(--vm-safe-top)) !important;
+		min-height: calc(62px + var(--vm-safe-top)) !important;
+		padding: var(--vm-safe-top) 12px 0 !important;
 		overflow: hidden !important;
 	}
 
@@ -6972,7 +6999,7 @@ a,
 
 	/* Clips mobile ergonomics */
 	.clips-hero-header {
-		padding: calc(74px + env(safe-area-inset-top)) 14px 48px !important;
+		padding: calc(82px + var(--vm-safe-top)) 14px 48px !important;
 	}
 
 	.clips-hero-header h1 {

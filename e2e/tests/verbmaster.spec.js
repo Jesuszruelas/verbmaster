@@ -165,6 +165,19 @@ test.describe('VerbMaster Frontend E2E', () => {
       expect(clipsTop).toBeGreaterThan(600);
       expect(clipsTop).toBeLessThan(844);
 
+      // Simulate iOS Home Screen standalone status bar safe area (59px) and verify top bar clears it completely
+      const safeClearance = await page.evaluate(() => {
+        document.documentElement.style.setProperty('--vm-safe-top', '59px');
+        const nav = document.querySelector('.nav-header-slim');
+        const backPill = nav?.querySelector('a.glass-pill');
+        return {
+          navHeight: nav?.getBoundingClientRect().height || 0,
+          pillTop: backPill?.getBoundingClientRect().top || 0,
+        };
+      });
+      expect(safeClearance.navHeight).toBeGreaterThanOrEqual(110);
+      expect(safeClearance.pillTop).toBeGreaterThanOrEqual(65);
+
       await page.evaluate(() => {
         localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify({ Id: 42, Name: 'Student', Email: 's@test.com', Token: 't' }))));
       });
