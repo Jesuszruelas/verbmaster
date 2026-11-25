@@ -362,24 +362,6 @@
                 showOfflineToast(true);
             }
         }
-
-        document.addEventListener('click', (e) => {
-            const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-            if (!a || e.defaultPrevented || a.target || a.hasAttribute('download')) return;
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            const hrefAttr = a.getAttribute('href') || '';
-            if (!hrefAttr || hrefAttr.startsWith('#') || hrefAttr.startsWith('javascript:')) return;
-            try {
-                const dest = new URL(a.href, window.location.href);
-                if (dest.origin !== window.location.origin) return;
-                if (dest.pathname === window.location.pathname && dest.search === window.location.search) return;
-                if (document.body) document.body.classList.add('vm-page-leaving');
-            } catch { }
-        });
-
-        window.addEventListener('pageshow', () => {
-            if (document.body) document.body.classList.remove('vm-page-leaving');
-        });
     })();
 
     // Performance: preconnect API origins & prefetch internal HTML pages on hover/touch

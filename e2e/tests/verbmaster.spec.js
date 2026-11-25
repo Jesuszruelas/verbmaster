@@ -124,7 +124,7 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(colors.bg).not.toBe(colors.fg);
     expect(colors.bg).not.toBe('rgb(255, 255, 255)');
 
-    // Close modal and verify floating Liquid Glass capsule navbar on mobile viewport
+    // Close modal and verify floating Liquid Glass capsule navbar stays fixed at t=0 and navigates cleanly between Verbos, Clips, and Quizzes
     await page.locator('#verbDetailModal .dict-close-btn').click();
     const isMobile = await page.evaluate(() => window.innerWidth <= 768);
     if (isMobile) {
@@ -134,14 +134,37 @@ test.describe('VerbMaster Frontend E2E', () => {
         return {
           borderRadius: st.borderRadius,
           left: r.left,
+          top: r.top,
           rightGap: window.innerWidth - r.right,
           bottomGap: window.innerHeight - r.bottom,
+          bodyTransform: getComputedStyle(document.body).transform,
         };
       });
       expect(navStyle.borderRadius).toBe('999px');
+      expect(navStyle.bodyTransform).toBe('none');
+      expect(navStyle.top).toBeGreaterThan(600);
+      expect(navStyle.top).toBeLessThan(844);
       expect(navStyle.left).toBeGreaterThanOrEqual(8);
       expect(navStyle.rightGap).toBeGreaterThanOrEqual(8);
       expect(navStyle.bottomGap).toBeGreaterThanOrEqual(8);
+
+      // Navigate via navbar to Clips and Quizzes without getting stuck
+      await page.locator('#vmTabClipsBtn').click();
+      await page.waitForURL('**/pages/clips.html');
+      await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
+      const clipsTop = await page.locator('#vmMobileTabBar').evaluate((el) => el.getBoundingClientRect().top);
+      expect(clipsTop).toBeGreaterThan(600);
+      expect(clipsTop).toBeLessThan(844);
+
+      await page.evaluate(() => {
+        localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify({ Id: 42, Name: 'Student', Email: 's@test.com', Token: 't' }))));
+      });
+      await page.locator('#vmTabQuizBtn').click();
+      await page.waitForURL('**/pages/quizz.html');
+      await expect(page.locator('#vmTabQuizBtn')).toHaveClass(/is-active/);
+      const quizTop = await page.locator('#vmMobileTabBar').evaluate((el) => el.getBoundingClientRect().top);
+      expect(quizTop).toBeGreaterThan(600);
+      expect(quizTop).toBeLessThan(844);
     }
   });
 

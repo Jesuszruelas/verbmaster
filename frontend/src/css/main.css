@@ -6621,6 +6621,9 @@ a,
 		right: 12px;
 		bottom: calc(10px + env(safe-area-inset-bottom));
 		z-index: 3500;
+		transform: translateZ(0);
+		pointer-events: auto;
+		touch-action: manipulation;
 		border-radius: 999px;
 		background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(244, 247, 252, 0.74));
 		backdrop-filter: blur(26px) saturate(190%);
@@ -6657,6 +6660,9 @@ a,
 		font-weight: 600;
 		letter-spacing: -0.01em;
 		cursor: pointer;
+		touch-action: manipulation;
+		-webkit-user-select: none;
+		user-select: none;
 		transition: transform 0.14s ease, color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
 	}
 
@@ -7297,49 +7303,23 @@ body.dark-mode .cat-auth-btn-cancel {
 }
 
 /* ==========================================================================
-   SKELETON LOADERS, NATIVE MICRO-TRANSITIONS & PWA OFFLINE INDICATOR
+   SKELETON LOADERS, SAFE CONTENT TRANSITIONS & PWA OFFLINE INDICATOR
    ========================================================================== */
-@view-transition {
-	navigation: auto;
+@keyframes vmContentFadeIn {
+	from { opacity: 0; }
+	to { opacity: 1; }
 }
 
-::view-transition-old(root) {
-	animation: vmViewFadeOut 0.16s ease both;
-}
-
-::view-transition-new(root) {
-	animation: vmViewFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes vmViewFadeOut {
-	from { opacity: 1; transform: translateY(0); }
-	to { opacity: 0.72; transform: translateY(-4px); }
-}
-
-@keyframes vmViewFadeIn {
-	from { opacity: 0.72; transform: translateY(6px); }
-	to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes vmPageEnter {
-	from { opacity: 0; transform: translateY(6px); }
-	to { opacity: 1; transform: translateY(0); }
-}
-
-body {
-	animation: vmPageEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-body.vm-page-leaving {
-	opacity: 0.72;
-	transform: translateY(-4px);
-	transition: opacity 0.14s ease, transform 0.14s ease;
+.container,
+.clips-workspace,
+.profile-container {
+	animation: vmContentFadeIn 0.2s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
-	body,
-	::view-transition-old(root),
-	::view-transition-new(root) {
+	.container,
+	.clips-workspace,
+	.profile-container {
 		animation: none !important;
 	}
 }

@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'verbmaster-pwa-v1-20261125';
+const CACHE_VERSION = 'verbmaster-pwa-v2-20261125b';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -100,7 +100,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static CSS / JS / assets: Stale-while-revalidate (matches base path ignoring cache-buster if offline)
+  // Static CSS / JS / assets: Network-first for HTML/CSS/JS so updates land immediately;
+  // offline fallback ignores query strings so cached assets still work offline.
+  if (url.pathname.endsWith('.css') || url.pathname.endsWith('.js')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  // Images, manifest & icons: Stale-while-revalidate
   event.respondWith(
     caches.match(req, { ignoreSearch: true }).then((cached) => {
       const networkFetch = fetch(req)

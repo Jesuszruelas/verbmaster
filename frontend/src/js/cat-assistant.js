@@ -930,11 +930,11 @@
 
     const barHtml = `
       <nav id="vmMobileTabBar" class="vm-mobile-tabbar" aria-label="Navegación rápida">
-        <a href="${homeHref}" class="vm-tab-item ${isHome ? 'is-active' : ''}">
+        <a href="${homeHref}" id="vmTabHomeBtn" class="vm-tab-item ${isHome ? 'is-active' : ''}">
           <i class="fa-solid fa-book-open"></i>
           <span>Verbos</span>
         </a>
-        <a href="${clipsHref}" class="vm-tab-item ${isClips ? 'is-active' : ''}">
+        <a href="${clipsHref}" id="vmTabClipsBtn" class="vm-tab-item ${isClips ? 'is-active' : ''}">
           <i class="fa-solid fa-film"></i>
           <span>Clips</span>
         </a>
@@ -946,7 +946,7 @@
           <i class="fa-solid fa-book"></i>
           <span>Diccionario</span>
         </button>
-        <a href="${user ? profileHref : loginHref}" class="vm-tab-item ${isProfile ? 'is-active' : ''}">
+        <a href="${user ? profileHref : loginHref}" id="vmTabProfileBtn" class="vm-tab-item ${isProfile ? 'is-active' : ''}">
           <i class="fa-solid fa-user"></i>
           <span>${user ? 'Perfil' : 'Entrar'}</span>
         </a>
@@ -955,7 +955,29 @@
     document.body.insertAdjacentHTML('beforeend', barHtml);
     document.body.classList.add('vm-has-tabbar');
 
+    document.getElementById('vmTabHomeBtn')?.addEventListener('click', (e) => {
+      if (isHome) {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    document.getElementById('vmTabClipsBtn')?.addEventListener('click', (e) => {
+      if (isClips) {
+        e.preventDefault();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
     document.getElementById('vmTabQuizBtn')?.addEventListener('click', () => {
+      if (isQuiz) {
+        const quizMenu = document.getElementById('quizMenu');
+        if (quizMenu && quizMenu.classList.contains('hidden') && typeof window.showMainMenu === 'function') {
+          window.showMainMenu();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
       const hasUser = Boolean(localStorage.getItem('verbmaster_user'));
       window.location.href = hasUser ? quizHref : loginHref;
     });
