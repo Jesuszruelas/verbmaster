@@ -94,7 +94,7 @@
           const cfgSanitizeAvatar = cfg && cfg.sanitizeAvatarUrl ? cfg.sanitizeAvatarUrl : (() => '');
           const safeAvatarSrc = cfgSanitizeAvatar(user.ProfilePicture || user.profilePicture);
           const avatarHtml = safeAvatarSrc
-            ? `<img src="${cfgEsc(safeAvatarSrc)}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover;">`
+            ? `<img src="${cfgEsc(safeAvatarSrc)}" alt="" style="width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; display: block;">`
             : `<i class="fa-solid fa-user-circle"></i>`;
 
           const userRole = user.Role || user.role || 'User';
@@ -136,13 +136,14 @@
           }
 
           statusEl.innerHTML = `
-            <a href="pages/profile.html" style="color: white; text-decoration: none; font-weight: 600; margin-right: 15px; display: flex; align-items: center; gap: 8px;">
-                ${avatarHtml} ${cfgEsc(displayName)}
+            <a href="pages/profile.html" aria-label="Mi Perfil" style="width: 100%; height: 100%; color: white; text-decoration: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden;">
+                ${avatarHtml}
             </a>`;
           statusEl.removeAttribute('data-i18n');
           statusEl.style.cursor = '';
-          statusEl.title = '';
-          statusEl.classList.add('glass-pill');
+          statusEl.title = displayName;
+          statusEl.querySelector('a')?.setAttribute('aria-label', displayName);
+          statusEl.classList.add('glass-pill', 'glass-pill-icon');
           statusEl.style.background = '';
         } catch (err) {
           console.error('Error parsing user data', err);

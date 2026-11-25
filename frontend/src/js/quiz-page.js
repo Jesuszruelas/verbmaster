@@ -59,8 +59,11 @@
       }
       if (!displayName) displayName = 'Usuario';
 
-      const nameDisplayEl = document.getElementById('userNameDisplay');
-      if (nameDisplayEl) nameDisplayEl.textContent = displayName;
+      const profileLinkEl = document.getElementById('userProfileLink');
+      if (profileLinkEl) {
+        profileLinkEl.title = displayName;
+        profileLinkEl.setAttribute('aria-label', displayName);
+      }
 
       const avatarContainer = document.getElementById('userAvatarContainer');
       if (avatarContainer) {
@@ -71,12 +74,12 @@
           const imgEl = document.createElement('img');
           imgEl.src = avatarImg;
           imgEl.alt = 'Avatar';
-          imgEl.style.cssText = 'width: 24px; height: 24px; border-radius: 50%; object-fit: cover;';
+          imgEl.style.cssText = 'width: calc(100% - 6px); height: calc(100% - 6px); border-radius: 50%; object-fit: cover; display: block;';
           avatarContainer.appendChild(imgEl);
         } else {
           const iconEl = document.createElement('i');
           iconEl.className = 'fa-solid fa-user-circle';
-          iconEl.style.cssText = 'color: white; font-size: 20px;';
+          iconEl.style.cssText = 'color: white; font-size: 18px;';
           avatarContainer.appendChild(iconEl);
         }
       }

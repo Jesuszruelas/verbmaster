@@ -54,22 +54,21 @@
       </div>
 
       <!-- Dark Mode Toggle -->
-      <button id="darkModeToggle" class="glass-pill" title="Modo Oscuro"
+      <button id="darkModeToggle" class="glass-pill glass-pill-icon" title="Modo Oscuro"
         style="cursor: pointer; border: none; width: 36px; height: 36px; padding: 0; justify-content: center;">
         <i class="fa-solid fa-moon"></i>
       </button>
       <!-- Settings -->
-      <a href="profile.html?tab=settings" class="glass-pill" title="Configuración"
+      <a href="profile.html?tab=settings" class="glass-pill glass-pill-icon" title="Configuración"
         style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; text-decoration: none;">
         <i class="fa-solid fa-gear"></i>
       </a>
       <!-- User Profile Link -->
-      <a href="profile.html" class="glass-pill"
-        style="text-decoration: none; padding: 5px 12px; display: flex; align-items: center; gap: 7px;">
-        <div id="userAvatarContainer" style="display: flex; align-items: center;">
+      <a href="profile.html" id="userProfileLink" class="glass-pill glass-pill-icon" title="Mi Perfil"
+        style="width: 36px; height: 36px; padding: 0; justify-content: center; color: white; text-decoration: none; overflow: hidden;">
+        <div id="userAvatarContainer" style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;">
           <!-- Avatar inserted via JS -->
         </div>
-        <span id="userNameDisplay" style="color: white; font-weight: 600; font-size: 14px;"></span>
       </a>
     </div>
   </div>
@@ -390,7 +389,7 @@
       </div>
     </div>
     <script src="../src/js/quiz.js?v=20261125v" charset="utf-8"></script>
-    <script src="../src/js/quiz-page.js?v=20261125v" charset="utf-8"></script>
+    <script src="../src/js/quiz-page.js?v=20261125x" charset="utf-8"></script>
   </div> <!-- End of .container -->
 
   <footer class="footer-complex">

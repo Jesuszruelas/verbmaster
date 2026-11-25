@@ -272,6 +272,7 @@ test.describe('VerbMaster Frontend E2E', () => {
     await expect(page.locator('#userStatus')).toBeVisible();
 
     const safety = await page.evaluate(() => {
+      const statusEl = document.getElementById('userStatus');
       const imgs = Array.from(document.querySelectorAll('#userStatus img'));
       const esc = window.VERBMASTER_API.escapeHtml('<script>1</script>');
       const badAv = window.VERBMASTER_API.sanitizeAvatarUrl('javascript:alert(1)');
@@ -279,7 +280,9 @@ test.describe('VerbMaster Frontend E2E', () => {
       return {
         xssTriggered: Boolean(window.__xssTriggered),
         imgCount: imgs.length,
-        statusText: document.getElementById('userStatus')?.textContent || '',
+        statusText: (statusEl?.textContent || '').trim(),
+        statusTitle: statusEl?.getAttribute('title') || '',
+        isCircularPill: Boolean(statusEl?.classList.contains('glass-pill-icon')),
         esc,
         badAv,
         goodAv,
@@ -288,7 +291,9 @@ test.describe('VerbMaster Frontend E2E', () => {
 
     expect(safety.xssTriggered).toBe(false);
     expect(safety.imgCount).toBe(0);
-    expect(safety.statusText).toContain('Hacker');
+    expect(safety.statusText).toBe('');
+    expect(safety.statusTitle).toContain('Hacker');
+    expect(safety.isCircularPill).toBe(true);
     expect(safety.esc).toBe('&lt;script&gt;1&lt;/script&gt;');
     expect(safety.badAv).toBe('');
     expect(safety.goodAv).toBe('data:image/png;base64,iVBORw0KGgo=');
