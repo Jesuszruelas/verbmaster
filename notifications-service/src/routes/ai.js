@@ -7,7 +7,7 @@ const { verifyJwt } = require('../middleware/auth');
 const router = express.Router();
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const FALLBACK_MODELS = [DEFAULT_MODEL, 'gemini-3.8-flash', 'gemini-2.5-flash'].filter(
+const FALLBACK_MODELS = [DEFAULT_MODEL, 'gemini-3.6-flash', 'gemini-3.8-flash'].filter(
   (v, i, arr) => Boolean(v) && arr.indexOf(v) === i
 );
 
