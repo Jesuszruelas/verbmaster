@@ -1977,10 +1977,14 @@
     );
     document.getElementById('clipGapEs').textContent = clip.translationEs;
 
-    document.getElementById('clipIpaValue').textContent = clip.ipa;
-    document.getElementById('clipPhoneticEs').textContent = clip.phoneticEs;
-    document.getElementById('clipFormsValue').textContent = clip.verbForms;
-    document.getElementById('clipSpellingTip').textContent = clip.spellingTip;
+    const ipaEl = document.getElementById('clipIpaValue');
+    if (ipaEl) ipaEl.textContent = clip.ipa;
+    const phoneticEsEl = document.getElementById('clipPhoneticEs');
+    if (phoneticEsEl) phoneticEsEl.textContent = clip.phoneticEs;
+    const formsEl = document.getElementById('clipFormsValue');
+    if (formsEl) formsEl.textContent = clip.verbForms;
+    const spellingTipEl = document.getElementById('clipSpellingTip');
+    if (spellingTipEl) spellingTipEl.textContent = clip.spellingTip;
 
     const writtenGuide = document.getElementById('clipWrittenGuide');
     const toggleWrittenBtn = document.getElementById('clipToggleWrittenBtn');

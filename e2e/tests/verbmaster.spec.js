@@ -315,6 +315,8 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(pillText).not.toContain('23');
 
     await expect(page.locator('#clipPlaylist .clip-list-item')).toHaveCount(81);
+    await expect(page.locator('#clipExerciseForm')).toBeVisible();
+    await expect(page.locator('#clipSpeakWordSlowBtn')).toHaveCount(0);
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
     expect(overflow).toBe(false);

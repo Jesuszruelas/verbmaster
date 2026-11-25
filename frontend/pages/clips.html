@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Clips y Pronunciación - Verb Master</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261125v">
+  <link rel="stylesheet" href="../src/css/main.css?v=20261125w">
   <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125v">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
@@ -118,57 +118,28 @@
           <span style="font-size:12px; color:#64748b;">Escucha la escena sin subtítulos y completa el ejercicio</span>
         </div>
 
-        <!-- Exercise + Pronunciation Grid -->
+        <!-- Listening & Writing Exercise (Horizontal Layout) -->
         <div class="clip-exercise-grid">
-          <section class="clip-card-box">
+          <section class="clip-card-box clip-card-horizontal">
             <h3><i class="fa-solid fa-pen-to-square" style="color:#007AFF;"></i> Escucha y escribe el verbo</h3>
-            <p id="clipGapPrompt" class="clip-gap-sentence"></p>
-            <p id="clipGapEs" class="clip-gap-es"></p>
-
-            <form id="clipExerciseForm" class="clip-write-form">
-              <input type="text" id="clipWriteInput" class="form-input" placeholder="Escribe la palabra exacta..." autocomplete="off" style="flex:1;">
-              <button type="submit" class="btn-primary-ios" style="padding:10px 16px;">Verificar</button>
-              <button type="button" id="clipHintBtn" class="btn-secondary-ios" style="padding:10px 12px;" title="Mostrar primeras letras">Pista</button>
-            </form>
-
-            <div class="clip-quick-label">O selecciona lo que escuchaste:</div>
-            <div id="clipQuickChoices" class="clip-quick-choices"></div>
+            <div class="clip-exercise-body">
+              <div class="clip-prompt-col">
+                <p id="clipGapPrompt" class="clip-gap-sentence"></p>
+                <p id="clipGapEs" class="clip-gap-es"></p>
+              </div>
+              <div class="clip-input-col">
+                <form id="clipExerciseForm" class="clip-write-form">
+                  <input type="text" id="clipWriteInput" class="form-input" placeholder="Escribe la palabra exacta..." autocomplete="off">
+                  <button type="submit" class="btn-primary-ios">Verificar</button>
+                  <button type="button" id="clipHintBtn" class="btn-secondary-ios" title="Mostrar primeras letras">Pista</button>
+                </form>
+                <div class="clip-quick-row">
+                  <span class="clip-quick-label">O selecciona lo que escuchaste:</span>
+                  <div id="clipQuickChoices" class="clip-quick-choices"></div>
+                </div>
+              </div>
+            </div>
             <div id="clipExerciseFeedback" class="clip-feedback" style="display:none;"></div>
-          </section>
-
-          <section class="clip-card-box">
-            <h3><i class="fa-solid fa-volume-high" style="color:#5856d6;"></i> Cómo se escucha y escribe</h3>
-            <div class="clip-phonetic-row">
-              <div class="clip-phonetic-pill">
-                <span>Fonética IPA</span>
-                <strong id="clipIpaValue">/ˈfɒl.oʊ/</strong>
-              </div>
-              <div class="clip-phonetic-pill">
-                <span>Suena aprox.</span>
-                <strong id="clipPhoneticEs">FÓ-lou</strong>
-              </div>
-            </div>
-            <div id="clipWrittenGuide" style="display:none; margin-bottom:10px; padding:10px 12px; border-radius:12px; background:rgba(0,122,255,0.06); border:1px solid rgba(0,122,255,0.14);">
-              <div class="clip-forms-strip">
-                <span>Formas:</span>
-                <strong id="clipFormsValue">follow · followed · followed</strong>
-              </div>
-              <p id="clipSpellingTip" class="clip-spelling-tip" style="margin-bottom:0;"></p>
-            </div>
-            <div style="margin-bottom:10px;">
-              <button type="button" id="clipToggleWrittenBtn" class="clip-mini-pill">
-                <i class="fa-solid fa-eye"></i> Mostrar cómo se escribe
-              </button>
-            </div>
-
-            <div class="clip-audio-actions">
-              <button type="button" id="clipSpeakWordSlowBtn" class="ai-action-pill"><i class="fa-solid fa-volume-low"></i> Palabra lento</button>
-              <button type="button" id="clipSpeakWordNormalBtn" class="ai-action-pill"><i class="fa-solid fa-volume-high"></i> Palabra normal</button>
-              <button type="button" id="clipSpeakPhraseBtn" class="ai-action-pill"><i class="fa-solid fa-comment-dots"></i> Frase completa</button>
-              <button type="button" id="clipPronounceBtn" class="ai-action-pill"><i class="fa-solid fa-microphone"></i> Repetir con voz</button>
-              <button type="button" id="clipAskMishiBtn" class="ai-action-pill"><i class="fa-solid fa-cat"></i> Preguntar a Mishi</button>
-            </div>
-            <div id="clipMicFeedback" class="clip-feedback" style="display:none; margin-top:10px;"></div>
           </section>
         </div>
       </main>
@@ -176,7 +147,7 @@
   </div>
 
   <script src="../src/js/pages-common.js?v=20261125v" charset="utf-8"></script>
-  <script src="../src/js/clips.js?v=20261125v" charset="utf-8"></script>
+  <script src="../src/js/clips.js?v=20261125w" charset="utf-8"></script>
   <script src="../src/js/cat-assistant.js?v=20261125v" charset="utf-8"></script>
 </body>
 </html>

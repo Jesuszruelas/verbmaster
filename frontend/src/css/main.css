@@ -6305,13 +6305,13 @@ body.dark-mode .clip-sub-es {
 
 .clip-exercise-grid {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	grid-template-columns: minmax(0, 1fr);
 	gap: 16px;
 	margin-top: 16px;
 }
 
 .clip-card-box {
-	padding: 16px;
+	padding: 18px 20px;
 	border-radius: 16px;
 	background: #f8fafc;
 	border: 1px solid rgba(15, 23, 42, 0.07);
@@ -6324,16 +6324,40 @@ body.dark-mode .clip-card-box {
 
 .clip-card-box h3 {
 	font-size: 15px;
-	margin: 0 0 10px;
+	margin: 0 0 12px;
 	display: flex;
 	align-items: center;
 	gap: 8px;
 }
 
+.clip-exercise-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+	gap: 18px;
+	align-items: center;
+}
+
+.clip-prompt-col {
+	min-width: 0;
+	padding-right: 14px;
+	border-right: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+body.dark-mode .clip-prompt-col {
+	border-right-color: rgba(255, 255, 255, 0.08);
+}
+
+.clip-input-col {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
 .clip-gap-sentence {
-	font-size: 15.5px;
+	font-size: 16px;
 	font-weight: 700;
-	margin: 0 0 4px;
+	margin: 0 0 6px;
 	line-height: 1.4;
 }
 
@@ -6346,12 +6370,30 @@ body.dark-mode .clip-card-box {
 .clip-gap-es {
 	font-size: 13px;
 	color: #64748b;
-	margin-bottom: 12px;
+	margin: 0;
 }
 
 .clip-write-form {
 	display: flex;
 	gap: 8px;
+	align-items: center;
+	flex-wrap: nowrap;
+}
+
+.clip-write-form input {
+	flex: 1 1 200px;
+	min-width: 0;
+}
+
+.clip-write-form button {
+	flex-shrink: 0;
+	padding: 10px 15px;
+}
+
+.clip-quick-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
 	flex-wrap: wrap;
 }
 
@@ -6359,7 +6401,8 @@ body.dark-mode .clip-card-box {
 	font-size: 12px;
 	font-weight: 600;
 	color: #64748b;
-	margin: 12px 0 6px;
+	margin: 0;
+	white-space: nowrap;
 }
 
 .clip-quick-choices {
@@ -6594,6 +6637,16 @@ html, body {
 	}
 	.clip-stage-header h2 {
 		font-size: 17px !important;
+	}
+	.clip-exercise-body {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 12px;
+	}
+	.clip-prompt-col {
+		padding-right: 0;
+		border-right: none;
+		padding-bottom: 10px;
+		border-bottom: 1px solid rgba(128, 128, 128, 0.14);
 	}
 	.clip-write-form {
 		display: grid;
