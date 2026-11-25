@@ -185,8 +185,11 @@ function updateAvatarUI(profilePicture) {
     const avatarImg = document.getElementById('avatarImage');
     const avatarIcon = document.getElementById('avatarIcon');
     if (avatarImg && avatarIcon) {
-        if (profilePicture) {
-            avatarImg.src = profilePicture;
+        const safeSrc = (window.VERBMASTER_API && window.VERBMASTER_API.sanitizeAvatarUrl)
+            ? window.VERBMASTER_API.sanitizeAvatarUrl(profilePicture)
+            : '';
+        if (safeSrc) {
+            avatarImg.src = safeSrc;
             avatarImg.style.display = 'block';
             avatarIcon.style.display = 'none';
         } else {
@@ -610,6 +613,15 @@ async function loadExamHistory() {
     const user = getAuthUser();
     if (!user) return;
 
+    historyTable.innerHTML = Array.from({ length: 4 }, () => `
+        <tr aria-hidden="true">
+            <td><div class="vm-skeleton" style="width:90px; height:14px;"></div></td>
+            <td><div class="vm-skeleton" style="width:130px; height:14px;"></div></td>
+            <td><div class="vm-skeleton" style="width:52px; height:22px; border-radius:999px;"></div></td>
+            <td><div class="vm-skeleton" style="width:76px; height:14px;"></div></td>
+        </tr>
+    `).join('');
+
     let history = [];
     const cfg = window.VERBMASTER_API;
     try {
@@ -700,10 +712,10 @@ async function loadExamHistory() {
 
         return `
         <tr>
-            <td>${formatDate(exam.date || exam.Date)}</td>
-            <td>${typeDisplay}</td>
-            <td><span class="score-badge ${getScoreClass(exam.score || exam.Score)}">${exam.score || exam.Score}</span></td>
-            <td>${exam.status || exam.Status}</td>
+            <td>${escapeNotifHtml(formatDate(exam.date || exam.Date))}</td>
+            <td>${escapeNotifHtml(typeDisplay)}</td>
+            <td><span class="score-badge ${getScoreClass(exam.score || exam.Score)}">${escapeNotifHtml(exam.score || exam.Score)}</span></td>
+            <td>${escapeNotifHtml(exam.status || exam.Status)}</td>
         </tr>
         `;
     }).join('');
@@ -931,10 +943,10 @@ function updateActivityList(history) {
                 <i class="fa-solid ${scoreVal > 7 ? 'fa-check' : 'fa-xmark'}"></i>
             </div>
             <div style="flex-grow: 1;">
-                <div style="font-weight: 600; font-size: 14px;">${typeDisplay}</div>
-                <div style="font-size: 12px; color: #718096;">${formatDate(h.date || h.Date)}</div>
+                <div style="font-weight: 600; font-size: 14px;">${escapeNotifHtml(typeDisplay)}</div>
+                <div style="font-size: 12px; color: #718096;">${escapeNotifHtml(formatDate(h.date || h.Date))}</div>
             </div>
-            <div style="font-weight: 700; color: #2d3748;">${scoreStr}</div>
+            <div style="font-weight: 700; color: #2d3748;">${escapeNotifHtml(scoreStr)}</div>
         </div>
         `;
     }).join('');
@@ -1253,6 +1265,18 @@ window.loadQuizReview = async function () {
     const listEl = document.getElementById('quizAttemptsList');
     if (!user || !listEl) return;
 
+    listEl.innerHTML = Array.from({ length: 3 }, () => `
+        <div class="attempt-card vm-skeleton-card" aria-hidden="true">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+                <div style="flex:1;">
+                    <div class="vm-skeleton" style="width:45%; height:16px; margin-bottom:8px;"></div>
+                    <div class="vm-skeleton" style="width:30%; height:12px;"></div>
+                </div>
+                <div class="vm-skeleton" style="width:88px; height:28px; border-radius:10px;"></div>
+            </div>
+        </div>
+    `).join('');
+
     const uid = user.Id || user.id;
     const token = user.Token || user.token || '';
     const cfg = window.VERBMASTER_API;
@@ -1420,6 +1444,14 @@ window.loadStudyNotes = async function () {
     const user = getAuthUser();
     const grid = document.getElementById('studyNotesGrid');
     if (!user || !grid) return;
+
+    grid.innerHTML = Array.from({ length: 3 }, () => `
+        <div class="study-note-card vm-skeleton-card" aria-hidden="true">
+            <div class="vm-skeleton" style="width:36%; height:20px; border-radius:999px; margin-bottom:10px;"></div>
+            <div class="vm-skeleton" style="width:72%; height:16px; margin-bottom:8px;"></div>
+            <div class="vm-skeleton" style="width:100%; height:36px;"></div>
+        </div>
+    `).join('');
 
     const uid = user.Id || user.id;
     const token = user.Token || user.token || '';

@@ -11,6 +11,11 @@ function allowTicketSubmission(ip) {
   const now = Date.now();
   const windowMs = 10 * 60 * 1000;
   const maxReqs = 6;
+  if (ticketRateMap.size > 500) {
+    for (const [k, v] of ticketRateMap.entries()) {
+      if (now - v.start > windowMs) ticketRateMap.delete(k);
+    }
+  }
   const entry = ticketRateMap.get(ip);
   if (!entry || now - entry.start > windowMs) {
     ticketRateMap.set(ip, { start: now, count: 1 });
@@ -20,6 +25,8 @@ function allowTicketSubmission(ip) {
   entry.count += 1;
   return true;
 }
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function isMongoReady() {
   return mongoose.connection.readyState === 1;
@@ -48,6 +55,9 @@ router.post('/', optionalJwt, async (req, res) => {
 
     if (!nombre || !email || !asunto || !mensaje) {
       return res.status(400).json({ message: 'Nombre, correo, asunto y mensaje son obligatorios.' });
+    }
+    if (!EMAIL_RE.test(email)) {
+      return res.status(400).json({ message: 'Ingresa un correo electrónico válido.' });
     }
 
     const doc = await SupportTicket.create({

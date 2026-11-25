@@ -7267,3 +7267,90 @@ body.dark-mode .cat-auth-btn-cancel {
 		min-height: 44px !important;
 	}
 }
+
+/* ==========================================================================
+   SKELETON LOADERS, NATIVE MICRO-TRANSITIONS & PWA OFFLINE INDICATOR
+   ========================================================================== */
+@view-transition {
+	navigation: auto;
+}
+
+::view-transition-old(root) {
+	animation: vmViewFadeOut 0.16s ease both;
+}
+
+::view-transition-new(root) {
+	animation: vmViewFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes vmViewFadeOut {
+	from { opacity: 1; transform: translateY(0); }
+	to { opacity: 0.72; transform: translateY(-4px); }
+}
+
+@keyframes vmViewFadeIn {
+	from { opacity: 0.72; transform: translateY(6px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes vmPageEnter {
+	from { opacity: 0; transform: translateY(6px); }
+	to { opacity: 1; transform: translateY(0); }
+}
+
+body {
+	animation: vmPageEnter 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.vm-page-leaving {
+	opacity: 0.72;
+	transform: translateY(-4px);
+	transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body,
+	::view-transition-old(root),
+	::view-transition-new(root) {
+		animation: none !important;
+	}
+}
+
+.vm-skeleton {
+	position: relative;
+	overflow: hidden;
+	border-radius: 8px;
+	background: linear-gradient(90deg, rgba(148, 163, 184, 0.18) 25%, rgba(148, 163, 184, 0.34) 50%, rgba(148, 163, 184, 0.18) 75%);
+	background-size: 200% 100%;
+	animation: vmSkeletonShimmer 1.35s ease-in-out infinite;
+}
+
+.vm-skeleton-card {
+	pointer-events: none;
+}
+
+@keyframes vmSkeletonShimmer {
+	0% { background-position: 200% 0; }
+	100% { background-position: -200% 0; }
+}
+
+.vm-offline-toast {
+	position: fixed;
+	top: 14px;
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 9998;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 16px;
+	border-radius: 999px;
+	background: rgba(15, 23, 42, 0.92);
+	color: #f8fafc;
+	font-size: 12.5px;
+	font-weight: 600;
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+}

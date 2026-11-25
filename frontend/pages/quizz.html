@@ -8,12 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Quizzes</title>
-  <link rel="stylesheet" href="../src/css/main.css?v=20261125g">
-  <link rel="stylesheet" href="../src/css/ios-dark-mode.css">
+  <link rel="stylesheet" href="../src/css/main.css?v=20261125h">
+  <link rel="stylesheet" href="../src/css/ios-dark-mode.css?v=20261125i">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
   <script src="../src/js/translations.js?v=20261125a" charset="utf-8"></script>
-  <script src="../src/js/api-config.js?v=20261125e" charset="utf-8"></script>
+  <script src="../src/js/api-config.js?v=20261125h" charset="utf-8"></script>
 </head>
 
 <body>
@@ -392,7 +394,7 @@
           // Map role to display name
           let roleDisplay = 'Usuario';
 
-          // Name Resolution Logic (Same as profile.js)
+          // Name Resolution Logic (Same as profile.js?v=20261125h)
           let displayName = user.Name || user.name || user.username;
           if (!displayName || displayName.trim() === '') {
             const displayEmail = user.Email || user.email;
@@ -405,14 +407,23 @@
 
           document.getElementById('userNameDisplay').textContent = displayName;
 
-          // Handle Avatar display
+          // Handle Avatar display safely
           const avatarContainer = document.getElementById('userAvatarContainer');
           if (avatarContainer) {
-            const avatarImg = user.ProfilePicture || user.profilePicture;
+            const safeAvatarFn = window.VERBMASTER_API && window.VERBMASTER_API.sanitizeAvatarUrl;
+            const avatarImg = safeAvatarFn ? safeAvatarFn(user.ProfilePicture || user.profilePicture) : '';
+            avatarContainer.innerHTML = '';
             if (avatarImg) {
-              avatarContainer.innerHTML = `<img src="${avatarImg}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover;">`;
+              const imgEl = document.createElement('img');
+              imgEl.src = avatarImg;
+              imgEl.alt = 'Avatar';
+              imgEl.style.cssText = 'width: 24px; height: 24px; border-radius: 50%; object-fit: cover;';
+              avatarContainer.appendChild(imgEl);
             } else {
-              avatarContainer.innerHTML = `<i class="fa-solid fa-user-circle" style="color: white; font-size: 20px;"></i>`;
+              const iconEl = document.createElement('i');
+              iconEl.className = 'fa-solid fa-user-circle';
+              iconEl.style.cssText = 'color: white; font-size: 20px;';
+              avatarContainer.appendChild(iconEl);
             }
           }
         } catch (e) {
@@ -449,7 +460,7 @@
         const dropdown = document.getElementById('tenseDropdown');
         if (dropdown) dropdown.classList.remove('show');
 
-        // selectedTense in quiz.js will be updated by syncQuizTense if needed,
+        // selectedTense in quiz.js?v=20261125h will be updated by syncQuizTense if needed,
         // but since they share the global scope now (after fixing the error), 
         // we can just set it.
         if (typeof selectedTense !== 'undefined') {
@@ -481,7 +492,7 @@
         window.location.href = '../index.html';
       }
     </script>
-    <script src="../src/js/quiz.js?v=20261125g" charset="utf-8"></script>
+    <script src="../src/js/quiz.js?v=20261125h" charset="utf-8"></script>
     <script>
       // Load verbs immediately (uses fallback if API unavailable)
       loadQuizVerbs();

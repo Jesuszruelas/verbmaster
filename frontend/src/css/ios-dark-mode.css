@@ -443,3 +443,8 @@ body.dark-mode .badge-learned {
 body.dark-mode .badge-learned i {
     color: #86efac !important;
 }
+
+body.dark-mode .vm-skeleton {
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.08) 25%, rgba(255, 255, 255, 0.16) 50%, rgba(255, 255, 255, 0.08) 75%);
+    background-size: 200% 100%;
+}

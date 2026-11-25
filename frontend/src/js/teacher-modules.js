@@ -100,7 +100,7 @@ function refreshTeacherStats() {
     if (sp) {
         if (s.length) {
             sp.innerHTML = s.slice(0, 3).map(function (x) {
-                return '<span style="display:inline-block;background:#E8F2FF;color:#007AFF;border-radius:6px;padding:2px 8px;margin:2px;font-size:12px;">' + x.name + '</span>';
+                return '<span style="display:inline-block;background:#E8F2FF;color:#007AFF;border-radius:6px;padding:2px 8px;margin:2px;font-size:12px;">' + tchEsc(x.name) + '</span>';
             }).join('') + (s.length > 3 ? '<span style="font-size:12px;color:#718096"> +' + (s.length - 3) + ' m\u00e1s</span>' : '');
         } else {
             sp.innerHTML = '<span style="color:#a0aec0">Sin estudiantes a\u00fan.</span>';
@@ -112,7 +112,7 @@ function refreshTeacherStats() {
         var at = tchGetTasks().filter(function (x) { return !x.done; });
         if (at.length) {
             tp.innerHTML = at.slice(0, 2).map(function (x) {
-                return '<div style="font-size:12px;padding:3px 0;color:#4a5568;">\uD83D\uDCCB ' + x.title + '</div>';
+                return '<div style="font-size:12px;padding:3px 0;color:#4a5568;">\uD83D\uDCCB ' + tchEsc(x.title) + '</div>';
             }).join('') + (at.length > 2 ? '<span style="font-size:11px;color:#718096">+' + (at.length - 2) + ' m\u00e1s</span>' : '');
         } else {
             tp.innerHTML = '<span style="color:#a0aec0">Sin ejercicios activos.</span>';
@@ -165,12 +165,24 @@ window.openTeacherModule = function (mod) {
 };
 
 /* ---- MODULE 1: Students ---- */
+function tchEsc(str) {
+    if (window.VERBMASTER_API && typeof window.VERBMASTER_API.escapeHtml === 'function') {
+        return window.VERBMASTER_API.escapeHtml(str);
+    }
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function renderStudentList(s) {
     if (!s.length) return '<div class="tch-empty" style="text-align:center;color:#a0aec0;padding:30px 0;">No hay alumnos registrados.</div>';
     return s.map(function (x, i) {
         return '<div class="tch-list-item">' +
-            '<div><i class="fa-solid fa-user-graduate" style="color:#007AFF;margin-right:8px;"></i>' + x.name +
-            ' <span style="display:inline-block;padding:3px 10px;border-radius:8px;font-size:11px;font-weight:600;background:#E8F2FF;color:#007AFF;">' + (x.level || 'A1') + '</span></div>' +
+            '<div><i class="fa-solid fa-user-graduate" style="color:#007AFF;margin-right:8px;"></i>' + tchEsc(x.name) +
+            ' <span style="display:inline-block;padding:3px 10px;border-radius:8px;font-size:11px;font-weight:600;background:#E8F2FF;color:#007AFF;">' + tchEsc(x.level || 'A1') + '</span></div>' +
             '<button class="tch-btn-danger" onclick="removeStudent(' + i + ')"><i class="fa-solid fa-trash"></i></button>' +
             '</div>';
     }).join('');
@@ -213,8 +225,8 @@ function renderTaskList(tasks) {
     return tasks.map(function (t, i) {
         return '<div class="tch-list-item" style="' + (t.done ? 'opacity:.55;' : '') + '">' +
             '<div>' +
-            '<div style="font-weight:600;">' + t.title + '</div>' +
-            '<div style="font-size:12px;color:#718096;">' + t.type + ' \u00b7 ' + t.level + ' \u00b7 ' + (t.due || 'Sin fecha') + '</div>' +
+            '<div style="font-weight:600;">' + tchEsc(t.title) + '</div>' +
+            '<div style="font-size:12px;color:#718096;">' + tchEsc(t.type) + ' \u00b7 ' + tchEsc(t.level) + ' \u00b7 ' + tchEsc(t.due || 'Sin fecha') + '</div>' +
             '</div>' +
             '<div style="display:flex;gap:6px;align-items:center;">' +
             (!t.done ? '<button class="tch-btn-primary" style="padding:5px 10px;font-size:12px;" onclick="markTaskDone(' + i + ')">\u2713</button>' : '<span style="font-size:12px;color:#34C759;font-weight:600;">\u2713 Hecho</span>') +
@@ -288,8 +300,8 @@ function renderReportsModule(box) {
                 var p = Math.floor(Math.random() * 60 + 20);
                 var e = Math.floor(Math.random() * 10);
                 return '<tr style="border-bottom:1px solid #f0f4f8;">' +
-                    '<td style="padding:10px 8px;"><i class="fa-solid fa-user-graduate" style="color:#007AFF;margin-right:6px;"></i>' + x.name + '</td>' +
-                    '<td style="padding:10px 8px;"><span style="display:inline-block;padding:3px 10px;border-radius:8px;font-size:11px;font-weight:600;background:#E8F2FF;color:#007AFF;">' + x.level + '</span></td>' +
+                    '<td style="padding:10px 8px;"><i class="fa-solid fa-user-graduate" style="color:#007AFF;margin-right:6px;"></i>' + tchEsc(x.name) + '</td>' +
+                    '<td style="padding:10px 8px;"><span style="display:inline-block;padding:3px 10px;border-radius:8px;font-size:11px;font-weight:600;background:#E8F2FF;color:#007AFF;">' + tchEsc(x.level || 'A1') + '</span></td>' +
                     '<td style="padding:10px 8px;"><div style="background:#e2e8f0;border-radius:8px;height:8px;width:100px;"><div style="background:#007AFF;border-radius:8px;height:8px;width:' + p + '%;"></div></div><span style="font-size:11px;color:#718096;">' + p + '%</span></td>' +
                     '<td style="padding:10px 8px;">' + e + ' completados</td>' +
                     '</tr>';

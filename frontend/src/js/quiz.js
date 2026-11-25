@@ -14,6 +14,18 @@ let quizStartTime = Date.now();
 let questionStartTime = Date.now();
 let currentQuizLevel = 'todos';
 
+function quizEsc(str) {
+    if (window.VERBMASTER_API && typeof window.VERBMASTER_API.escapeHtml === 'function') {
+        return window.VERBMASTER_API.escapeHtml(str);
+    }
+    return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 // SpeechSynthesis for quizzes
 let quizEnglishVoice = null;
 let quizSpanishVoice = null;
@@ -644,10 +656,10 @@ function showQuestion() {
     const questionHtml = `
         <div class="question-content">
             <span class="q-label">${t('quiz-verb-title') || 'Verbo'}</span>
-            <div class="q-verb">${verb.nameVerb} <span class="q-trans">(${verb.translation})</span></div>
+            <div class="q-verb">${quizEsc(verb.nameVerb)} <span class="q-trans">(${quizEsc(verb.translation)})</span></div>
             <div class="q-prompt">
-                ${t('quiz-if-present') || 'Si el'} <strong>${labels[promptForm]}</strong> ${t('quiz-is') || 'es'} "${verb[promptForm]}",
-                ${currentLang === 'es' ? '¿' : ''}${t('quiz-what-is') || 'cuál es el'} <strong>${labels[targetForm]}</strong>?
+                ${t('quiz-if-present') || 'Si el'} <strong>${quizEsc(labels[promptForm])}</strong> ${t('quiz-is') || 'es'} "${quizEsc(verb[promptForm])}",
+                ${currentLang === 'es' ? '¿' : ''}${t('quiz-what-is') || 'cuál es el'} <strong>${quizEsc(labels[targetForm])}</strong>?
             </div>
         </div>
     `;
@@ -690,9 +702,9 @@ function showCompletarQuestion() {
         <div class="question-content">
             <span class="q-label">${t('quiz-mode-completar') || 'Completar el texto'}</span>
             <div class="q-verb" style="font-size: 20px; line-height: 1.6; margin: 15px 0;">
-                ${sentenceParts[0]}<span style="color: #007aff; text-decoration: underline; font-weight: 700;">____</span>${sentenceParts[1]}
+                ${quizEsc(sentenceParts[0])}<span style="color: #007aff; text-decoration: underline; font-weight: 700;">____</span>${quizEsc(sentenceParts[1])}
             </div>
-            <div class="q-trans" style="opacity: 0.8; font-style: italic;">"${translation}"</div>
+            <div class="q-trans" style="opacity: 0.8; font-style: italic;">"${quizEsc(translation)}"</div>
         </div>
     `;
 
@@ -730,15 +742,15 @@ function showArrastrarQuestion() {
             
             <div class="drag-container" id="dragSource">
                 ${shuffledEnglish.map(v => `
-                    <div class="draggable-item" draggable="true" data-id="${v.id}">${v.english}</div>
+                    <div class="draggable-item" draggable="true" data-id="${quizEsc(v.id)}">${quizEsc(v.english)}</div>
                 `).join('')}
             </div>
 
             <div class="drop-zone" id="dropTarget">
                 ${shuffledSpanish.map(v => `
                     <div class="drop-item-pair">
-                        <span class="drop-item-label">${v.spanish}</span>
-                        <div class="drag-target-slot" data-id="${v.id}" data-filled="false">Suelte aquí</div>
+                        <span class="drop-item-label">${quizEsc(v.spanish)}</span>
+                        <div class="drag-target-slot" data-id="${quizEsc(v.id)}" data-filled="false">Suelte aquí</div>
                     </div>
                 `).join('')}
             </div>
@@ -793,16 +805,16 @@ function showFlashcardQuestion() {
             <div class="flashcard-container" id="flashcard" onclick="flipCard()">
                 <!-- Front Side (English) -->
                 <div class="flashcard-face flashcard-front">
-                    <h2 class="flashcard-word">${verb.nameVerb}</h2>
+                    <h2 class="flashcard-word">${quizEsc(verb.nameVerb)}</h2>
                     <p class="flashcard-hint">(Presiona para ver la traducción)</p>
                 </div>
                 <!-- Back Side (Spanish & Tenses) -->
                 <div class="flashcard-face flashcard-back">
-                    <h2 class="flashcard-translation">${verb.translation}</h2>
+                    <h2 class="flashcard-translation">${quizEsc(verb.translation)}</h2>
                     <div class="flashcard-tenses">
-                        <span class="tense-pill"><b>Presente:</b> ${verb.present}</span>
-                        <span class="tense-pill"><b>Pasado:</b> ${verb.past}</span>
-                        <span class="tense-pill"><b>Participio:</b> ${verb.participle}</span>
+                        <span class="tense-pill"><b>Presente:</b> ${quizEsc(verb.present)}</span>
+                        <span class="tense-pill"><b>Pasado:</b> ${quizEsc(verb.past)}</span>
+                        <span class="tense-pill"><b>Participio:</b> ${quizEsc(verb.participle)}</span>
                     </div>
                 </div>
             </div>
@@ -930,7 +942,7 @@ function checkAnswer() {
         playQuizAudio(correctAnswer); // Speak the correct answer
     } else {
         const displayCorrect = currentQuestion.correctAnswer;
-        feedback.innerHTML = `<span class="feedback-incorrect">❌ ${t('quiz-incorrect')} <strong>${displayCorrect}</strong></span>`;
+        feedback.innerHTML = `<span class="feedback-incorrect">❌ ${t('quiz-incorrect')} <strong>${quizEsc(displayCorrect)}</strong></span>`;
         feedback.className = "quiz-feedback feedback-incorrect";
         container.classList.add('incorrect-shake');
         if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('incorrect');
@@ -1373,8 +1385,8 @@ function showResults() {
                     <div style="padding:8px 10px; border-radius:10px; font-size:12.5px; background:${a.isCorrect ? 'rgba(52,199,89,0.1)' : 'rgba(255,59,48,0.1)'};">
                         <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
                             <div style="min-width:0;">
-                                <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${a.verbName || a.prompt || 'Pregunta'}</div>
-                                <div style="opacity:0.85;">Tu resp: <b>${a.userAnswer || '-'}</b> ${!a.isCorrect ? `· Correcta: <b style="color:#16a34a;">${a.correctAnswer}</b>` : ''}</div>
+                                <div style="font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${quizEsc(a.verbName || a.prompt || 'Pregunta')}</div>
+                                <div style="opacity:0.85;">Tu resp: <b>${quizEsc(a.userAnswer || '-')}</b> ${!a.isCorrect ? `· Correcta: <b style="color:#16a34a;">${quizEsc(a.correctAnswer)}</b>` : ''}</div>
                             </div>
                             <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
                                 ${!a.isCorrect ? `<button type="button" onclick="explainQuizResultError(${idx}, this)" class="ai-action-pill" style="padding:4px 10px; font-size:11.5px;">Explicar</button>` : ''}
@@ -1944,12 +1956,12 @@ window.explainQuizResultError = async function (idx, btnEl) {
         });
         const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
         box.innerHTML = `
-            <div><strong>${badge}:</strong> ${data.explanation || ''}</div>
-            ${data.rule ? `<div style="margin-top:3px;"><b>Regla:</b> ${data.rule}</div>` : ''}
-            ${data.mnemonic ? `<div style="margin-top:3px; color:#5856D6;"><b>Truco:</b> ${data.mnemonic}</div>` : ''}
+            <div><strong>${quizEsc(badge)}:</strong> ${quizEsc(data.explanation || '')}</div>
+            ${data.rule ? `<div style="margin-top:3px;"><b>Regla:</b> ${quizEsc(data.rule)}</div>` : ''}
+            ${data.mnemonic ? `<div style="margin-top:3px; color:#5856D6;"><b>Truco:</b> ${quizEsc(data.mnemonic)}</div>` : ''}
         `;
     } catch (err) {
-        box.innerHTML = `<span style="color:#d97706;">${err.message || 'No se pudo consultar la IA.'}</span>`;
+        box.innerHTML = `<span style="color:#d97706;">${quizEsc(err.message || 'No se pudo consultar la IA.')}</span>`;
     } finally {
         if (btnEl) btnEl.disabled = false;
     }

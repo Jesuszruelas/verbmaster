@@ -201,6 +201,15 @@ namespace VerbMaster
                 context.Response.Headers["X-Frame-Options"] = "DENY";
                 context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
                 context.Response.Headers["Permissions-Policy"] = "camera=(), geolocation=(), microphone=(self)";
+                context.Response.Headers["Content-Security-Policy"] =
+                    "default-src 'self'; " +
+                    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
+                    "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
+                    "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; " +
+                    "img-src 'self' data: blob: https:; " +
+                    "media-src 'self' data: blob: https:; " +
+                    "connect-src 'self' https://verbmaster-api-production.up.railway.app https://verbmaster-notifications-production.up.railway.app https://api.dictionaryapi.dev http://127.0.0.1:* http://localhost:*; " +
+                    "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
                 await next();
             });
 

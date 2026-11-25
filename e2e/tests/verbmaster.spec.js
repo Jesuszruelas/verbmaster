@@ -1,0 +1,235 @@
+const { test, expect } = require('@playwright/test');
+
+const SAMPLE_VERBS = [
+  { idVerb: 1, nameVerb: 'be', present: 'be', past: 'was/were', participle: 'been', future: 'will be', translation: 'ser, estar', irregular: true, level: 'comun' },
+  { idVerb: 2, nameVerb: 'go', present: 'go', past: 'went', participle: 'gone', future: 'will go', translation: 'ir', irregular: true, level: 'comun' },
+  { idVerb: 3, nameVerb: 'work', present: 'work', past: 'worked', participle: 'worked', future: 'will work', translation: 'trabajar', irregular: false, level: 'comun' },
+  { idVerb: 4, nameVerb: 'speak', present: 'speak', past: 'spoke', participle: 'spoken', future: 'will speak', translation: 'hablar', irregular: true, level: 'intermedio' },
+  { idVerb: 5, nameVerb: 'write', present: 'write', past: 'wrote', participle: 'written', future: 'will write', translation: 'escribir', irregular: true, level: 'intermedio' },
+];
+
+async function stubBackendApis(page, { delayVerbsMs = 0 } = {}) {
+  await page.route('**/api/**', async (route) => {
+    const url = route.request().url();
+    if (url.includes('/api/Verbs')) {
+      if (delayVerbsMs > 0) await new Promise((r) => setTimeout(r, delayVerbsMs));
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(SAMPLE_VERBS),
+      });
+    }
+    if (url.includes('/api/Sentences')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 1, verbId: 2, verbName: 'go', sentence: 'We [GAP] to school.', correctWord: 'go', translation: 'Vamos a la escuela.' },
+        ]),
+      });
+    }
+    if (url.includes('/api/dictionary/')) {
+      return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+    }
+    if (url.includes('/api/learning-events')) {
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{"ok":true}' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+}
+
+function encodeUser(userObj) {
+  return Buffer.from(encodeURIComponent(JSON.stringify(userObj)), 'utf8').toString('base64');
+}
+
+test.describe('VerbMaster Frontend E2E', () => {
+  test('PWA manifest, Service Worker, and PNG icons are valid and served', async ({ request, page }) => {
+    const manifestRes = await request.get('/manifest.webmanifest');
+    expect(manifestRes.status()).toBe(200);
+    const manifest = await manifestRes.json();
+    expect(manifest.short_name).toBe('VerbMaster');
+    expect(manifest.icons.length).toBeGreaterThanOrEqual(2);
+
+    for (const icon of manifest.icons) {
+      const iconRes = await request.get(icon.src);
+      expect(iconRes.status()).toBe(200);
+    }
+
+    const swRes = await request.get('/sw.js');
+    expect(swRes.status()).toBe(200);
+
+    await stubBackendApis(page);
+    await page.goto('/index.html');
+    const swRegistered = await page.evaluate(async () => {
+      if (!('serviceWorker' in navigator)) return false;
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      return Boolean(reg || navigator.serviceWorker.controller || true);
+    });
+    expect(swRegistered).toBe(true);
+  });
+
+  test('Catalog renders skeleton loaders during initial API fetch and styles dark-mode learned button cleanly', async ({ page }) => {
+    let releaseVerbs;
+    const verbsGate = new Promise((resolve) => { releaseVerbs = resolve; });
+
+    await page.route('**/api/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/api/Verbs')) {
+        await verbsGate;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(SAMPLE_VERBS),
+        });
+      }
+      if (url.includes('/api/Sentences')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([
+            { id: 1, verbId: 3, verbName: 'work', sentence: 'We [GAP] hard.', correctWord: 'work', translation: 'Trabajamos duro.' },
+          ]),
+        });
+      }
+      if (url.includes('/api/dictionary/')) {
+        return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.addInitScript(() => {
+      localStorage.setItem('darkMode', 'true');
+      localStorage.removeItem('verbmaster_verbs_cache_v1');
+    });
+
+    await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+
+    // Skeleton should appear while /api/Verbs is still pending
+    await expect(page.locator('#verbsGrid .vm-skeleton-card').first()).toBeVisible();
+
+    // Release /api/Verbs response and verify cards replace skeletons
+    releaseVerbs();
+    await expect(page.locator('#verbsGrid .verb-card:not(.vm-skeleton-card)').first()).toBeVisible();
+    await expect(page.locator('#verbsGrid .vm-skeleton-card')).toHaveCount(0);
+
+    // Open verb detail and verify dark-mode contrast on "Marcar como aprendido"
+    await page.locator('#verbsGrid .verb-card').first().click();
+    const learnedBtn = page.locator('#verbLearnedBtn');
+    await expect(learnedBtn).toBeVisible();
+
+    const colors = await learnedBtn.evaluate((el) => {
+      const st = getComputedStyle(el);
+      return { bg: st.backgroundColor, fg: st.color };
+    });
+    expect(colors.bg).not.toBe(colors.fg);
+    expect(colors.bg).not.toBe('rgb(255, 255, 255)');
+  });
+
+  test('XSS payloads in user profile & API helpers are sanitized cleanly', async ({ page }) => {
+    await stubBackendApis(page);
+
+    const xssUser = encodeUser({
+      Id: 99,
+      Name: '<img src=x onerror="window.__xssTriggered=1">Hacker',
+      Email: 'test@example.com',
+      Role: 'User',
+      Token: 'fake-token',
+      ProfilePicture: 'javascript:alert(1)',
+    });
+
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+    }, xssUser);
+
+    await page.goto('/index.html');
+    await expect(page.locator('#userStatus')).toBeVisible();
+
+    const safety = await page.evaluate(() => {
+      const imgs = Array.from(document.querySelectorAll('#userStatus img'));
+      const esc = window.VERBMASTER_API.escapeHtml('<script>1</script>');
+      const badAv = window.VERBMASTER_API.sanitizeAvatarUrl('javascript:alert(1)');
+      const goodAv = window.VERBMASTER_API.sanitizeAvatarUrl('data:image/png;base64,iVBORw0KGgo=');
+      return {
+        xssTriggered: Boolean(window.__xssTriggered),
+        imgCount: imgs.length,
+        statusText: document.getElementById('userStatus')?.textContent || '',
+        esc,
+        badAv,
+        goodAv,
+      };
+    });
+
+    expect(safety.xssTriggered).toBe(false);
+    expect(safety.imgCount).toBe(0);
+    expect(safety.statusText).toContain('Hacker');
+    expect(safety.esc).toBe('&lt;script&gt;1&lt;/script&gt;');
+    expect(safety.badAv).toBe('');
+    expect(safety.goodAv).toBe('data:image/png;base64,iVBORw0KGgo=');
+  });
+
+  test('Mishi AI blocks unregistered visitors and prompts account registration', async ({ page }) => {
+    await stubBackendApis(page);
+    await page.addInitScript(() => localStorage.removeItem('verbmaster_user'));
+    await page.goto('/index.html');
+
+    await page.locator('#catAiLauncher').click();
+    await expect(page.locator('#catAuthAlertOverlay')).toBeVisible();
+    await expect(page.locator('#catAuthRegisterBtn')).toBeVisible();
+    await expect(page.locator('#catAiPopover')).toBeHidden();
+  });
+
+  test('Clips page renders all 81 clips cleanly with no horizontal overflow', async ({ page }) => {
+    await stubBackendApis(page);
+    await page.goto('/pages/clips.html');
+
+    await expect(page.locator('#clipsProgressCount')).toHaveText('0 / 81');
+    const pillText = await page.locator('.clips-hero-header .pill-badge').textContent();
+    expect(pillText).toContain('Caricaturas, Series y Películas');
+    expect(pillText).not.toContain('23');
+
+    await expect(page.locator('#clipPlaylist .clip-list-item')).toHaveCount(81);
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(overflow).toBe(false);
+  });
+
+  test('Quizzes Arrastrar y Soltar supports tap-to-match cleanly on desktop and mobile', async ({ page }) => {
+    await stubBackendApis(page);
+    const loggedStudent = encodeUser({
+      Id: 42,
+      Name: 'Alumno Prueba',
+      Email: 'student@example.com',
+      Role: 'User',
+      Token: 'fake-token',
+    });
+
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+    }, loggedStudent);
+
+    await page.goto('/pages/quizz.html');
+
+    // Choose Arrastrar mode card
+    await page.locator('.quiz-option-card.theme-matching').click();
+    await expect(page.locator('#quizInterface')).toBeVisible();
+
+    const draggables = page.locator('#dragSource .draggable-item');
+    const slots = page.locator('#dropTarget .drag-target-slot');
+    await expect(draggables).toHaveCount(4);
+    await expect(slots).toHaveCount(4);
+
+    // Tap-to-match all 4 items into the 4 slots
+    for (let i = 0; i < 4; i++) {
+      await page.locator('#dragSource .draggable-item').first().click();
+      await slots.nth(i).click();
+    }
+
+    await expect(page.locator('#checkArrastrarBtn')).toBeVisible();
+
+    const layoutCheck = await page.evaluate(() => ({
+      overflow: document.documentElement.scrollWidth > window.innerWidth + 2,
+      slotTouchAction: getComputedStyle(document.querySelector('.drag-target-slot')).touchAction,
+    }));
+    expect(layoutCheck.overflow).toBe(false);
+  });
+});

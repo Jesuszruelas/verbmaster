@@ -14,8 +14,12 @@
   function getAiBaseUrl() {
     const cfg = window.VerbMasterConfig || window.VERBMASTER_API;
     if (cfg && cfg.NOSQL_BASE) return cfg.NOSQL_BASE;
-    const customNotif = (localStorage.getItem('verbmaster_notif_url') || '').trim().replace(/\/+$/, '');
-    if (customNotif) return customNotif.replace(/\/notifications\/?$/, '');
+    const customNotif = isLocalHost
+      ? (localStorage.getItem('verbmaster_notif_url') || '').trim().replace(/\/+$/, '')
+      : '';
+    if (customNotif && /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(customNotif)) {
+      return customNotif.replace(/\/notifications\/?$/, '');
+    }
     return isLocalHost
       ? 'http://127.0.0.1:4000/api'
       : 'https://verbmaster-notifications-production.up.railway.app/api';

@@ -58,6 +58,29 @@ async function loadUserLearnedVerbs() {
 
 const VERBS_CACHE_KEY = 'verbmaster_verbs_cache_v1';
 
+function renderVerbsSkeleton() {
+    const grid = document.getElementById('verbsGrid');
+    const countEl = document.getElementById('resultsCount');
+    if (countEl) countEl.textContent = 'Cargando verbos...';
+    if (!grid) return;
+    grid.innerHTML = Array.from({ length: 6 }, () => `
+        <div class="verb-card vm-skeleton-card" aria-hidden="true">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:14px;">
+                <div class="vm-skeleton" style="width:44px; height:44px; border-radius:12px;"></div>
+                <div style="flex:1;">
+                    <div class="vm-skeleton" style="width:42%; height:16px; margin-bottom:6px;"></div>
+                    <div class="vm-skeleton" style="width:65%; height:12px;"></div>
+                </div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;">
+                <div class="vm-skeleton" style="height:44px; border-radius:10px;"></div>
+                <div class="vm-skeleton" style="height:44px; border-radius:10px;"></div>
+                <div class="vm-skeleton" style="height:44px; border-radius:10px;"></div>
+            </div>
+        </div>
+    `).join('');
+}
+
 async function loadVerbs() {
     const user = getMaiAuthUser();
     const token = user ? (user.Token || user.token || '') : '';
@@ -78,6 +101,10 @@ async function loadVerbs() {
             renderVerbs();
         }
     } catch { }
+
+    if (!renderedFromCache) {
+        renderVerbsSkeleton();
+    }
 
     // 2. Parallel network refresh (Verbs + LearnedVerbs simultaneously)
     if (!cfg || cfg.shouldTryBackend) {
@@ -155,14 +182,14 @@ function renderVerbs() {
 
     // Render Grid
     grid.innerHTML = paginatedVerbs.map((verb, index) => `
-                <div class="verb-card animate-in delay-${(index % 5) + 1}" onclick="openVerbDetail(${verb.id})">
+                <div class="verb-card animate-in delay-${(index % 5) + 1}" onclick="openVerbDetail(${Number(verb.id) || 0})">
                     <div class="verb-header">
-                        <div class="verb-icon" style="background: ${verb.color}">
-                            ${verb.verb[0].toUpperCase()}
+                        <div class="verb-icon" style="background: ${escapeHtml(verb.color)}">
+                            ${escapeHtml((verb.verb || '?')[0].toUpperCase())}
                         </div>
                         <div class="verb-info">
-                            <div class="verb-title">${verb.verb}</div>
-                            <div class="verb-translation">${verb.translation}</div>
+                            <div class="verb-title">${escapeHtml(verb.verb)}</div>
+                            <div class="verb-translation">${escapeHtml(verb.translation)}</div>
                         </div>
                         <div class="verb-tags">
                             ${learnedVerbIds.has(verb.id) ? `<span class="badge-learned"><i class="fa-solid fa-circle-check"></i> Aprendido</span>` : ''}
@@ -178,29 +205,29 @@ function renderVerbs() {
                         <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
                             <div class="form-label">${t('form-present')}</div>
                             <div class="form-value">
-                                ${verb.present}
-                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${verb.present}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                                ${escapeHtml(verb.present)}
+                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${escapeHtml(verb.present)}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                         <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
                             <div class="form-label">${t('form-past')}</div>
                             <div class="form-value">
-                                ${verb.past}
-                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${verb.past}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                                ${escapeHtml(verb.past)}
+                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${escapeHtml(verb.past)}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                         <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'pasado' ? '' : 'hidden-tense'}" style="${tenseFilter === 'futuro' ? 'display:none' : ''}">
                             <div class="form-label">${t('form-participle')}</div>
                             <div class="form-value past-participle">
-                                ${verb.participle}
-                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${verb.participle}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                                ${escapeHtml(verb.participle)}
+                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${escapeHtml(verb.participle)}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                         <div class="form-item ${tenseFilter === 'todos' || tenseFilter === 'futuro' ? '' : 'hidden-tense'}" style="${tenseFilter === 'pasado' ? 'display:none' : ''}">
                             <div class="form-label">${t('form-future')}</div>
                             <div class="form-value">
-                                ${verb.future}
-                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${verb.future}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
+                                ${escapeHtml(verb.future)}
+                                <button class="audio-btn" onclick="event.stopPropagation(); playAudio('${escapeHtml(verb.future)}')" title="Play audio"><i class="fa-solid fa-volume-high"></i></button>
                             </div>
                         </div>
                     </div>

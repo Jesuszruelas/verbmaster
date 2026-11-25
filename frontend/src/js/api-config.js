@@ -7,14 +7,47 @@
     const PROD_SQL_BASE = 'https://verbmaster-api-production.up.railway.app/api';
     const PROD_NOTIF_BASE = 'https://verbmaster-notifications-production.up.railway.app/api/notifications';
 
-    const customSqlBase = (localStorage.getItem('verbmaster_api_url') || '').trim().replace(/\/+$/, '');
-    const customNotifBase = (localStorage.getItem('verbmaster_notif_url') || '').trim().replace(/\/+$/, '');
+    const rawSqlOverride = isLocalHost
+        ? (localStorage.getItem('verbmaster_api_url') || '').trim().replace(/\/+$/, '')
+        : '';
+    const rawNotifOverride = isLocalHost
+        ? (localStorage.getItem('verbmaster_notif_url') || '').trim().replace(/\/+$/, '')
+        : '';
+
+    const isSafeLocalOverride = (u) => /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(u);
+    const customSqlBase = isSafeLocalOverride(rawSqlOverride) ? rawSqlOverride : '';
+    const customNotifBase = isSafeLocalOverride(rawNotifOverride) ? rawNotifOverride : '';
 
     const SQL_BASE = customSqlBase || (isLocalHost ? 'http://127.0.0.1:5000/api' : PROD_SQL_BASE);
     const NOSQL_NOTIF_BASE = customNotifBase || (isLocalHost ? 'http://127.0.0.1:4000/api/notifications' : PROD_NOTIF_BASE);
     const NOSQL_BASE = NOSQL_NOTIF_BASE.replace(/\/notifications\/?$/, '');
     const shouldTryBackend = true;
     const shouldTryNotifBackend = true;
+
+    function escapeHtml(str) {
+        if (str == null) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function sanitizeAvatarUrl(url) {
+        if (!url || typeof url !== 'string') return '';
+        const trimmed = url.trim();
+        if (/^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+            return trimmed;
+        }
+        try {
+            const parsed = new URL(trimmed, window.location.origin);
+            if (parsed.protocol === 'https:' || (isLocalHost && parsed.protocol === 'http:')) {
+                return parsed.href;
+            }
+        } catch { }
+        return '';
+    }
 
     const DEMO_VERBS = [
         { IdVerb: 1, NameVerb: 'be', Present: 'be', Past: 'was/were', Participle: 'been', Future: 'will be', Translation: 'ser, estar', Irregular: true, Level: 'comun', Color: '#4299e1' },
@@ -280,6 +313,8 @@
         DEMO_USERS,
         DEMO_AUDIT_LOGS,
         DEMO_NOTIFICATIONS,
+        escapeHtml,
+        sanitizeAvatarUrl,
         getStoredList,
         saveStoredList,
         appendDemoAudit,
@@ -288,6 +323,64 @@
         requestAiExplain,
         fetchDictionaryEntry
     };
+
+    // PWA Service Worker + Native Micro-Transitions + Offline Indicator
+    (function setupPwaAndTransitions() {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return;
+        const isPagesDir = /\/pages\//.test(window.location.pathname);
+        const swUrl = isPagesDir ? '../sw.js' : './sw.js';
+        const swScope = isPagesDir ? '../' : './';
+
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register(swUrl, { scope: swScope }).catch(() => { });
+            });
+        }
+
+        function showOfflineToast(isOffline) {
+            let toast = document.getElementById('vmOfflineToast');
+            if (!isOffline) {
+                if (toast) toast.remove();
+                return;
+            }
+            if (!toast && document.body) {
+                toast = document.createElement('div');
+                toast.id = 'vmOfflineToast';
+                toast.className = 'vm-offline-toast';
+                toast.setAttribute('role', 'status');
+                toast.innerHTML = '<i class="fa-solid fa-wifi-slash"></i> Modo sin conexión · Usando caché local';
+                document.body.appendChild(toast);
+            }
+        }
+
+        window.addEventListener('offline', () => showOfflineToast(true));
+        window.addEventListener('online', () => showOfflineToast(false));
+        if (navigator.onLine === false) {
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', () => showOfflineToast(true));
+            } else {
+                showOfflineToast(true);
+            }
+        }
+
+        document.addEventListener('click', (e) => {
+            const a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+            if (!a || e.defaultPrevented || a.target || a.hasAttribute('download')) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            const hrefAttr = a.getAttribute('href') || '';
+            if (!hrefAttr || hrefAttr.startsWith('#') || hrefAttr.startsWith('javascript:')) return;
+            try {
+                const dest = new URL(a.href, window.location.href);
+                if (dest.origin !== window.location.origin) return;
+                if (dest.pathname === window.location.pathname && dest.search === window.location.search) return;
+                if (document.body) document.body.classList.add('vm-page-leaving');
+            } catch { }
+        });
+
+        window.addEventListener('pageshow', () => {
+            if (document.body) document.body.classList.remove('vm-page-leaving');
+        });
+    })();
 
     // Performance: preconnect API origins & prefetch internal HTML pages on hover/touch
     (function setupFastNavigation() {

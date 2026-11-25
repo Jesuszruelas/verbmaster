@@ -8,12 +8,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Verb Master</title>
-  <link rel="stylesheet" href="src/css/main.css?v=20261125f">
-  <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261125h">
+  <link rel="stylesheet" href="src/css/main.css?v=20261125h">
+  <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261125i">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="assets/cat-mascot.svg">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
   <script src="src/js/translations.js?v=20261125a" charset="utf-8"></script>
-  <script src="src/js/api-config.js?v=20261125e" charset="utf-8"></script>
+  <script src="src/js/api-config.js?v=20261125h" charset="utf-8"></script>
 </head>
 
 <body>
@@ -222,8 +224,15 @@
           }
           if (!displayName) displayName = 'Usuario';
 
-          const avatarHtml = (user.ProfilePicture || user.profilePicture)
-            ? `<img src="${user.ProfilePicture || user.profilePicture}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover;">`
+          const cfgEsc = window.VERBMASTER_API && window.VERBMASTER_API.escapeHtml
+            ? window.VERBMASTER_API.escapeHtml
+            : (s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
+          const cfgSanitizeAvatar = window.VERBMASTER_API && window.VERBMASTER_API.sanitizeAvatarUrl
+            ? window.VERBMASTER_API.sanitizeAvatarUrl
+            : (() => '');
+          const safeAvatarSrc = cfgSanitizeAvatar(user.ProfilePicture || user.profilePicture);
+          const avatarHtml = safeAvatarSrc
+            ? `<img src="${cfgEsc(safeAvatarSrc)}" style="width: 24px; height: 24px; border-radius: 50%; object-fit: cover;">`
             : `<i class="fa-solid fa-user-circle"></i>`;
 
           const userRole = user.Role || user.role || 'User';
@@ -268,7 +277,7 @@
 
           statusEl.innerHTML = `
             <a href="pages/profile.html" style="color: white; text-decoration: none; font-weight: 600; margin-right: 15px; display: flex; align-items: center; gap: 8px;">
-                ${avatarHtml} ${displayName}
+                ${avatarHtml} ${cfgEsc(displayName)}
             </a>
           `;
           statusEl.removeAttribute('data-i18n');
@@ -304,7 +313,7 @@
       setTimeout(() => document.getElementById('dictionaryModal').style.display = 'none', 300);
     }
   </script>
-  <script src="src/js/mai.js?v=20261124s" charset="utf-8"></script>
+  <script src="src/js/mai.js?v=20261125h" charset="utf-8"></script>
 
   <!-- Dictionary Modal -->
   <div id="dictionaryModal" class="dict-modal-overlay" style="display: none;">
