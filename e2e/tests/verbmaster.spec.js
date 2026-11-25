@@ -408,12 +408,18 @@ test.describe('VerbMaster Frontend E2E', () => {
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.goto('/index.html');
-    // Default type filter is "regulares" (1 regular verb in SAMPLE_VERBS: work)
-    await expect(page.locator('#verbsGrid .verb-card')).toHaveCount(1);
+    // Default filters show all 5 SAMPLE_VERBS ("Todos" / "Todos" / "Todos los niveles")
+    await expect(page.locator('#tenseLabel')).toHaveText(/Todos/i);
+    await expect(page.locator('#typeLabel')).toHaveText(/Todos/i);
+    await expect(page.locator('#levelLabel')).toHaveText(/Todos los niveles/i);
+    await expect(page.locator('#verbsGrid .verb-card')).toHaveCount(5);
 
-    // Switch type filter to "todos" via strict-CSP event listeners
+    // Switch type filter to "regulares" (1 regular verb in SAMPLE_VERBS: work) and back to "todos"
     await page.locator('#typeMainBtn').click();
     await expect(page.locator('#typeDropdown')).toHaveClass(/show/);
+    await page.locator('#typeDropdown [data-type="regulares"]').click();
+    await expect(page.locator('#verbsGrid .verb-card')).toHaveCount(1);
+    await page.locator('#typeMainBtn').click();
     await page.locator('#typeDropdown [data-type="todos"]').click();
     await expect(page.locator('#verbsGrid .verb-card')).toHaveCount(5);
 

@@ -8,20 +8,20 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Verb Master</title>
-  <link rel="stylesheet" href="src/css/main.css?v=20261125r">
-  <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261125r">
+  <link rel="stylesheet" href="src/css/main.css?v=20261125t">
+  <link rel="stylesheet" href="src/css/ios-dark-mode.css?v=20261125t">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="assets/cat-mascot.svg">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="src/js/translations.js?v=20261125r" charset="utf-8"></script>
-  <script src="src/js/api-config.js?v=20261125r" charset="utf-8"></script>
-  <script src="src/js/auth.js?v=20261125r" charset="utf-8"></script>
+  <script src="src/js/translations.js?v=20261125t" charset="utf-8"></script>
+  <script src="src/js/api-config.js?v=20261125t" charset="utf-8"></script>
+  <script src="src/js/auth.js?v=20261125t" charset="utf-8"></script>
 </head>
 
 <body>
-  <script src="src/js/theme-init.js?v=20261125r" charset="utf-8"></script>
+  <script src="src/js/theme-init.js?v=20261125t" charset="utf-8"></script>
   <div class="header"> <!-- la sección del titulo -->
     <div class="floating-shape shape-1"></div>
     <div class="floating-shape shape-2"></div>
@@ -131,11 +131,11 @@
       <div class="filters-container">
         <div class="filter-group" id="tenseFilterGroup">
           <button class="filter-main-btn active" id="tenseMainBtn">
-            <span id="tenseLabel" data-i18n="filter-past">Pasado</span> <i class="fa-solid fa-chevron-down"></i>
+            <span id="tenseLabel" data-i18n="filter-all">Todos</span> <i class="fa-solid fa-chevron-down"></i>
           </button>
           <div class="filter-dropdown" id="tenseDropdown">
-            <button class="filter-opt" data-tense="todos" data-i18n="filter-all">Todos</button>
-            <button class="filter-opt active" data-tense="pasado" data-i18n="filter-past">Pasado</button>
+            <button class="filter-opt active" data-tense="todos" data-i18n="filter-all">Todos</button>
+            <button class="filter-opt" data-tense="pasado" data-i18n="filter-past">Pasado</button>
             <button class="filter-opt" data-tense="futuro" data-i18n="filter-future">Futuro</button>
           </div>
         </div>
@@ -144,11 +144,11 @@
 
         <div class="filter-group" id="typeFilterGroup">
           <button class="filter-main-btn active" id="typeMainBtn">
-            <span id="typeLabel" data-i18n="filter-regular">Regulares</span> <i class="fa-solid fa-chevron-down"></i>
+            <span id="typeLabel" data-i18n="filter-all">Todos</span> <i class="fa-solid fa-chevron-down"></i>
           </button>
           <div class="filter-dropdown" id="typeDropdown">
-            <button class="filter-opt" data-type="todos" data-i18n="filter-all">Todos</button>
-            <button class="filter-opt active" data-type="regulares" data-i18n="filter-regular">Regulares</button>
+            <button class="filter-opt active" data-type="todos" data-i18n="filter-all">Todos</button>
+            <button class="filter-opt" data-type="regulares" data-i18n="filter-regular">Regulares</button>
             <button class="filter-opt" data-type="irregulares" data-i18n="filter-irregular">Irregulares</button>
           </div>
         </div>
@@ -170,7 +170,7 @@
         </div>
       </div>
     </div>
-    <div class="results-count" id="resultsCount">91 verbos encontrados</div>
+    <div class="results-count" id="resultsCount">Cargando verbos...</div>
 
     <div class="verbs-grid" id="verbsGrid">
       <!-- las cartas de los verbos -->
@@ -180,8 +180,8 @@
     <div class="pagination" id="pagination"></div>
 
   </div>
-  <script src="src/js/mai.js?v=20261125r" charset="utf-8"></script>
-  <script src="src/js/index-page.js?v=20261125r" charset="utf-8"></script>
+  <script src="src/js/mai.js?v=20261125t" charset="utf-8"></script>
+  <script src="src/js/index-page.js?v=20261125t" charset="utf-8"></script>
 
   <!-- Dictionary Modal -->
   <div id="dictionaryModal" class="dict-modal-overlay" style="display: none;">
@@ -280,7 +280,7 @@
       </div>
     </div>
   </footer>
-  <script src="src/js/cat-assistant.js?v=20261125r" charset="utf-8"></script>
+  <script src="src/js/cat-assistant.js?v=20261125t" charset="utf-8"></script>
 </body>
 
 </html>

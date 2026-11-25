@@ -138,9 +138,9 @@ async function loadVerbs() {
     }
 }
 
-let typeFilter = 'regulares';
+let typeFilter = 'todos';
 let levelFilter = 'todos-niveles';
-let tenseFilter = 'pasado';
+let tenseFilter = 'todos';
 let searchTerm = '';
 let currentPage = 1;
 const itemsPerPage = 10;
