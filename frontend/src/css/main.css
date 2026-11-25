@@ -6749,8 +6749,24 @@ a,
 	}
 
 	.header.scrolled {
-		height: 54px !important;
-		min-height: 54px !important;
+		height: calc(54px + env(safe-area-inset-top)) !important;
+		min-height: calc(54px + env(safe-area-inset-top)) !important;
+		padding: env(safe-area-inset-top) 12px 0 !important;
+		overflow: hidden !important;
+	}
+
+	.header.scrolled .hero-card-glass,
+	.header.scrolled .hero-cat-mascot,
+	.header.scrolled .hero-title,
+	.header.scrolled .hero-subtitle,
+	.header.scrolled .status-verbs {
+		display: none !important;
+		opacity: 0 !important;
+		height: 0 !important;
+		padding: 0 !important;
+		margin: 0 !important;
+		border: none !important;
+		pointer-events: none !important;
 	}
 
 	.hero-card-glass {
