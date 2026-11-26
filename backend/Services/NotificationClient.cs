@@ -171,5 +171,34 @@ namespace VerbMaster.Services
                 return (false, "No se pudo verificar que la imagen sea apropiada en este momento. Intenta de nuevo en unos segundos.");
             }
         }
+
+        public async Task RevokeUserTokensAsync(int usuarioId, int minTokenVersion)
+        {
+            try
+            {
+                var client = _httpClientFactory.CreateClient();
+                client.Timeout = TimeSpan.FromSeconds(4);
+
+                var payload = JsonSerializer.Serialize(new { usuarioId, minTokenVersion });
+                using var req = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/api/notifications/internal/token-version")
+                {
+                    Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                };
+                if (!string.IsNullOrEmpty(InternalKey))
+                {
+                    req.Headers.Add("x-internal-key", InternalKey);
+                }
+
+                using var res = await client.SendAsync(req);
+                if (!res.IsSuccessStatusCode)
+                {
+                    _logger.LogWarning("Notification service returned {StatusCode} when revoking tokens for user {UserId}.", res.StatusCode, usuarioId);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not sync TokenVersion revocation to notifications service for user {UserId}.", usuarioId);
+            }
+        }
     }
 }

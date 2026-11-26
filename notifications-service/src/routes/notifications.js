@@ -1,7 +1,7 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
-const { verifyJwt, verifyInternalKey, verifyInternalOrAdmin } = require('../middleware/auth');
+const { verifyJwt, verifyInternalKey, verifyInternalOrAdmin, setMinTokenVersion } = require('../middleware/auth');
 
 const router = express.Router();
 
@@ -154,6 +154,18 @@ router.delete('/user/:usuarioId', verifyInternalKey, async (req, res) => {
   } catch (err) {
     return res.status(500).json({ message: 'Error al limpiar notificaciones del usuario.', error: err.message });
   }
+});
+
+// POST /api/notifications/internal/token-version (sincroniza revocación instantánea desde .NET)
+router.post('/internal/token-version', verifyInternalKey, async (req, res) => {
+  const { usuarioId, minTokenVersion } = req.body || {};
+  const id = parseInt(usuarioId, 10);
+  const ver = parseInt(minTokenVersion, 10);
+  if (Number.isNaN(id) || Number.isNaN(ver) || ver < 0) {
+    return res.status(400).json({ message: 'usuarioId y minTokenVersion válidos son requeridos.' });
+  }
+  await setMinTokenVersion(id, ver);
+  return res.json({ synced: true, usuarioId: id, minTokenVersion: ver });
 });
 
 module.exports = router;

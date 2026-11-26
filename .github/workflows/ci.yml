@@ -33,12 +33,13 @@ jobs:
         run: |
           npm run build:assets
           git diff --exit-code frontend/src/dist
-      - name: Check notifications-service syntax
+      - name: Check notifications-service syntax & run unit tests
         run: |
           npm --prefix notifications-service ci
           for f in notifications-service/src/*.js notifications-service/src/**/*.js; do
             node --check "$f"
           done
+          npm --prefix notifications-service test
 
   e2e-playwright:
     name: Frontend Playwright E2E

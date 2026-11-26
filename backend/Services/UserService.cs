@@ -233,6 +233,10 @@ namespace VerbMaster.Services
             user.TokenVersion += 1;
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
+            if (_notificationClient != null)
+            {
+                await _notificationClient.RevokeUserTokensAsync(user.Id, user.TokenVersion);
+            }
             return (true, null);
         }
 
@@ -338,6 +342,10 @@ namespace VerbMaster.Services
             user.TokenVersion += 1;
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
+            if (_notificationClient != null)
+            {
+                await _notificationClient.RevokeUserTokensAsync(user.Id, user.TokenVersion);
+            }
             return (true, null);
         }
 

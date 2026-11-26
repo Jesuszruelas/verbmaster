@@ -356,18 +356,32 @@ namespace VerbMaster
             app.Run();
         }
 
-        private static void InitializePostgreSqlDatabase(WebApplication app)
+        private static void EnsureBaselineHistoryForLegacyDatabase(WebAppContext context)
         {
-            using var scope = app.Services.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<WebAppContext>();
+            const string initialMigrationId = "20261126030615_InitialSchema";
+            var conn = context.Database.GetDbConnection();
+            bool shouldClose = conn.State != System.Data.ConnectionState.Open;
+            if (shouldClose) conn.Open();
 
             try
             {
-                context.Database.EnsureCreated();
-
-                // Ensure added columns exist on pre-existing PostgreSQL tables
-                try
+                static bool TableExists(System.Data.Common.DbConnection c, string tableName)
                 {
+                    using var cmd = c.CreateCommand();
+                    cmd.CommandText = "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = @t);";
+                    var p = cmd.CreateParameter();
+                    p.ParameterName = "@t";
+                    p.Value = tableName;
+                    cmd.Parameters.Add(p);
+                    return Convert.ToBoolean(cmd.ExecuteScalar());
+                }
+
+                bool usersTableExists = TableExists(conn, "Users");
+                bool historyTableExists = TableExists(conn, "__EFMigrationsHistory");
+
+                if (usersTableExists && !historyTableExists)
+                {
+                    // Ensure all baseline columns exist on legacy EnsureCreated() PostgreSQL database
                     context.Database.ExecuteSqlRaw(@"
                         ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""LastActivity"" timestamp with time zone NULL;
                         ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""PasswordResetTokenHash"" text NULL;
@@ -375,11 +389,64 @@ namespace VerbMaster
                         ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""TokenVersion"" integer NOT NULL DEFAULT 0;
                         ALTER TABLE ""ExamHistory"" ADD COLUMN IF NOT EXISTS ""TotalQuestions"" integer NOT NULL DEFAULT 10;
                         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON ""Users"" (""Email"");
+                        CREATE TABLE IF NOT EXISTS ""__EFMigrationsHistory"" (
+                            ""MigrationId"" character varying(150) NOT NULL,
+                            ""ProductVersion"" character varying(32) NOT NULL,
+                            CONSTRAINT ""PK___EFMigrationsHistory"" PRIMARY KEY (""MigrationId"")
+                        );
+                    ");
+
+                    using var insertCmd = conn.CreateCommand();
+                    insertCmd.CommandText = @"INSERT INTO ""__EFMigrationsHistory"" (""MigrationId"", ""ProductVersion"") VALUES (@id, @ver) ON CONFLICT (""MigrationId"") DO NOTHING;";
+                    var pId = insertCmd.CreateParameter();
+                    pId.ParameterName = "@id";
+                    pId.Value = initialMigrationId;
+                    insertCmd.Parameters.Add(pId);
+                    var pVer = insertCmd.CreateParameter();
+                    pVer.ParameterName = "@ver";
+                    pVer.Value = "9.0.11";
+                    insertCmd.Parameters.Add(pVer);
+                    insertCmd.ExecuteNonQuery();
+                }
+            }
+            finally
+            {
+                if (shouldClose && conn.State == System.Data.ConnectionState.Open)
+                {
+                    conn.Close();
+                }
+            }
+        }
+
+        private static void InitializePostgreSqlDatabase(WebApplication app)
+        {
+            if (EF.IsDesignTime) return;
+
+            using var scope = app.Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<WebAppContext>();
+
+            try
+            {
+                if (context.Database.IsRelational())
+                {
+                    EnsureBaselineHistoryForLegacyDatabase(context);
+                    context.Database.Migrate();
+                }
+                else
+                {
+                    context.Database.EnsureCreated();
+                }
+
+                // Ensure unique email index and legacy compatibility columns if ever missing
+                try
+                {
+                    context.Database.ExecuteSqlRaw(@"
+                        CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON ""Users"" (""Email"");
                     ");
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[PostgreSQL Init Warning] Schema migration step failed: {ex.Message}");
+                    Console.WriteLine($"[PostgreSQL Init Warning] Schema index check failed: {ex.Message}");
                 }
 
                 // View: vw_user_performance

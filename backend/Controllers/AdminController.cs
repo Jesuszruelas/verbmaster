@@ -208,6 +208,7 @@ namespace VerbMaster.Controllers
                     ? null
                     : (string.Equals(dto.SchoolRole, "Teacher", StringComparison.OrdinalIgnoreCase) ? "Teacher" : "Student");
             }
+            bool passwordChanged = false;
             if (!string.IsNullOrWhiteSpace(dto.Password))
             {
                 if (!UserService.IsStrongPassword(dto.Password))
@@ -216,6 +217,7 @@ namespace VerbMaster.Controllers
                 }
                 user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
                 user.TokenVersion += 1;
+                passwordChanged = true;
             }
 
             await _context.AuditLogs.AddAsync(new AuditLog
@@ -228,6 +230,11 @@ namespace VerbMaster.Controllers
             });
 
             await _context.SaveChangesAsync();
+
+            if (passwordChanged)
+            {
+                await _notificationClient.RevokeUserTokensAsync(user.Id, user.TokenVersion);
+            }
 
             return Ok(new
             {

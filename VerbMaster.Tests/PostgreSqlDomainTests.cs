@@ -468,5 +468,39 @@ namespace VerbMaster.Tests
             Assert.Equal(200, content.StatusCode);
             mockNotif.Verify(n => n.ForwardAsync("GET", "/user/5", "Bearer cookie-jwt-value", null), Times.Once);
         }
+
+        [Fact]
+        public async Task AuthController_InternalTokenVersion_ShouldValidateInternalKey()
+        {
+            var mockUsers = new Mock<VerbMaster.Services.Interfaces.IUserService>();
+            mockUsers.Setup(s => s.GetUserByIdAsync(12)).ReturnsAsync(new User
+            {
+                Id = 12,
+                Name = "Test",
+                Email = "tv@test.com",
+                PasswordHash = "hash",
+                TokenVersion = 3
+            });
+
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["NotificationService:InternalApiKey"] = "unit-test-internal-key"
+            }).Build();
+
+            var controller = new VerbMaster.Controllers.AuthController(mockUsers.Object, null, config);
+
+            var badCtx = new DefaultHttpContext();
+            badCtx.Request.Headers["x-internal-key"] = "wrong-key";
+            controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = badCtx };
+            var forbidden = await controller.GetInternalTokenVersion(12);
+            var forbiddenObj = Assert.IsType<Microsoft.AspNetCore.Mvc.ObjectResult>(forbidden);
+            Assert.Equal(403, forbiddenObj.StatusCode);
+
+            var okCtx = new DefaultHttpContext();
+            okCtx.Request.Headers["x-internal-key"] = "unit-test-internal-key";
+            controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = okCtx };
+            var okRes = await controller.GetInternalTokenVersion(12);
+            Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(okRes);
+        }
     }
 }

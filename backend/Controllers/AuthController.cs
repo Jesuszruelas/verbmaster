@@ -15,16 +15,18 @@ namespace VerbMaster.Controllers
     {
         private readonly IUserService _userService;
         private readonly INotificationClient? _notificationClient;
+        private readonly IConfiguration? _config;
         private static readonly EmailAddressAttribute EmailValidator = new();
         private static readonly Regex SafeRasterAvatarRegex = new(
             @"^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled
         );
 
-        public AuthController(IUserService userService, INotificationClient? notificationClient = null)
+        public AuthController(IUserService userService, INotificationClient? notificationClient = null, IConfiguration? config = null)
         {
             _userService = userService;
             _notificationClient = notificationClient;
+            _config = config;
         }
 
         private CookieOptions BuildAuthCookieOptions(DateTimeOffset? expires = null)
@@ -265,6 +267,36 @@ namespace VerbMaster.Controllers
             }
 
             return Ok(new { message = "Contraseña restablecida correctamente. Ya puedes iniciar sesión." });
+        }
+
+        [HttpGet("internal/token-version/{userId:int}")]
+        public async Task<IActionResult> GetInternalTokenVersion(int userId)
+        {
+            var expectedKey = !string.IsNullOrWhiteSpace(_config?["NotificationService:InternalApiKey"])
+                ? _config!["NotificationService:InternalApiKey"]!
+                : (Environment.GetEnvironmentVariable("INTERNAL_API_KEY") ?? string.Empty);
+
+            var providedKey = Request.Headers["x-internal-key"].ToString();
+            if (string.IsNullOrEmpty(expectedKey) || string.IsNullOrEmpty(providedKey))
+            {
+                return StatusCode(403, new { message = "Llave interna inválida." });
+            }
+
+            var expectedBytes = System.Text.Encoding.UTF8.GetBytes(expectedKey);
+            var providedBytes = System.Text.Encoding.UTF8.GetBytes(providedKey);
+            if (expectedBytes.Length != providedBytes.Length ||
+                !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(expectedBytes, providedBytes))
+            {
+                return StatusCode(403, new { message = "Llave interna inválida." });
+            }
+
+            var user = await _userService.GetUserByIdAsync(userId);
+            if (user == null)
+            {
+                return NotFound(new { message = "Usuario no encontrado." });
+            }
+
+            return Ok(new { userId = user.Id, tokenVersion = user.TokenVersion });
         }
 
         private string ResolveSafeResetOrigin()
