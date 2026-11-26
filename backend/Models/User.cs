@@ -31,5 +31,10 @@ namespace VerbMaster.Models {
         public string? PasswordResetTokenHash { get; set; }
         public DateTime? PasswordResetExpiresUtc { get; set; }
         public int TokenVersion { get; set; } = 0;
+
+        // OAuth / Federation
+        public string AuthProvider { get; set; } = "Local"; // "Local", "Google", "Local+Google"
+        public string? GoogleSubjectId { get; set; }
+        public bool EmailVerified { get; set; } = false;
     }
 }

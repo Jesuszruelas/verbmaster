@@ -31,6 +31,14 @@ namespace VerbMaster.DTOs
         public bool DarkMode { get; set; }
         public string? TeacherConfigData { get; set; }
         public DateTime? LastActivity { get; set; }
+        public string AuthProvider { get; set; } = "Local";
+        public bool HasPassword { get; set; } = true;
+    }
+
+    public class GoogleLoginDTO
+    {
+        public string Credential { get; set; } = null!;
+        public string? SchoolRole { get; set; }
     }
 
     public class UpdateProfileDTO

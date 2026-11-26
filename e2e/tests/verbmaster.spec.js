@@ -800,4 +800,95 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(violations).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('Google Sign-In widget renders cleanly, respects CSP, and posts credential to /api/Auth/google', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    let googlePayload = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/Auth/google-config') && req.method() === 'GET') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ enabled: true, clientId: 'test-client.apps.googleusercontent.com' }),
+        });
+      }
+      if (url.includes('/api/Auth/google') && req.method() === 'POST') {
+        googlePayload = JSON.parse(req.postData() || '{}');
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 77,
+            name: 'Google Alumno',
+            email: 'galumno@gmail.com',
+            role: 'User',
+            schoolRole: googlePayload.schoolRole || 'Student',
+            authProvider: 'Google',
+            hasPassword: false,
+            token: 'jwt-google-ok',
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.route('https://accounts.google.com/gsi/client', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/javascript',
+        body: `
+          window.google = {
+            accounts: {
+              id: {
+                initialize(opts) { window.__gsiInit = opts; },
+                renderButton(el) {
+                  const btn = document.createElement('button');
+                  btn.type = 'button';
+                  btn.id = 'mockGsiBtn';
+                  btn.textContent = 'Sign in with Google';
+                  btn.addEventListener('click', () => {
+                    window.__gsiInit.callback({ credential: 'fake-google-id-token' });
+                  });
+                  el.appendChild(btn);
+                },
+                prompt() {}
+              }
+            }
+          };
+        `,
+      });
+    });
+
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        window.__cspViolations.push(`${ev.violatedDirective}:${ev.blockedURI}`);
+      });
+    });
+
+    await page.goto('/pages/login.html');
+    await expect(page.locator('#mockGsiBtn')).toBeVisible();
+    await expect(page.locator('#googleFallbackBtn')).toHaveClass(/auth-hidden/);
+
+    await Promise.all([
+      page.waitForURL('**/pages/profile.html'),
+      page.locator('#mockGsiBtn').click(),
+    ]);
+
+    expect(googlePayload).toEqual({ credential: 'fake-google-id-token' });
+
+    // On profile.html, open Settings tab and verify Google-only user sees badge and hidden currentPasswordGroup
+    await page.locator('#profileHeaderSettingsBtn').click();
+    await expect(page.locator('#authProviderBadge')).toBeVisible();
+    await expect(page.locator('#authProviderBadge')).toHaveText('Cuenta Google');
+    await expect(page.locator('#currentPasswordGroup')).toHaveClass(/auth-hidden/);
+
+    const violations = await page.evaluate(() => window.__cspViolations || []);
+    expect(violations).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 });

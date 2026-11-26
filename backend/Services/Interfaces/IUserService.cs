@@ -6,6 +6,7 @@ namespace VerbMaster.Services.Interfaces
     public interface IUserService
     {
         Task<UserResponseDTO?> LoginAsync(LoginDTO loginDto);
+        Task<(UserResponseDTO? Response, int StatusCode, string? Error)> GoogleLoginAsync(string credential, string? schoolRole = null);
         Task<UserResponseDTO?> RegisterAsync(UserRegisterDTO registerDto);
         Task<UserResponseDTO?> UpdateProfileAsync(int userId, UpdateProfileDTO updateDto);
         Task<UserResponseDTO?> UpdateStatsAsync(int userId, int verbsLearned, int examsTakenIncrement, int streak);

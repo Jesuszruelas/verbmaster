@@ -1928,9 +1928,38 @@ function renderMyTickets(tickets) {
 document.addEventListener('DOMContentLoaded', () => {
     const pwdForm = document.getElementById('changePasswordForm');
     if (!pwdForm) return;
+
+    const curGroup = document.getElementById('currentPasswordGroup');
+    const curInput = document.getElementById('currentPasswordInput');
+    const btnChange = document.getElementById('btnChangePwd');
+    const providerBadge = document.getElementById('authProviderBadge');
+
+    const syncPasswordUi = (u) => {
+        if (!u) return;
+        const provider = u.AuthProvider || u.authProvider || 'Local';
+        const hasPwd = u.HasPassword !== undefined ? Boolean(u.HasPassword) : (u.hasPassword !== undefined ? Boolean(u.hasPassword) : true);
+
+        if (providerBadge && provider.includes('Google')) {
+            providerBadge.textContent = provider === 'Local+Google' ? 'Google + Contraseña' : 'Cuenta Google';
+            providerBadge.classList.remove('auth-hidden');
+        }
+        if (curGroup && curInput && btnChange) {
+            if (!hasPwd) {
+                curGroup.classList.add('auth-hidden');
+                curInput.required = false;
+                btnChange.innerHTML = '<i class="fa-solid fa-key"></i> Crear contraseña local';
+            } else {
+                curGroup.classList.remove('auth-hidden');
+                curInput.required = true;
+                btnChange.innerHTML = '<i class="fa-solid fa-key"></i> Actualizar contraseña';
+            }
+        }
+    };
+
+    syncPasswordUi(getAuthUser());
+
     pwdForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const curInput = document.getElementById('currentPasswordInput');
         const newInput = document.getElementById('newPasswordInput');
         const msgBox = document.getElementById('changePwdFeedback');
         const btn = document.getElementById('btnChangePwd');
@@ -1968,13 +1997,20 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!res.ok) {
                 return showMsg(data.message || 'No se pudo cambiar la contraseña.', false);
             }
-            if (data.token && user) {
+            if (user) {
+                const nextUserData = {
+                    ...user,
+                    HasPassword: true,
+                    AuthProvider: (user.AuthProvider || user.authProvider || '').includes('Google') ? 'Local+Google' : 'Local'
+                };
+                if (data.token) nextUserData.Token = data.token;
                 const updated = cfg.sanitizeUserSession
-                    ? cfg.sanitizeUserSession({ ...user, Token: data.token })
-                    : { ...user, Token: data.token };
+                    ? cfg.sanitizeUserSession(nextUserData)
+                    : nextUserData;
                 try {
                     localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(updated))));
                 } catch { }
+                syncPasswordUi(updated);
             }
             if (curInput) curInput.value = '';
             if (newInput) newInput.value = '';

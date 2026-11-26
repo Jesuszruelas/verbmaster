@@ -26,6 +26,94 @@
     });
   }
 
+  function initGoogleAuthWidget({ mode = 'login', getSchoolRole = null, redirectUrl = 'profile.html', showError = null, clearError = null }) {
+    const section = document.getElementById('googleAuthSection');
+    const slot = document.getElementById('googleSignInButton');
+    const fallbackBtn = document.getElementById('googleFallbackBtn');
+    if (!section || !slot || !window.auth || typeof window.auth.getGoogleConfig !== 'function') return;
+
+    let gsiReady = false;
+
+    const handleCredential = async (response) => {
+      if (!response || !response.credential) {
+        if (showError) showError('No se recibió la credencial de Google.');
+        return;
+      }
+      if (clearError) clearError();
+      try {
+        if (fallbackBtn) fallbackBtn.disabled = true;
+        const schoolRole = typeof getSchoolRole === 'function' ? getSchoolRole() : null;
+        const user = await window.auth.loginWithGoogle(response.credential, schoolRole);
+        const resolvedRole = (user && (user.SchoolRole || user.schoolRole)) || schoolRole;
+        if (resolvedRole) {
+          try { localStorage.setItem('verbmaster_school_role', resolvedRole); } catch { }
+        }
+        window.location.href = redirectUrl;
+      } catch (err) {
+        if (showError) showError((err && err.message) || 'No se pudo iniciar sesión con Google.');
+        if (fallbackBtn) fallbackBtn.disabled = false;
+      }
+    };
+
+    fallbackBtn?.addEventListener('click', () => {
+      if (clearError) clearError();
+      if (gsiReady && window.google?.accounts?.id) {
+        window.google.accounts.id.prompt();
+        return;
+      }
+      if (showError) {
+        showError('El acceso con Google requiere configurar GOOGLE_CLIENT_ID en el servidor.');
+      }
+    });
+
+    const loadGsiScript = () => new Promise((resolve, reject) => {
+      if (window.google?.accounts?.id) return resolve();
+      const existing = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+      if (existing) {
+        existing.addEventListener('load', () => resolve(), { once: true });
+        existing.addEventListener('error', () => reject(new Error('GSI load error')), { once: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.async = true;
+      script.defer = true;
+      script.onload = () => resolve();
+      script.onerror = () => reject(new Error('GSI load error'));
+      document.head.appendChild(script);
+    });
+
+    window.auth.getGoogleConfig()
+      .then(async (cfg) => {
+        if (!cfg || !cfg.enabled || !cfg.clientId) return;
+        await loadGsiScript();
+        if (!window.google?.accounts?.id) return;
+
+        window.google.accounts.id.initialize({
+          client_id: cfg.clientId,
+          callback: handleCredential,
+          auto_select: false,
+          cancel_on_tap_outside: true
+        });
+
+        const isDark = document.body.classList.contains('dark-mode');
+        const width = Math.min(360, Math.max(220, Math.floor(section.clientWidth || 320)));
+        slot.innerHTML = '';
+        window.google.accounts.id.renderButton(slot, {
+          type: 'standard',
+          theme: isDark ? 'filled_black' : 'outline',
+          size: 'large',
+          width,
+          text: mode === 'register' ? 'signup_with' : 'continue_with',
+          shape: 'rectangular',
+          logo_alignment: 'left'
+        });
+        gsiReady = true;
+        fallbackBtn?.classList.add('auth-hidden');
+      })
+      .catch(() => { });
+  }
+
   function initLoginPage() {
     const loginForm = document.getElementById('loginForm') || document.querySelector('.auth-form');
     if (!loginForm || loginForm.classList.contains('auth-form-register')) return;
@@ -133,6 +221,13 @@
           btn.disabled = false;
         }
       }
+    });
+
+    initGoogleAuthWidget({
+      mode: 'login',
+      redirectUrl: 'profile.html',
+      showError,
+      clearError
     });
 
     const forgotForm = document.getElementById('forgotPasswordForm');
@@ -334,6 +429,14 @@
           btn.disabled = false;
         }
       }
+    });
+
+    initGoogleAuthWidget({
+      mode: 'register',
+      getSchoolRole: () => selectedSchoolRole,
+      redirectUrl: '../index.html',
+      showError,
+      clearError
     });
   }
 
