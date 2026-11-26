@@ -206,7 +206,7 @@ namespace VerbMaster
             });
 
             // JWT Authentication
-            var jwtKey = JwtConfigHelper.ResolveKey(builder.Configuration);
+            var jwtKey = JwtConfigHelper.ResolveKey(builder.Configuration, throwIfMissing: !builder.Environment.IsDevelopment());
             builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
                 {
@@ -230,6 +230,30 @@ namespace VerbMaster
                                 context.Token = cookieToken;
                             }
                             return Task.CompletedTask;
+                        },
+                        OnTokenValidated = async context =>
+                        {
+                            var userIdRaw = context.Principal?.FindFirst("id")?.Value;
+                            if (!int.TryParse(userIdRaw, out int userId))
+                            {
+                                context.Fail("Token sin identificador de usuario.");
+                                return;
+                            }
+
+                            var tvRaw = context.Principal?.FindFirst("tv")?.Value;
+                            int tokenVersion = int.TryParse(tvRaw, out int parsedTv) ? parsedTv : 0;
+
+                            var db = context.HttpContext.RequestServices.GetRequiredService<WebAppContext>();
+                            var currentVersion = await db.Users
+                                .AsNoTracking()
+                                .Where(u => u.Id == userId)
+                                .Select(u => (int?)u.TokenVersion)
+                                .FirstOrDefaultAsync();
+
+                            if (!currentVersion.HasValue || currentVersion.Value != tokenVersion)
+                            {
+                                context.Fail("Sesión revocada o expirada. Inicia sesión nuevamente.");
+                            }
                         }
                     };
                 });
@@ -348,11 +372,15 @@ namespace VerbMaster
                         ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""LastActivity"" timestamp with time zone NULL;
                         ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""PasswordResetTokenHash"" text NULL;
                         ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""PasswordResetExpiresUtc"" timestamp with time zone NULL;
+                        ALTER TABLE ""Users"" ADD COLUMN IF NOT EXISTS ""TokenVersion"" integer NOT NULL DEFAULT 0;
                         ALTER TABLE ""ExamHistory"" ADD COLUMN IF NOT EXISTS ""TotalQuestions"" integer NOT NULL DEFAULT 10;
                         CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON ""Users"" (""Email"");
                     ");
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[PostgreSQL Init Warning] Schema migration step failed: {ex.Message}");
+                }
 
                 // View: vw_user_performance
                 try
@@ -371,7 +399,10 @@ namespace VerbMaster
                         FROM ""Users"" u;
                     ");
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[PostgreSQL Init Warning] View vw_user_performance creation failed: {ex.Message}");
+                }
 
                 // PL/pgSQL Scalar Functions
                 try
@@ -420,7 +451,10 @@ namespace VerbMaster
                         $$ LANGUAGE plpgsql;
                     ");
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[PostgreSQL Init Warning] PL/pgSQL functions creation failed: {ex.Message}");
+                }
 
                 // PL/pgSQL Triggers
                 try
@@ -462,7 +496,10 @@ namespace VerbMaster
                         FOR EACH ROW EXECUTE FUNCTION fn_trg_prevent_verb_delete_with_sentences();
                     ");
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[PostgreSQL Init Warning] Triggers creation failed: {ex.Message}");
+                }
 
                 var seedDemoEnabled = app.Environment.IsDevelopment() ||
                     string.Equals(Environment.GetEnvironmentVariable("ENABLE_DEMO_SEED"), "true", StringComparison.OrdinalIgnoreCase);

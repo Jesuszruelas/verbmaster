@@ -7,20 +7,58 @@ const { verifyJwt } = require('../middleware/auth');
 
 const router = express.Router();
 
-const chatRateMap = new Map();
-function checkChatRateLimit(ip) {
-  const now = Date.now();
-  const windowMs = 5 * 60 * 1000;
-  const maxReqs = 30;
-  const entry = chatRateMap.get(ip);
-  if (!entry || now - entry.start > windowMs) {
-    chatRateMap.set(ip, { start: now, count: 1 });
-    return true;
+function createRateLimiter({ windowMs, maxReqs, message }) {
+  const store = new Map();
+  let lastCleanup = Date.now();
+
+  function prune(now) {
+    if (now - lastCleanup < windowMs && store.size < 500) return;
+    lastCleanup = now;
+    for (const [k, v] of store.entries()) {
+      if (now - v.start > windowMs) {
+        store.delete(k);
+      }
+    }
   }
-  if (entry.count >= maxReqs) return false;
-  entry.count += 1;
-  return true;
+
+  return (req, res, next) => {
+    const now = Date.now();
+    prune(now);
+
+    const ip = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
+    const key = req.user && req.user.id ? `u:${req.user.id}:${ip}` : `ip:${ip}`;
+    const entry = store.get(key);
+
+    if (!entry || now - entry.start > windowMs) {
+      store.set(key, { start: now, count: 1 });
+      return next();
+    }
+    if (entry.count >= maxReqs) {
+      return res.status(429).json({
+        message: message || 'Demasiadas consultas seguidas. Espera un momento e intenta de nuevo.',
+        code: 'RATE_LIMITED',
+      });
+    }
+    entry.count += 1;
+    return next();
+  };
 }
+
+const aiGeneralLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxReqs: 40,
+  message: 'Demasiadas solicitudes de IA en pocos minutos. Intenta de nuevo en un momento.',
+});
+const aiChatLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxReqs: 30,
+  message: 'Demasiadas consultas seguidas. Espera un momento e intenta de nuevo.',
+});
+const aiModerationLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  maxReqs: 15,
+  message: 'Demasiados intentos de validación de imagen. Espera unos minutos e intenta de nuevo.',
+});
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const FALLBACK_MODELS = [DEFAULT_MODEL, 'gemini-3.6-flash', 'gemini-3.8-flash'].filter(
@@ -148,7 +186,7 @@ router.get('/status', (req, res) => {
 });
 
 // POST /api/ai/explain-quiz-error
-router.post('/explain-quiz-error', verifyJwt, async (req, res) => {
+router.post('/explain-quiz-error', verifyJwt, aiGeneralLimiter, async (req, res) => {
   try {
     const body = req.body || {};
     const verbName = String(body.verbName || '').trim();
@@ -190,7 +228,7 @@ Explica de forma clara y motivadora por qué la respuesta correcta es "${correct
 });
 
 // POST /api/ai/verb-coach
-router.post('/verb-coach', verifyJwt, async (req, res) => {
+router.post('/verb-coach', verifyJwt, aiGeneralLimiter, async (req, res) => {
   try {
     const body = req.body || {};
     const verbName = String(body.verbName || '').trim();
@@ -226,7 +264,7 @@ Traducción: ${body.translation || ''}`;
 });
 
 // POST /api/ai/generate-sentences
-router.post('/generate-sentences', verifyJwt, async (req, res) => {
+router.post('/generate-sentences', verifyJwt, aiGeneralLimiter, async (req, res) => {
   try {
     const body = req.body || {};
     const verbName = String(body.verbName || '').trim();
@@ -288,16 +326,8 @@ router.delete('/chat/history', verifyJwt, async (req, res) => {
 });
 
 // POST /api/ai/chat (Mascota Gato Gris IA — requiere cuenta autenticada y memoria persistente por usuario en MongoDB)
-router.post('/chat', verifyJwt, async (req, res) => {
+router.post('/chat', verifyJwt, aiChatLimiter, async (req, res) => {
   try {
-    const clientIp = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
-    if (!checkChatRateLimit(clientIp)) {
-      return res.status(429).json({
-        message: 'Demasiadas consultas seguidas. Espera un momento e intenta de nuevo.',
-        code: 'RATE_LIMITED',
-      });
-    }
-
     const body = req.body || {};
     const message = String(body.message || '').trim().slice(0, 600);
     if (!message) {
@@ -438,7 +468,7 @@ function validateAndParseRasterDataUrl(imageDataUrl) {
 }
 
 // POST /api/ai/moderate-avatar — analiza imágenes con Gemini Vision para bloquear fotos obscenas o inapropiadas
-router.post('/moderate-avatar', verifyInternalOrJwt, async (req, res) => {
+router.post('/moderate-avatar', verifyInternalOrJwt, aiModerationLimiter, async (req, res) => {
   try {
     const { imageDataUrl } = req.body || {};
     const parsedImg = validateAndParseRasterDataUrl(imageDataUrl);
@@ -528,6 +558,21 @@ Responde ÚNICAMENTE en JSON válido con las claves exactas:
       } catch (err) {
         lastError = err;
         const msg = String(err?.message || '');
+        const status = err && (err.status || err.statusCode);
+        if (status === 429 || /quota|rate limit|resource_exhausted/i.test(msg)) {
+          return res.status(429).json({
+            approved: false,
+            category: 'rate_limited',
+            reason: 'Se alcanzó el límite temporal de verificación de imágenes. Intenta de nuevo en unos momentos.',
+          });
+        }
+        if (status === 401 || status === 403 || /api key not valid|permission/i.test(msg)) {
+          return res.status(502).json({
+            approved: false,
+            category: 'moderation_auth_error',
+            reason: 'El servicio de verificación de imágenes no tiene permisos válidos en el servidor.',
+          });
+        }
         if (/safety|prohibited|blocked/i.test(msg)) {
           return res.json({
             approved: false,

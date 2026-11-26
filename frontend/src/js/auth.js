@@ -66,8 +66,8 @@ const auth = {
                 });
 
                 if (!response.ok) {
-                    const error = await response.text();
-                    throw new Error(error || 'Credenciales inválidas.');
+                    const msg = await this.parseErrorResponse(response, 'Credenciales inválidas.');
+                    throw new Error(msg);
                 }
 
                 const user = await response.json();
@@ -99,8 +99,8 @@ const auth = {
                 });
 
                 if (!response.ok) {
-                    const error = await response.text();
-                    throw new Error(error || 'Error al registrarse');
+                    const msg = await this.parseErrorResponse(response, 'Error al registrarse');
+                    throw new Error(msg);
                 }
 
                 const user = await response.json();

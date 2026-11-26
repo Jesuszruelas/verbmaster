@@ -1843,32 +1843,29 @@ async function saveQuizResult() {
             })
         });
 
-        // 2. Update Stats — send computed streak directly to backend for persistence
+        // 2. Update Stats — backend derives authoritative streak from ExamHistory
         const statsResponse = await fetch(`${sqlBase}/Auth/update-stats`, {
             method: 'PUT',
             credentials: 'include',
             headers: authHeaders,
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}`
-            },
             body: JSON.stringify({
                 Id: user.Id || user.id,
                 VerbsLearned: user.VerbsLearned,
                 ExamsTakenIncrement: 1,
-                Streak: streak // Send computed streak directly
+                Streak: streak
             })
         });
 
         if (statsResponse.ok) {
-            const updatedUser = await statsResponse.json();
-            // Preserve token from original user because backend update-stats might not return it
-            updatedUser.Token = token;
-            // Ensure streak is the locally-computed value (most accurate)
-            updatedUser.Streak = streak;
-            const obfuscatedUpdated = btoa(encodeURIComponent(JSON.stringify(updatedUser)));
+            const rawUpdated = await statsResponse.json();
+            const merged = {
+                ...rawUpdated,
+                ...(token && token !== 'demo-jwt-token' ? { Token: token } : {})
+            };
+            const sanitized = cfg && cfg.sanitizeUserSession ? cfg.sanitizeUserSession(merged) : merged;
+            const obfuscatedUpdated = btoa(encodeURIComponent(JSON.stringify(sanitized)));
             localStorage.setItem('verbmaster_user', obfuscatedUpdated);
-            console.log('Stats and History synced with backend. Streak:', streak);
+            console.log('Stats and History synced with backend. Streak:', sanitized.Streak ?? streak);
         }
     } catch (e) {
         console.error('Backend sync failed — local data preserved:', e);

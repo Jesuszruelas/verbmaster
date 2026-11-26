@@ -1968,6 +1968,14 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!res.ok) {
                 return showMsg(data.message || 'No se pudo cambiar la contraseña.', false);
             }
+            if (data.token && user) {
+                const updated = cfg.sanitizeUserSession
+                    ? cfg.sanitizeUserSession({ ...user, Token: data.token })
+                    : { ...user, Token: data.token };
+                try {
+                    localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(updated))));
+                } catch { }
+            }
             if (curInput) curInput.value = '';
             if (newInput) newInput.value = '';
             showMsg(data.message || 'Contraseña actualizada correctamente.', true);

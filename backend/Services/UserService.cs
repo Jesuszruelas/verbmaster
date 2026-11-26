@@ -16,7 +16,7 @@ namespace VerbMaster.Services
         private static readonly Lazy<string> EphemeralFallbackKey = new(() =>
             Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
 
-        public static string ResolveKey(IConfiguration config)
+        public static string ResolveKey(IConfiguration config, bool throwIfMissing = false)
         {
             var configured = config["Jwt:Key"];
             if (!string.IsNullOrWhiteSpace(configured)) return configured;
@@ -24,6 +24,11 @@ namespace VerbMaster.Services
             var envKey = Environment.GetEnvironmentVariable("Jwt__Key")
                          ?? Environment.GetEnvironmentVariable("JWT_SECRET");
             if (!string.IsNullOrWhiteSpace(envKey)) return envKey;
+
+            if (throwIfMissing)
+            {
+                throw new InvalidOperationException("JWT secret key (Jwt:Key / JWT_SECRET) must be configured in non-development environments.");
+            }
 
             return EphemeralFallbackKey.Value;
         }
@@ -44,6 +49,7 @@ namespace VerbMaster.Services
                 new Claim(JwtRegisteredClaimNames.Sub, user.Name),
                 new Claim(JwtRegisteredClaimNames.Email, user.Email),
                 new Claim("id", user.Id.ToString()),
+                new Claim("tv", user.TokenVersion.ToString()),
                 new Claim(ClaimTypes.Role, user.Role),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             };
@@ -224,6 +230,7 @@ namespace VerbMaster.Services
                 return (false, "La nueva contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.");
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            user.TokenVersion += 1;
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
             return (true, null);
@@ -328,6 +335,7 @@ namespace VerbMaster.Services
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
             user.PasswordResetTokenHash = null;
             user.PasswordResetExpiresUtc = null;
+            user.TokenVersion += 1;
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
             return (true, null);
@@ -339,23 +347,36 @@ namespace VerbMaster.Services
             return Convert.ToHexString(bytes).ToLowerInvariant();
         }
 
+        public async Task<string?> IssueTokenAsync(int userId)
+        {
+            var user = await _context.Users.FindAsync(userId);
+            return user == null ? null : GenerateToken(user);
+        }
+
         public async Task<UserResponseDTO?> UpdateStatsAsync(int userId, int verbsLearned, int examsTakenIncrement, int streak)
         {
             var user = await _context.Users.FindAsync(userId);
             if (user == null) return null;
 
             int previousStreak = user.Streak;
-            user.ExamsTaken += examsTakenIncrement;
-            if (verbsLearned > user.VerbsLearned) user.VerbsLearned = verbsLearned;
+            int safeIncrement = Math.Clamp(examsTakenIncrement, 0, 1);
 
             var examDates = await _context.ExamHistory
                 .Where(h => h.UserId == userId)
                 .Select(h => h.Date)
                 .ToListAsync();
 
-            int computedStreak = examDates.Count > 0
-                ? StreakCalculator.ComputeActiveStreak(examDates)
-                : (examsTakenIncrement > 0 ? Math.Max(0, streak) : 0);
+            user.ExamsTaken = Math.Max(examDates.Count, user.ExamsTaken + safeIncrement);
+
+            int learnedInDb = await _context.UserVerbs
+                .CountAsync(uv => uv.UserId == userId && uv.Status == "Aprendido");
+            int totalCatalogVerbs = await _context.verb.CountAsync();
+            int maxVerbsAllowed = Math.Max(learnedInDb, totalCatalogVerbs);
+            int safeVerbs = Math.Clamp(Math.Max(learnedInDb, verbsLearned), 0, maxVerbsAllowed);
+            if (safeVerbs > user.VerbsLearned) user.VerbsLearned = safeVerbs;
+
+            // Always derive streak authoritatively from ExamHistory — never trust client-supplied streak
+            int computedStreak = StreakCalculator.ComputeActiveStreak(examDates);
 
             user.Streak = computedStreak;
             user.LastActivity = DateTime.UtcNow;

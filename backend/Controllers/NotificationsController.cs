@@ -26,6 +26,20 @@ namespace VerbMaster.Controllers
             return int.TryParse(claim, out int id) ? id : null;
         }
 
+        private string ResolveForwardAuthHeader()
+        {
+            var authHeader = Request.Headers.Authorization.ToString();
+            if (!string.IsNullOrWhiteSpace(authHeader))
+            {
+                return authHeader;
+            }
+            if (Request.Cookies.TryGetValue("vm_jwt", out var cookieToken) && !string.IsNullOrWhiteSpace(cookieToken))
+            {
+                return $"Bearer {cookieToken}";
+            }
+            return string.Empty;
+        }
+
         [HttpGet("user/{userId}")]
         public async Task<IActionResult> GetUserNotifications(int userId)
         {
@@ -33,7 +47,7 @@ namespace VerbMaster.Controllers
             if (currentId == null) return Unauthorized();
             if (currentId.Value != userId && !User.IsInRole("Admin")) return Forbid();
 
-            var auth = Request.Headers.Authorization.ToString();
+            var auth = ResolveForwardAuthHeader();
             var (status, body) = await _notificationClient.ForwardAsync("GET", $"/user/{userId}", auth);
             return new ContentResult { StatusCode = status, Content = body, ContentType = "application/json" };
         }
@@ -41,7 +55,7 @@ namespace VerbMaster.Controllers
         [HttpPut("{id}/read")]
         public async Task<IActionResult> MarkAsRead(string id)
         {
-            var auth = Request.Headers.Authorization.ToString();
+            var auth = ResolveForwardAuthHeader();
             var (status, body) = await _notificationClient.ForwardAsync("PUT", $"/{id}/read", auth);
             return new ContentResult { StatusCode = status, Content = body, ContentType = "application/json" };
         }
@@ -53,7 +67,7 @@ namespace VerbMaster.Controllers
             if (currentId == null) return Unauthorized();
             if (currentId.Value != userId && !User.IsInRole("Admin")) return Forbid();
 
-            var auth = Request.Headers.Authorization.ToString();
+            var auth = ResolveForwardAuthHeader();
             var (status, body) = await _notificationClient.ForwardAsync("PUT", $"/user/{userId}/read-all", auth);
             return new ContentResult { StatusCode = status, Content = body, ContentType = "application/json" };
         }
@@ -61,7 +75,7 @@ namespace VerbMaster.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteNotification(string id)
         {
-            var auth = Request.Headers.Authorization.ToString();
+            var auth = ResolveForwardAuthHeader();
             var (status, body) = await _notificationClient.ForwardAsync("DELETE", $"/{id}", auth);
             return new ContentResult { StatusCode = status, Content = body, ContentType = "application/json" };
         }

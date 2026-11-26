@@ -1,0 +1,58 @@
+name: VerbMaster CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  dotnet-tests:
+    name: .NET 8 Build & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Restore & Test
+        run: dotnet test VerbMaster.Tests/VerbMaster.Tests.csproj --configuration Release
+
+  node-and-assets:
+    name: Node Syntax & Frontend Assets Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install root tooling
+        run: npm ci
+      - name: Build minified frontend assets & verify clean diff
+        run: |
+          npm run build:assets
+          git diff --exit-code frontend/src/dist
+      - name: Check notifications-service syntax
+        run: |
+          npm --prefix notifications-service ci
+          for f in notifications-service/src/*.js notifications-service/src/**/*.js; do
+            node --check "$f"
+          done
+
+  e2e-playwright:
+    name: Frontend Playwright E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Playwright & Chromium
+        run: |
+          npm --prefix e2e ci
+          npx --prefix e2e playwright install chromium
+      - name: Run Playwright E2E suite
+        run: npm run test:e2e

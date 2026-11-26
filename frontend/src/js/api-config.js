@@ -19,9 +19,19 @@
     const customSqlBase = isSafeLocalOverride(rawSqlOverride) ? rawSqlOverride : '';
     const customNotifBase = isSafeLocalOverride(rawNotifOverride) ? rawNotifOverride : '';
 
-    // Vercel uses same-origin /api/* rewrites so HttpOnly cookies work cleanly across desktop & mobile Safari.
+    // Vercel (and optional custom Vercel domains) use same-origin /api/* rewrites so HttpOnly cookies work cleanly.
+    const CUSTOM_PROXY_HOSTS = Array.isArray(window.VERBMASTER_PROXY_HOSTS)
+        ? window.VERBMASTER_PROXY_HOSTS.map((h) => String(h || '').toLowerCase())
+        : [];
+    const hasProxyMeta = typeof document !== 'undefined' &&
+        Boolean(document.querySelector('meta[name="vm-proxy-api"][content="true"]'));
+    const isVercelProxyHost =
+        /\.vercel\.app$/i.test(window.location.hostname) ||
+        CUSTOM_PROXY_HOSTS.includes(window.location.hostname.toLowerCase()) ||
+        hasProxyMeta;
+
     const usesSameOriginProxy =
-        (!customSqlBase && !customNotifBase && !isLocalHost && /\.vercel\.app$/i.test(window.location.hostname)) ||
+        (!customSqlBase && !customNotifBase && !isLocalHost && isVercelProxyHost) ||
         (!customSqlBase && !customNotifBase && isLocalHost && window.location.port === '5000');
 
     const COOKIE_AUTH_ENABLED = usesSameOriginProxy;

@@ -324,6 +324,149 @@ namespace VerbMaster.Tests
 
             var loginNew = await service.LoginAsync(new VerbMaster.DTOs.LoginDTO { Email = "reset@test.com", Password = "NewPass123" });
             Assert.NotNull(loginNew);
+            Assert.Equal(1, user.TokenVersion);
+        }
+
+        [Fact]
+        public async Task UserService_UpdateStats_ShouldClampAndDeriveAuthoritativeStreak()
+        {
+            using var context = CreateContext();
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "TestSuperSecretKeyForVerbMasterUnitTests123456"
+            }).Build();
+
+            context.Users.Add(new User
+            {
+                Id = 41,
+                Name = "Alumno",
+                Email = "stats@test.com",
+                PasswordHash = "hash",
+                Role = "User"
+            });
+            context.verb.AddRange(
+                new Verb { IdVerb = 1, NameVerb = "be", Present = "be", Past = "was", Participle = "been", Translation = "ser", Level = "comun" },
+                new Verb { IdVerb = 2, NameVerb = "go", Present = "go", Past = "went", Participle = "gone", Translation = "ir", Level = "comun" }
+            );
+            await context.SaveChangesAsync();
+
+            var service = new UserService(context, config);
+
+            // Without ExamHistory, client-supplied streak=99 and examsTakenIncrement=50 must be ignored/clamped
+            var res = await service.UpdateStatsAsync(41, verbsLearned: 500, examsTakenIncrement: 50, streak: 99);
+            Assert.NotNull(res);
+            Assert.Equal(0, res!.Streak);
+            Assert.Equal(1, res.ExamsTaken);
+            Assert.Equal(2, res.VerbsLearned);
+        }
+
+        [Fact]
+        public async Task UserService_ChangePassword_ShouldIncrementTokenVersion()
+        {
+            using var context = CreateContext();
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "TestSuperSecretKeyForVerbMasterUnitTests123456"
+            }).Build();
+
+            var user = new User
+            {
+                Id = 42,
+                Name = "Usuario",
+                Email = "pwd@test.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("OldPass123"),
+                Role = "User",
+                TokenVersion = 0
+            };
+            context.Users.Add(user);
+            await context.SaveChangesAsync();
+
+            var service = new UserService(context, config);
+            var (ok, err) = await service.ChangePasswordAsync(42, "OldPass123", "NewPass123");
+
+            Assert.True(ok, err);
+            Assert.Equal(1, user.TokenVersion);
+
+            var freshToken = await service.IssueTokenAsync(42);
+            Assert.False(string.IsNullOrWhiteSpace(freshToken));
+        }
+
+        [Fact]
+        public async Task AdminController_CreateUser_ShouldNormalizeEmailEnforceStrengthAndLogAudit()
+        {
+            using var context = CreateContext();
+            var mockNotif = new Mock<VerbMaster.Services.Interfaces.INotificationClient>();
+            var controller = new VerbMaster.Controllers.AdminController(context, mockNotif.Object);
+
+            var adminPrincipal = new System.Security.Claims.ClaimsPrincipal(
+                new System.Security.Claims.ClaimsIdentity(new[]
+                {
+                    new System.Security.Claims.Claim("id", "1"),
+                    new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "Admin")
+                }, "TestAuth"));
+            controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { User = adminPrincipal }
+            };
+
+            // Weak password must fail
+            var weakRes = await controller.CreateUser(new VerbMaster.Controllers.AdminCreateUserDTO
+            {
+                Name = "Nuevo",
+                Email = "Nuevo@Test.COM",
+                Password = "123",
+                Role = "User"
+            });
+            Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(weakRes);
+
+            // Valid creation normalizes email and writes AuditLog
+            var okRes = await controller.CreateUser(new VerbMaster.Controllers.AdminCreateUserDTO
+            {
+                Name = "Nuevo Usuario",
+                Email = "  Nuevo@Test.COM ",
+                Password = "StrongPass123",
+                Role = "User",
+                SchoolRole = "Teacher"
+            });
+            Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(okRes);
+            Assert.True(await context.Users.AnyAsync(u => u.Email == "nuevo@test.com"));
+            Assert.True(await context.AuditLogs.AnyAsync(a => a.TableName == "Users" && a.Action == "INSERT"));
+
+            // Duplicate with different casing must return 409 Conflict
+            var dupRes = await controller.CreateUser(new VerbMaster.Controllers.AdminCreateUserDTO
+            {
+                Name = "Dup",
+                Email = "NUEVO@TEST.COM",
+                Password = "StrongPass123"
+            });
+            Assert.IsType<Microsoft.AspNetCore.Mvc.ConflictObjectResult>(dupRes);
+        }
+
+        [Fact]
+        public async Task NotificationsController_ShouldForwardCookieJwt_WhenAuthHeaderMissing()
+        {
+            var mockNotif = new Mock<VerbMaster.Services.Interfaces.INotificationClient>();
+            mockNotif
+                .Setup(n => n.ForwardAsync("GET", "/user/5", "Bearer cookie-jwt-value", null))
+                .ReturnsAsync((200, "[]"));
+
+            var controller = new VerbMaster.Controllers.NotificationsController(mockNotif.Object);
+            var httpContext = new DefaultHttpContext
+            {
+                User = new System.Security.Claims.ClaimsPrincipal(
+                    new System.Security.Claims.ClaimsIdentity(new[]
+                    {
+                        new System.Security.Claims.Claim("id", "5"),
+                        new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "User")
+                    }, "TestAuth"))
+            };
+            httpContext.Request.Headers.Cookie = "vm_jwt=cookie-jwt-value";
+            controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = httpContext };
+
+            var res = await controller.GetUserNotifications(5);
+            var content = Assert.IsType<Microsoft.AspNetCore.Mvc.ContentResult>(res);
+            Assert.Equal(200, content.StatusCode);
+            mockNotif.Verify(n => n.ForwardAsync("GET", "/user/5", "Bearer cookie-jwt-value", null), Times.Once);
         }
     }
 }

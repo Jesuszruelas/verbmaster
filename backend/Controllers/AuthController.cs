@@ -192,7 +192,8 @@ namespace VerbMaster.Controllers
             }
 
             int targetUserId = User.IsInRole("Admin") && request.Id > 0 ? request.Id : currentUserId;
-            var response = await _userService.UpdateStatsAsync(targetUserId, request.VerbsLearned, request.ExamsTakenIncrement, request.Streak);
+            int clampedIncrement = Math.Clamp(request.ExamsTakenIncrement, 0, 1);
+            var response = await _userService.UpdateStatsAsync(targetUserId, request.VerbsLearned, clampedIncrement, request.Streak);
             if (response == null)
             {
                 return NotFound("User not found.");
@@ -222,7 +223,13 @@ namespace VerbMaster.Controllers
                 return BadRequest(new { message = error });
             }
 
-            return Ok(new { message = "Contraseña actualizada correctamente." });
+            var freshToken = await _userService.IssueTokenAsync(userId);
+            if (!string.IsNullOrEmpty(freshToken))
+            {
+                Response.Cookies.Append("vm_jwt", freshToken, BuildAuthCookieOptions());
+            }
+
+            return Ok(new { message = "Contraseña actualizada correctamente.", token = freshToken });
         }
 
         [HttpPost("forgot-password")]
@@ -263,8 +270,13 @@ namespace VerbMaster.Controllers
         private string ResolveSafeResetOrigin()
         {
             var origin = Request.Headers.Origin.ToString().Trim().TrimEnd('/');
+            var configuredCorsOrigins = (Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? string.Empty)
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(o => o.TrimEnd('/'));
+
             if (string.Equals(origin, "https://verbmaster-1.vercel.app", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(origin, "https://verbmaster-web-production.up.railway.app", StringComparison.OrdinalIgnoreCase) ||
+                configuredCorsOrigins.Any(allowed => string.Equals(origin, allowed, StringComparison.OrdinalIgnoreCase)) ||
                 origin.StartsWith("http://127.0.0.1:", StringComparison.OrdinalIgnoreCase) ||
                 origin.StartsWith("http://localhost:", StringComparison.OrdinalIgnoreCase))
             {

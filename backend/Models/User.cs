@@ -30,5 +30,6 @@ namespace VerbMaster.Models {
         public DateTime? LastActivity { get; set; }
         public string? PasswordResetTokenHash { get; set; }
         public DateTime? PasswordResetExpiresUtc { get; set; }
+        public int TokenVersion { get; set; } = 0;
     }
 }

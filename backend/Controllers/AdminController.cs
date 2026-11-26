@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 using VerbMaster.Context;
 using VerbMaster.Models;
+using VerbMaster.Services;
 using VerbMaster.Services.Interfaces;
 
 namespace VerbMaster.Controllers
@@ -14,6 +16,7 @@ namespace VerbMaster.Controllers
     {
         private readonly WebAppContext _context;
         private readonly INotificationClient _notificationClient;
+        private static readonly EmailAddressAttribute EmailValidator = new();
 
         public AdminController(WebAppContext context, INotificationClient notificationClient)
         {
@@ -118,22 +121,47 @@ namespace VerbMaster.Controllers
                 return BadRequest(new { message = "Nombre, correo y contraseña son requeridos." });
             }
 
-            if (await _context.Users.AnyAsync(u => u.Email == dto.Email))
+            var normalizedEmail = dto.Email.Trim().ToLowerInvariant();
+            if (!EmailValidator.IsValid(normalizedEmail))
+            {
+                return BadRequest(new { message = "El correo electrónico no tiene un formato válido." });
+            }
+
+            if (!UserService.IsStrongPassword(dto.Password))
+            {
+                return BadRequest(new { message = "La contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número." });
+            }
+
+            if (await _context.Users.AnyAsync(u => u.Email.ToLower() == normalizedEmail))
             {
                 return Conflict(new { message = "Ya existe un usuario con ese correo electrónico." });
             }
 
+            var normalizedSchoolRole = string.Equals(dto.SchoolRole, "Teacher", StringComparison.OrdinalIgnoreCase)
+                ? "Teacher"
+                : "Student";
+
             var newUser = new User
             {
                 Name = dto.Name.Trim(),
-                Email = dto.Email.Trim(),
+                Email = normalizedEmail,
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
                 Role = (dto.Role == "Admin") ? "Admin" : "User",
-                SchoolRole = string.IsNullOrWhiteSpace(dto.SchoolRole) ? "Student" : dto.SchoolRole,
+                SchoolRole = normalizedSchoolRole,
                 LastActivity = DateTime.UtcNow
             };
 
             await _context.Users.AddAsync(newUser);
+            await _context.SaveChangesAsync();
+
+            await _context.AuditLogs.AddAsync(new AuditLog
+            {
+                UserId = GetCurrentAdminId(),
+                Action = "INSERT",
+                TableName = "Users",
+                Timestamp = DateTime.UtcNow,
+                Details = $"Usuario creado por admin: #{newUser.Id} {newUser.Name} ({newUser.Email}), Rol: {newUser.Role}"
+            });
             await _context.SaveChangesAsync();
 
             return Ok(new
@@ -153,6 +181,8 @@ namespace VerbMaster.Controllers
         [HttpPut("users/{id}")]
         public async Task<IActionResult> UpdateUser(int id, [FromBody] AdminUpdateUserDTO dto)
         {
+            if (dto == null) return BadRequest(new { message = "Datos inválidos." });
+
             var user = await _context.Users.FindAsync(id);
             if (user == null) return NotFound(new { message = "Usuario no encontrado." });
 
@@ -162,13 +192,31 @@ namespace VerbMaster.Controllers
             if (!string.IsNullOrWhiteSpace(dto.Name)) user.Name = dto.Name.Trim();
             if (!string.IsNullOrWhiteSpace(dto.Email))
             {
-                var duplicate = await _context.Users.AnyAsync(u => u.Email == dto.Email.Trim() && u.Id != id);
+                var normalizedEmail = dto.Email.Trim().ToLowerInvariant();
+                if (!EmailValidator.IsValid(normalizedEmail))
+                {
+                    return BadRequest(new { message = "El correo electrónico no tiene un formato válido." });
+                }
+                var duplicate = await _context.Users.AnyAsync(u => u.Email.ToLower() == normalizedEmail && u.Id != id);
                 if (duplicate) return Conflict(new { message = "Ese correo ya está en uso por otro usuario." });
-                user.Email = dto.Email.Trim();
+                user.Email = normalizedEmail;
             }
             if (!string.IsNullOrWhiteSpace(dto.Role)) user.Role = dto.Role == "Admin" ? "Admin" : "User";
-            if (dto.SchoolRole != null) user.SchoolRole = string.IsNullOrWhiteSpace(dto.SchoolRole) ? null : dto.SchoolRole;
-            if (!string.IsNullOrWhiteSpace(dto.Password)) user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+            if (dto.SchoolRole != null)
+            {
+                user.SchoolRole = string.IsNullOrWhiteSpace(dto.SchoolRole)
+                    ? null
+                    : (string.Equals(dto.SchoolRole, "Teacher", StringComparison.OrdinalIgnoreCase) ? "Teacher" : "Student");
+            }
+            if (!string.IsNullOrWhiteSpace(dto.Password))
+            {
+                if (!UserService.IsStrongPassword(dto.Password))
+                {
+                    return BadRequest(new { message = "La contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número." });
+                }
+                user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password);
+                user.TokenVersion += 1;
+            }
 
             await _context.AuditLogs.AddAsync(new AuditLog
             {
