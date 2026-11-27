@@ -82,7 +82,7 @@
         return;
       }
       pendingPrompt = true;
-      const label = fallbackBtn.querySelector('span');
+      const label = fallbackBtn.querySelector('span:last-child');
       if (label) label.textContent = 'Conectando con Google...';
       fallbackBtn.disabled = true;
     });
@@ -169,8 +169,8 @@
         gsiEnabled = false;
         if (pendingPrompt && fallbackBtn) {
           pendingPrompt = false;
-          const label = fallbackBtn.querySelector('span');
-          if (label) label.textContent = mode === 'register' ? 'Registrarse con Google' : 'Continuar con Google';
+          const label = fallbackBtn.querySelector('span:last-child');
+          if (label) label.textContent = mode === 'register' ? 'Acceder con Google' : 'Continuar con Google';
           fallbackBtn.disabled = false;
           if (showError) showError('No se pudo conectar con Google. Revisa tu conexión.');
         }
