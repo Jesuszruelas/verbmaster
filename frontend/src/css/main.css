@@ -8,6 +8,14 @@
 }
  */
 
+@font-face {
+	font-family: "Google Sans";
+	font-style: normal;
+	font-weight: 500;
+	font-display: fallback;
+	src: url("../../assets/fonts/google-sans-500.woff2?v=20261126ar") format("woff2");
+}
+
 :root {
 	--vm-safe-top: env(safe-area-inset-top, 0px);
 	--vm-safe-bottom: env(safe-area-inset-bottom, 0px);

@@ -38,10 +38,12 @@
 
     const activateOfficialSlot = () => {
       slot.classList.add('is-loaded');
-      if (fallbackBtn) {
-        fallbackBtn.hidden = true;
-        fallbackBtn.classList.add('auth-hidden');
-      }
+      requestAnimationFrame(() => {
+        if (fallbackBtn) {
+          fallbackBtn.hidden = true;
+          fallbackBtn.classList.add('auth-hidden');
+        }
+      });
     };
 
     const handleCredential = async (response) => {
@@ -150,7 +152,7 @@
             }
           };
           gsiIframe.addEventListener('load', () => {
-            setTimeout(showWhenReady, 320);
+            setTimeout(showWhenReady, 450);
           }, { once: true });
           fallbackTimer = setTimeout(showWhenReady, 2000);
         } else {
