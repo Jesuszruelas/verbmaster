@@ -164,6 +164,10 @@ body.dark-mode .footer-complex {
     border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 
+body.dark-mode .footer-complex.vm-s-100 {
+    background: transparent !important;
+}
+
 /* Ensure footer text stays white in dark mode */
 body.dark-mode .footer-complex h4,
 body.dark-mode .footer-complex a,
