@@ -873,8 +873,8 @@ test.describe('VerbMaster Frontend E2E', () => {
     });
 
     await page.goto('/pages/login.html');
-    // Fallback Google button must stay hidden while GSI loads (no giant G flash)
-    await expect(page.locator('#googleFallbackBtn')).toBeHidden();
+    await expect(page.locator('#googleAuthSection')).toBeVisible();
+    await expect(page.locator('#googleSignInButton')).toHaveClass(/is-loaded/);
     await expect(page.locator('#mockGsiBtn')).toBeVisible();
     await expect(page.locator('#googleFallbackBtn')).toHaveClass(/auth-hidden/);
 

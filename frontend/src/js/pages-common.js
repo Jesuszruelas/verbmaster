@@ -27,24 +27,20 @@
   }
 
   function initGoogleAuthWidget({ mode = 'login', getSchoolRole = null, redirectUrl = 'profile.html', showError = null, clearError = null }) {
-    const divider = document.getElementById('googleAuthDivider');
     const section = document.getElementById('googleAuthSection');
     const slot = document.getElementById('googleSignInButton');
     const fallbackBtn = document.getElementById('googleFallbackBtn');
     if (!section || !slot || !window.auth || typeof window.auth.getGoogleConfig !== 'function') return;
 
     let gsiReady = false;
+    let gsiEnabled = null;
+    let pendingPrompt = false;
 
-    const revealSection = (showFallback) => {
-      if (divider) {
-        divider.hidden = false;
-        divider.classList.remove('auth-hidden');
-      }
-      section.hidden = false;
-      section.classList.remove('auth-hidden');
+    const activateOfficialSlot = () => {
+      slot.classList.add('is-loaded');
       if (fallbackBtn) {
-        fallbackBtn.hidden = !showFallback;
-        fallbackBtn.classList.toggle('auth-hidden', !showFallback);
+        fallbackBtn.hidden = true;
+        fallbackBtn.classList.add('auth-hidden');
       }
     };
 
@@ -75,9 +71,16 @@
         window.google.accounts.id.prompt();
         return;
       }
-      if (showError) {
-        showError('El acceso con Google requiere conexión y configuración activa en el servidor.');
+      if (gsiEnabled === false) {
+        if (showError) {
+          showError('El acceso con Google requiere conexión y configuración activa en el servidor.');
+        }
+        return;
       }
+      pendingPrompt = true;
+      const label = fallbackBtn.querySelector('span');
+      if (label) label.textContent = 'Conectando con Google...';
+      fallbackBtn.disabled = true;
     });
 
     const loadGsiScript = () => new Promise((resolve, reject) => {
@@ -99,10 +102,14 @@
 
     window.auth.getGoogleConfig()
       .then(async (cfg) => {
-        if (!cfg || !cfg.enabled || !cfg.clientId) return;
+        if (!cfg || !cfg.enabled || !cfg.clientId) {
+          gsiEnabled = false;
+          return;
+        }
+        gsiEnabled = true;
         await loadGsiScript();
         if (!window.google?.accounts?.id) {
-          revealSection(true);
+          gsiEnabled = false;
           return;
         }
 
@@ -114,8 +121,8 @@
         });
 
         const isDark = document.body.classList.contains('dark-mode');
-        const parentW = section.parentElement ? section.parentElement.clientWidth : 320;
-        const width = Math.min(360, Math.max(220, Math.floor(parentW || 320)));
+        const measuredW = section.clientWidth || (section.parentElement ? section.parentElement.clientWidth : 320);
+        const width = Math.min(360, Math.max(220, Math.floor(measuredW || 320)));
         slot.innerHTML = '';
         window.google.accounts.id.renderButton(slot, {
           type: 'standard',
@@ -134,16 +141,31 @@
           const showWhenReady = () => {
             if (revealed) return;
             revealed = true;
-            revealSection(false);
+            activateOfficialSlot();
+            if (pendingPrompt) {
+              pendingPrompt = false;
+              window.google.accounts.id.prompt();
+            }
           };
           gsiIframe.addEventListener('load', showWhenReady, { once: true });
-          setTimeout(showWhenReady, 1800);
+          setTimeout(showWhenReady, 1500);
         } else {
-          revealSection(false);
+          activateOfficialSlot();
+          if (pendingPrompt) {
+            pendingPrompt = false;
+            window.google.accounts.id.prompt();
+          }
         }
       })
       .catch(() => {
-        revealSection(true);
+        gsiEnabled = false;
+        if (pendingPrompt && fallbackBtn) {
+          pendingPrompt = false;
+          const label = fallbackBtn.querySelector('span');
+          if (label) label.textContent = mode === 'register' ? 'Registrarse con Google' : 'Continuar con Google';
+          fallbackBtn.disabled = false;
+          if (showError) showError('No se pudo conectar con Google. Revisa tu conexión.');
+        }
       });
   }
 

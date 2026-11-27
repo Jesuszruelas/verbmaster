@@ -7953,13 +7953,18 @@ body.dark-mode .auth-recovery-link {
 }
 
 .google-auth-section {
+	position: relative;
+	width: 100%;
+	min-height: 44px;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	gap: 8px;
+	justify-content: center;
 }
 
 .google-signin-slot {
+	position: absolute;
+	inset: 0;
 	width: 100%;
 	min-height: 44px;
 	max-height: 48px;
@@ -7967,6 +7972,17 @@ body.dark-mode .auth-recovery-link {
 	display: flex;
 	justify-content: center;
 	align-items: center;
+	opacity: 0;
+	pointer-events: none;
+	z-index: 2;
+	transition: opacity 0.18s ease;
+}
+
+.google-signin-slot.is-loaded {
+	position: relative;
+	inset: auto;
+	opacity: 1;
+	pointer-events: auto;
 }
 
 #googleSignInButton svg,
@@ -7981,7 +7997,8 @@ body.dark-mode .auth-recovery-link {
 
 .btn-google-fallback {
 	width: 100%;
-	padding: 11px 16px;
+	height: 44px;
+	padding: 0 16px;
 	border-radius: 8px;
 	border: 1.5px solid #cbd5e1;
 	background: #ffffff;
