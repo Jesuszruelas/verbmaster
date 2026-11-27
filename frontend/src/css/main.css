@@ -7973,7 +7973,6 @@ body.dark-mode .auth-recovery-link {
 	opacity: 0;
 	pointer-events: none;
 	z-index: 2;
-	transition: opacity 0.18s ease;
 }
 
 .google-signin-slot.is-loaded {
@@ -8164,21 +8163,27 @@ body.dark-mode .auth-divider::after {
 
 body.dark-mode .btn-google-fallback {
 	background: #202124;
-	border: 1px solid #202124;
-	color: #ffffff;
+	border: none;
+	color: #e8eaed;
 	gap: 12px;
+	font-family: "Google Sans", arial, sans-serif;
+	font-weight: 500;
+	letter-spacing: 0.25px;
+}
+
+body.dark-mode .btn-google-fallback span {
+	color: #e8eaed !important;
 }
 
 body.dark-mode .google-icon-wrap {
-	width: 34px;
-	height: 34px;
+	width: 36px;
+	height: 36px;
 	border-radius: 2px;
 	background: #ffffff;
 }
 
 body.dark-mode .btn-google-fallback:hover:not(:disabled) {
 	background: #292a2d;
-	border-color: #292a2d;
 }
 
 body.dark-mode .auth-provider-pill {

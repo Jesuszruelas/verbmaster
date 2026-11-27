@@ -39,10 +39,8 @@
     const activateOfficialSlot = () => {
       slot.classList.add('is-loaded');
       if (fallbackBtn) {
-        setTimeout(() => {
-          fallbackBtn.hidden = true;
-          fallbackBtn.classList.add('auth-hidden');
-        }, 200);
+        fallbackBtn.hidden = true;
+        fallbackBtn.classList.add('auth-hidden');
       }
     };
 
