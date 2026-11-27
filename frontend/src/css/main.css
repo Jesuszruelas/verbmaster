@@ -8026,6 +8026,13 @@ body.dark-mode .auth-recovery-link {
 	cursor: not-allowed;
 }
 
+.google-icon-wrap {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+}
+
 .google-icon-svg {
 	width: 18px !important;
 	height: 18px !important;
@@ -8156,14 +8163,22 @@ body.dark-mode .auth-divider::after {
 }
 
 body.dark-mode .btn-google-fallback {
-	background: #131314;
-	border-color: #8e918f;
-	color: #e3e3e3;
+	background: #202124;
+	border: 1px solid #202124;
+	color: #ffffff;
+	gap: 12px;
+}
+
+body.dark-mode .google-icon-wrap {
+	width: 34px;
+	height: 34px;
+	border-radius: 2px;
+	background: #ffffff;
 }
 
 body.dark-mode .btn-google-fallback:hover:not(:disabled) {
-	background: #1f1f21;
-	border-color: #b4b7b5;
+	background: #292a2d;
+	border-color: #292a2d;
 }
 
 body.dark-mode .auth-provider-pill {
