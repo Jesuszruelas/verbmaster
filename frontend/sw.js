@@ -1,4 +1,4 @@
-﻿const CACHE_VERSION = 'verbmaster-pwa-v3-20261126aj';
+﻿const CACHE_VERSION = 'verbmaster-pwa-v3-20261126ak';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -6,19 +6,19 @@ const SHELL_ASSETS = [
   '/assets/cat-mascot.svg',
   '/assets/icon-192.png',
   '/assets/icon-512.png',
-  '/src/dist/app.min.css?v=20261126aj',
-  '/src/dist/theme-init.min.js?v=20261126aj',
-  '/src/dist/core.min.js?v=20261126aj',
-  '/src/dist/api-config.min.js?v=20261126aj',
-  '/src/dist/index-page.min.js?v=20261126aj',
-  '/src/dist/quiz-page.min.js?v=20261126aj',
-  '/src/dist/pages-common.min.js?v=20261126aj',
-  '/src/dist/mai.min.js?v=20261126aj',
-  '/src/dist/quiz.min.js?v=20261126aj',
-  '/src/dist/clips.min.js?v=20261126aj',
-  '/src/dist/cat-assistant.min.js?v=20261126aj',
-  '/src/dist/profile.min.js?v=20261126aj',
-  '/src/dist/teacher-modules.min.js?v=20261126aj',
+  '/src/dist/app.min.css?v=20261126ak',
+  '/src/dist/theme-init.min.js?v=20261126ak',
+  '/src/dist/core.min.js?v=20261126ak',
+  '/src/dist/api-config.min.js?v=20261126ak',
+  '/src/dist/index-page.min.js?v=20261126ak',
+  '/src/dist/quiz-page.min.js?v=20261126ak',
+  '/src/dist/pages-common.min.js?v=20261126ak',
+  '/src/dist/mai.min.js?v=20261126ak',
+  '/src/dist/quiz.min.js?v=20261126ak',
+  '/src/dist/clips.min.js?v=20261126ak',
+  '/src/dist/cat-assistant.min.js?v=20261126ak',
+  '/src/dist/profile.min.js?v=20261126ak',
+  '/src/dist/teacher-modules.min.js?v=20261126ak',
   '/pages/quizz.html',
   '/pages/clips.html',
   '/pages/profile.html',
@@ -88,21 +88,18 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin pages & static assets (let external CDN CSS/fonts use native HTTP cache & style-src/font-src CSP)
   if (url.origin !== self.location.origin) return;
 
-  // HTML navigations: Stale-While-Revalidate for instant 0ms navbar transitions + background refresh
+  // HTML navigations: Network-First so deployments take effect immediately when online, with cache fallback offline
   if (req.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/') {
     event.respondWith(
-      caches.match(req, { ignoreSearch: true }).then((cached) => {
-        const networkFetch = fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              const copy = res.clone();
-              caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
-            }
-            return res;
-          })
-          .catch(async () => cached || (await caches.match('/index.html')));
-        return cached || networkFetch;
-      })
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_VERSION).then((c) => c.put(req, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(async () => (await caches.match(req, { ignoreSearch: true })) || (await caches.match('/index.html')))
     );
     return;
   }

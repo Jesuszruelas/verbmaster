@@ -113,9 +113,9 @@
           cancel_on_tap_outside: true
         });
 
-        revealSection(false);
         const isDark = document.body.classList.contains('dark-mode');
-        const width = Math.min(360, Math.max(220, Math.floor(section.clientWidth || 320)));
+        const parentW = section.parentElement ? section.parentElement.clientWidth : 320;
+        const width = Math.min(360, Math.max(220, Math.floor(parentW || 320)));
         slot.innerHTML = '';
         window.google.accounts.id.renderButton(slot, {
           type: 'standard',
@@ -127,6 +127,20 @@
           logo_alignment: 'left'
         });
         gsiReady = true;
+
+        const gsiIframe = slot.querySelector('iframe');
+        if (gsiIframe) {
+          let revealed = false;
+          const showWhenReady = () => {
+            if (revealed) return;
+            revealed = true;
+            revealSection(false);
+          };
+          gsiIframe.addEventListener('load', showWhenReady, { once: true });
+          setTimeout(showWhenReady, 1800);
+        } else {
+          revealSection(false);
+        }
       })
       .catch(() => {
         revealSection(true);

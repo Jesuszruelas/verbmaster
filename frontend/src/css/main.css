@@ -7961,8 +7961,22 @@ body.dark-mode .auth-recovery-link {
 
 .google-signin-slot {
 	width: 100%;
+	min-height: 44px;
+	max-height: 48px;
+	overflow: hidden;
 	display: flex;
 	justify-content: center;
+	align-items: center;
+}
+
+#googleSignInButton svg,
+.google-signin-slot svg,
+.S9gUrf-YoZ4jf svg,
+.LgbsSe-Bz112c {
+	width: 18px !important;
+	height: 18px !important;
+	max-width: 18px !important;
+	max-height: 18px !important;
 }
 
 .btn-google-fallback {
