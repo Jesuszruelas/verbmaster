@@ -7997,15 +7997,16 @@ body.dark-mode .auth-recovery-link {
 
 .btn-google-fallback {
 	width: 100%;
-	height: 44px;
-	padding: 0 16px;
-	border-radius: 8px;
-	border: 1.5px solid #cbd5e1;
+	height: 40px;
+	padding: 0 12px;
+	border-radius: 4px;
+	border: 1px solid #dadce0;
 	background: #ffffff;
-	color: #1e293b;
-	font-family: inherit;
-	font-size: 15px;
-	font-weight: 600;
+	color: #3c4043;
+	font-family: "Google Sans", Roboto, Arial, sans-serif;
+	font-size: 14px;
+	font-weight: 500;
+	letter-spacing: 0.25px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -8015,9 +8016,9 @@ body.dark-mode .auth-recovery-link {
 }
 
 .btn-google-fallback:hover:not(:disabled) {
-	background: #f8fafc;
-	border-color: #94a3b8;
-	box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+	background: #f8faff;
+	border-color: #d2e3fc;
+	box-shadow: 0 1px 2px rgba(60, 64, 67, 0.12);
 }
 
 .btn-google-fallback:active:not(:disabled) {
@@ -8159,14 +8160,14 @@ body.dark-mode .auth-divider::after {
 }
 
 body.dark-mode .btn-google-fallback {
-	background: #1e293b;
-	border-color: rgba(148, 163, 184, 0.3);
-	color: #f1f5f9;
+	background: #131314;
+	border-color: #8e918f;
+	color: #e3e3e3;
 }
 
 body.dark-mode .btn-google-fallback:hover:not(:disabled) {
-	background: #273549;
-	border-color: rgba(148, 163, 184, 0.5);
+	background: #1f1f21;
+	border-color: #b4b7b5;
 }
 
 body.dark-mode .auth-provider-pill {

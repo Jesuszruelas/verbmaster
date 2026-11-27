@@ -39,8 +39,10 @@
     const activateOfficialSlot = () => {
       slot.classList.add('is-loaded');
       if (fallbackBtn) {
-        fallbackBtn.hidden = true;
-        fallbackBtn.classList.add('auth-hidden');
+        setTimeout(() => {
+          fallbackBtn.hidden = true;
+          fallbackBtn.classList.add('auth-hidden');
+        }, 200);
       }
     };
 
@@ -138,17 +140,21 @@
         const gsiIframe = slot.querySelector('iframe');
         if (gsiIframe) {
           let revealed = false;
+          let fallbackTimer = null;
           const showWhenReady = () => {
             if (revealed) return;
             revealed = true;
+            if (fallbackTimer) clearTimeout(fallbackTimer);
             activateOfficialSlot();
             if (pendingPrompt) {
               pendingPrompt = false;
               window.google.accounts.id.prompt();
             }
           };
-          gsiIframe.addEventListener('load', showWhenReady, { once: true });
-          setTimeout(showWhenReady, 1500);
+          gsiIframe.addEventListener('load', () => {
+            setTimeout(showWhenReady, 320);
+          }, { once: true });
+          fallbackTimer = setTimeout(showWhenReady, 2000);
         } else {
           activateOfficialSlot();
           if (pendingPrompt) {
