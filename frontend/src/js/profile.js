@@ -1520,7 +1520,7 @@ window.explainReviewError = async function (attemptIdx, qIdx, btnEl) {
             userAnswer: ans.userAnswer,
             correctAnswer: ans.correctAnswer
         });
-        const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
+        const badge = 'Gemini IA';
         box.innerHTML = `
             <div><strong>${escapeNotifHtml(badge)}:</strong> ${escapeNotifHtml(data.explanation || '')}</div>
             ${data.rule ? `<div class="vm-s-288"><b>Regla:</b> ${escapeNotifHtml(data.rule)}</div>` : ''}

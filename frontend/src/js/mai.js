@@ -853,9 +853,7 @@ async function searchDictionaryAPI(word) {
         const metaBadge = document.getElementById('dictMetaBadge');
         if (metaBadge) {
             const countTxt = data.searchCount ? ` · ${data.searchCount} búsqueda(s)` : '';
-            const sourceTxt = data.source === 'mongodb-cache' || data.source === 'external-api-cached'
-                ? 'Resultado guardado'
-                : 'Diccionario';
+            const sourceTxt = 'Diccionario';
             metaBadge.innerHTML = `<span class="notif-engine-pill"><i class="fa-solid fa-bolt" aria-hidden="true"></i> ${escapeHtml(sourceTxt + countTxt)}</span>`;
         }
 
@@ -1400,7 +1398,7 @@ window.loadVerbAiCoach = async function (verbId) {
 
         box.dataset.loaded = String(verbId);
         const colls = Array.isArray(data.collocations) ? data.collocations : [];
-        const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
+        const badge = 'Gemini IA';
         box.innerHTML = `
             <div class="vm-s-254">
                 <strong class="vm-s-255">Coach IA (${escapeHtml(badge)})</strong>

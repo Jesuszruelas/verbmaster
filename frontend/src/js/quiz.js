@@ -1607,7 +1607,7 @@ function showResults() {
     const reviewHtml = quizAttemptAnswers.length > 0 ? `
         <div class="vm-s-314">
             <div class="vm-s-315">
-                <strong class="vm-s-305"><i class="vm-s-004 fa-solid fa-list-check"></i> Detalle guardado en MongoDB (${quizAttemptAnswers.length})</strong>
+                <strong class="vm-s-305"><i class="vm-s-004 fa-solid fa-list-check"></i> Detalle de respuestas (${quizAttemptAnswers.length})</strong>
                 <a href="profile.html?tab=review" class="vm-s-316">Ver historial completo →</a>
             </div>
             <div class="vm-s-317">
@@ -2158,7 +2158,7 @@ window.submitQuizReport = async function (e) {
         if (statusEl) {
             statusEl.style.display = 'block';
             statusEl.style.color = '#16a34a';
-            statusEl.textContent = '✓ Reporte guardado en MongoDB Atlas. ¡Gracias por ayudarnos a mejorar!';
+            statusEl.textContent = '✓ Reporte enviado. ¡Gracias por ayudarnos a mejorar!';
         }
         setTimeout(() => closeQuizReportModal(), 1300);
     } catch (err) {
@@ -2192,7 +2192,7 @@ window.explainQuizResultError = async function (idx, btnEl) {
             userAnswer: ans.userAnswer,
             correctAnswer: ans.correctAnswer
         });
-        const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
+        const badge = 'Gemini IA';
         box.innerHTML = `
             <div><strong>${quizEsc(badge)}:</strong> ${quizEsc(data.explanation || '')}</div>
             ${data.rule ? `<div class="vm-s-288"><b>Regla:</b> ${quizEsc(data.rule)}</div>` : ''}
