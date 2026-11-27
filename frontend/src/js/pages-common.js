@@ -39,10 +39,12 @@
     const activateOfficialSlot = () => {
       slot.classList.add('is-loaded');
       requestAnimationFrame(() => {
-        if (fallbackBtn) {
-          fallbackBtn.hidden = true;
-          fallbackBtn.classList.add('auth-hidden');
-        }
+        requestAnimationFrame(() => {
+          if (fallbackBtn) {
+            fallbackBtn.hidden = true;
+            fallbackBtn.classList.add('auth-hidden');
+          }
+        });
       });
     };
 
@@ -152,9 +154,9 @@
             }
           };
           gsiIframe.addEventListener('load', () => {
-            setTimeout(showWhenReady, 450);
+            setTimeout(showWhenReady, 650);
           }, { once: true });
-          fallbackTimer = setTimeout(showWhenReady, 2000);
+          fallbackTimer = setTimeout(showWhenReady, 2500);
         } else {
           activateOfficialSlot();
           if (pendingPrompt) {
