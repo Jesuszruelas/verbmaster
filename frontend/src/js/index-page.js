@@ -14,6 +14,12 @@
     window.location.href = user ? 'pages/quizz.html' : 'pages/login.html';
   };
 
+  window.handleClipsClick = function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const user = localStorage.getItem('verbmaster_user');
+    window.location.href = user ? 'pages/clips.html' : 'pages/login.html';
+  };
+
   window.logout = function () {
     if (window.auth && typeof window.auth.logout === 'function') {
       window.auth.logout();
@@ -53,6 +59,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openDictNavBtn')?.addEventListener('click', window.openDictionaryModal);
     document.getElementById('openQuizNavBtn')?.addEventListener('click', window.handleQuizClick);
+    document.getElementById('openClipsNavBtn')?.addEventListener('click', window.handleClipsClick);
     document.getElementById('closeDictModalBtn')?.addEventListener('click', window.closeDictionaryModal);
     document.getElementById('dictionaryModal')?.addEventListener('click', (e) => {
       if (e.target === e.currentTarget) {

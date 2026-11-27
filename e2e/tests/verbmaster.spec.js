@@ -263,6 +263,9 @@ test.describe('VerbMaster Frontend E2E', () => {
       await expect(page.locator('#dictionaryModal')).toBeHidden();
 
       // Navigate via navbar to Clips and Quizzes without getting stuck
+      await page.evaluate(() => {
+        localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify({ Id: 42, Name: 'Student', Email: 's@test.com', Token: 't' }))));
+      });
       await page.locator('#vmTabClipsBtn').click();
       await page.waitForURL('**/pages/clips.html');
       await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
@@ -284,9 +287,6 @@ test.describe('VerbMaster Frontend E2E', () => {
       expect(safeClearance.navHeight).toBeGreaterThanOrEqual(110);
       expect(safeClearance.pillTop).toBeGreaterThanOrEqual(65);
 
-      await page.evaluate(() => {
-        localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify({ Id: 42, Name: 'Student', Email: 's@test.com', Token: 't' }))));
-      });
       await page.locator('#vmTabQuizBtn').click();
       await page.waitForURL('**/pages/quizz.html');
       await expect(page.locator('#vmTabQuizBtn')).toHaveClass(/is-active/);
@@ -354,8 +354,22 @@ test.describe('VerbMaster Frontend E2E', () => {
     await expect(page.locator('#catAiPopover')).toBeHidden();
   });
 
-  test('Clips page renders all 81 clips cleanly with no horizontal overflow', async ({ page }) => {
+  test('Clips page requires login for visitors and renders all 81 clips cleanly when authenticated', async ({ page }) => {
     await stubBackendApis(page);
+    await page.addInitScript(() => localStorage.removeItem('verbmaster_user'));
+    await page.goto('/pages/clips.html');
+    await page.waitForURL('**/pages/login.html');
+
+    const loggedStudent = encodeUser({
+      Id: 42,
+      Name: 'Alumno Clips',
+      Email: 'clips@example.com',
+      Role: 'User',
+      Token: 'fake-token',
+    });
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+    }, loggedStudent);
     await page.goto('/pages/clips.html');
 
     await expect(page.locator('#clipsProgressCount')).toHaveText('0 / 81');
@@ -1097,6 +1111,16 @@ test.describe('VerbMaster Frontend E2E', () => {
 
   test('Mobile navbar pill follows horizontal scrub drag smoothly and navigates on release', async ({ page }) => {
     await stubBackendApis(page);
+    const loggedStudent = encodeUser({
+      Id: 42,
+      Name: 'Alumno Scrub',
+      Email: 'scrub@example.com',
+      Role: 'User',
+      Token: 'fake-token',
+    });
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+    }, loggedStudent);
     await page.goto('/index.html');
 
     const isMobile = await page.evaluate(() => window.innerWidth <= 768);

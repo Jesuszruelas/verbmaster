@@ -980,7 +980,7 @@
           <i class="fa-solid fa-book-open"></i>
           <span>Verbos</span>
         </a>
-        <a href="${clipsHref}" id="vmTabClipsBtn" data-tab-idx="1" draggable="false" class="vm-tab-item ${activeIdx === 1 ? 'is-active' : ''}">
+        <a href="${user ? clipsHref : loginHref}" id="vmTabClipsBtn" data-tab-idx="1" draggable="false" class="vm-tab-item ${activeIdx === 1 ? 'is-active' : ''}">
           <i class="fa-solid fa-film" aria-hidden="true"></i>
           <span>Videoclips</span>
         </a>
@@ -1089,10 +1089,11 @@
 
     // Warm up destination HTML documents on pointerdown/touchstart for instant click navigation
     const quizDest = Boolean(localStorage.getItem('verbmaster_user')) ? quizHref : loginHref;
+    const clipsDest = Boolean(localStorage.getItem('verbmaster_user')) ? clipsHref : loginHref;
     const profileDest = user ? profileHref : loginHref;
     const warmTargets = [
       ['vmTabHomeBtn', homeHref],
-      ['vmTabClipsBtn', clipsHref],
+      ['vmTabClipsBtn', clipsDest],
       ['vmTabQuizBtn', quizDest],
       ['vmTabProfileBtn', profileDest],
     ];
@@ -1118,7 +1119,7 @@
     // Background idle prefetch for navbar routes so switching tabs hits local cache at 0ms
     const scheduleIdle = window.requestIdleCallback || ((cb) => setTimeout(cb, 350));
     scheduleIdle(() => {
-      [homeHref, clipsHref, quizDest, profileDest].forEach((u) => prefetchDocUrl(u));
+      [homeHref, clipsDest, quizDest, profileDest].forEach((u) => prefetchDocUrl(u));
     });
 
     function activateTab(idx, clickEvent) {
@@ -1149,7 +1150,8 @@
         }
         if (hasModifier) return;
         if (clickEvent) clickEvent.preventDefault();
-        navigateViaTab(1, clipsHref);
+        const hasUser = Boolean(localStorage.getItem('verbmaster_user'));
+        navigateViaTab(1, hasUser ? clipsHref : loginHref);
         return;
       }
 

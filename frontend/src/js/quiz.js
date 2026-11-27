@@ -337,7 +337,6 @@ function checkAndRestoreQuizState(mode) {
 
 window.syncQuizTense = function (tense) {
     selectedTense = tense;
-    console.log("Quiz tense synced to:", tense);
 };
 
 function showMainMenu() {
@@ -454,12 +453,10 @@ async function loadQuizVerbs() {
         }));
 
         try { localStorage.setItem('verbmaster_verbs_cache_v1', JSON.stringify(allVerbs)); } catch { }
-        console.log("Verbos cargados desde API:", allVerbs.length);
     } catch (error) {
         if (allVerbs.length > 0) return;
         console.warn("API no disponible, usando verbos locales:", error.message);
         allVerbs = FALLBACK_VERBS;
-        console.log("Verbos cargados (fallback):", allVerbs.length);
     }
     })();
     return __quizVerbsPromise;
@@ -480,7 +477,6 @@ async function loadAllSentences() {
             if (response.ok) {
                 sentencePool = await response.json();
                 try { localStorage.setItem('verbmaster_sentences_cache_v1', JSON.stringify(sentencePool)); } catch { }
-                console.log("Oraciones cargadas:", sentencePool.length);
                 return;
             }
         }
@@ -1793,8 +1789,6 @@ async function saveQuizResult() {
         }
     }
 
-    console.log(`Streak calculated from history: ${streak} day(s). Days with quizzes: [${uniqueDays.slice(0, 5).join(', ')}]`);
-
     // --- Update user in localStorage immediately ---
     user.Streak = streak;
     user.streak = streak;
@@ -1895,7 +1889,6 @@ async function saveQuizResult() {
             const sanitized = cfg && cfg.sanitizeUserSession ? cfg.sanitizeUserSession(merged) : merged;
             const obfuscatedUpdated = btoa(encodeURIComponent(JSON.stringify(sanitized)));
             localStorage.setItem('verbmaster_user', obfuscatedUpdated);
-            console.log('Stats and History synced with backend. Streak:', sanitized.Streak ?? streak);
         }
     } catch (e) {
         console.error('Backend sync failed — local data preserved:', e);
