@@ -613,8 +613,16 @@
 
             if (!user) {
                 wrap.style.display = 'none';
-                if (markBtn) markBtn.style.display = 'none';
-                if (footerEl) footerEl.style.display = 'none';
+                if (markBtn) {
+                    markBtn.hidden = true;
+                    markBtn.style.display = 'none';
+                    markBtn.textContent = '';
+                }
+                if (footerEl) {
+                    footerEl.hidden = true;
+                    footerEl.style.display = 'none';
+                    footerEl.innerHTML = '';
+                }
                 if (listEl) {
                     listEl.innerHTML = `
                         <div class="vm-s-212 hnd-guest-empty">
@@ -627,8 +635,17 @@
             }
 
             wrap.style.display = 'inline-flex';
-            if (markBtn) markBtn.style.display = '';
-            if (footerEl) footerEl.style.display = '';
+            const profileNotifHref = /\/pages\//.test(window.location.pathname) ? 'profile.html?tab=notifications' : 'pages/profile.html?tab=notifications';
+            if (markBtn) {
+                markBtn.hidden = false;
+                markBtn.style.display = '';
+                markBtn.textContent = 'Marcar leídas';
+            }
+            if (footerEl) {
+                footerEl.hidden = false;
+                footerEl.style.display = '';
+                footerEl.innerHTML = `<a href="${profileNotifHref}">Ver todas en Mi Perfil →</a>`;
+            }
             const uid = user.Id || user.id;
             let items = [];
             let notifState = 'idle'; // 'idle' | 'loading' | 'error' | 'ready'

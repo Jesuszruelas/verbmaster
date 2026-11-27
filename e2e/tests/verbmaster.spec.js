@@ -141,8 +141,9 @@ test.describe('VerbMaster Frontend E2E', () => {
 
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
 
-    // Skeleton should appear while /api/Verbs is still pending
+    // Skeleton should appear while /api/Verbs is still pending without plain "Cargando verbos..." text
     await expect(page.locator('#verbsGrid .vm-skeleton-card').first()).toBeVisible();
+    await expect(page.locator('#resultsCount')).not.toContainText('Cargando verbos');
 
     // Release /api/Verbs response and verify cards replace skeletons
     releaseVerbs();
@@ -837,14 +838,22 @@ test.describe('VerbMaster Frontend E2E', () => {
     await page.locator('#retryVerbsBtn').click();
     await expect(page.locator('#verbsGrid .verb-card:not(.vm-skeleton-card)')).toHaveCount(5);
 
-    // 2. Guest notifications state should not stay in "Cargando..." or show "Ver todas en Mi Perfil"
+    // 2. Guest notifications state should not stay in "Cargando..." or show "Marcar leídas" / "Ver todas en Mi Perfil"
     const notifInfo = await page.evaluate(() => ({
       listText: document.getElementById('headerNotifList')?.textContent || '',
-      footerVisible: getComputedStyle(document.querySelector('#headerNotifDropdown .hnd-footer')).display,
+      markBtnText: document.getElementById('markAllHeaderNotifsBtn')?.textContent?.trim() || '',
+      markBtnHidden: document.getElementById('markAllHeaderNotifsBtn')?.hidden ?? false,
+      footerText: document.querySelector('#headerNotifDropdown .hnd-footer')?.textContent?.trim() || '',
+      footerHidden: document.querySelector('#headerNotifDropdown .hnd-footer')?.hidden ?? false,
+      resultsCountText: document.getElementById('resultsCount')?.textContent || '',
     }));
     expect(notifInfo.listText).toContain('Inicia sesión para ver tus notificaciones');
     expect(notifInfo.listText).not.toContain('Cargando');
-    expect(notifInfo.footerVisible).toBe('none');
+    expect(notifInfo.markBtnText).toBe('');
+    expect(notifInfo.markBtnHidden).toBe(true);
+    expect(notifInfo.footerText).toBe('');
+    expect(notifInfo.footerHidden).toBe(true);
+    expect(notifInfo.resultsCountText).not.toContain('Cargando verbos');
 
     // 3. Semantic <button> tags in header, unified Spanish text, and SEO meta tags
     const semanticAndSeo = await page.evaluate(() => ({
@@ -884,7 +893,13 @@ test.describe('VerbMaster Frontend E2E', () => {
     await expect(page.locator('#tenseLabel')).toHaveText('Presente');
     await expect(page.locator('#verbsGrid .verb-card').first().locator('.form-item:not(.vm-d-none)')).toHaveCount(1);
 
-    // 5. Dictionary & Verb Detail modals close on Escape and backdrop click
+    // 4b. Reset filters & clear search UX controls
+    await expect(page.locator('#clearFiltersBtn')).toBeVisible();
+    await page.locator('#clearFiltersBtn').click();
+    await expect(page.locator('#tenseLabel')).toHaveText('Todos');
+    await expect(page.locator('#clearFiltersBtn')).toBeHidden();
+
+    // 5. Dictionary & Verb Detail modals close on Escape and backdrop click and slow audio is present
     const isMobile = await page.evaluate(() => window.innerWidth <= 768);
     if (isMobile) {
       await page.locator('#vmTabDictBtn').click();
@@ -903,6 +918,7 @@ test.describe('VerbMaster Frontend E2E', () => {
 
     await page.locator('#verbsGrid .verb-card').first().click();
     await expect(page.locator('#verbDetailModal')).toHaveClass(/show/);
+    await expect(page.locator('#verbDetailModal .audio-btn-slow')).toHaveCount(4);
     await page.keyboard.press('Escape');
     await expect(page.locator('#verbDetailModal')).not.toHaveClass(/show/);
 

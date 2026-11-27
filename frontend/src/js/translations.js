@@ -23,6 +23,7 @@ const translations = {
         "filter-past": "Pasado",
         "filter-participle": "Participio",
         "filter-future": "Futuro",
+        "filter-clear": "Limpiar filtros",
         "results-found": "verbos encontrados",
         "audio-play": "Escuchar pronunciación",
 
@@ -153,6 +154,7 @@ const translations = {
         "filter-past": "Past",
         "filter-participle": "Participle",
         "filter-future": "Future",
+        "filter-clear": "Clear filters",
         "results-found": "verbs found",
         "audio-play": "Play audio",
 

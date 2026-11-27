@@ -204,6 +204,18 @@ namespace VerbMaster
                         QueueLimit = 0
                     });
                 });
+
+                options.AddPolicy("DictionaryLimiter", httpContext =>
+                {
+                    var key = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 30,
+                        Window = TimeSpan.FromMinutes(1),
+                        QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                        QueueLimit = 0
+                    });
+                });
             });
 
             // JWT Authentication

@@ -512,3 +512,38 @@ body.dark-mode .vm-verbs-banner span {
     border-color: rgba(251, 191, 36, 0.35) !important;
     color: #fde68a !important;
 }
+
+body.dark-mode .search-clear-btn {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .filter-reset-btn {
+    background: rgba(239, 68, 68, 0.18) !important;
+    border-color: rgba(248, 113, 113, 0.35) !important;
+    color: #fca5a5 !important;
+}
+
+body.dark-mode .vm-empty-filter-state {
+    background: #1C1C1E !important;
+    border-color: #2C2C2E !important;
+}
+
+body.dark-mode .vm-empty-filter-state h3 {
+    color: #FFFFFF !important;
+}
+
+body.dark-mode .vm-empty-filter-state p {
+    color: #AEAEB2 !important;
+}
+
+body.dark-mode .audio-btn-slow {
+    background: rgba(10, 132, 255, 0.2) !important;
+    color: #60a5fa !important;
+}
+
+body.dark-mode .q-srs-badge {
+    background: rgba(245, 158, 11, 0.2) !important;
+    color: #fcd34d !important;
+    border-color: rgba(251, 191, 36, 0.35) !important;
+}

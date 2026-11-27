@@ -126,8 +126,16 @@
             notifWrap.style.display = 'inline-flex';
             const markBtn = document.getElementById('markAllHeaderNotifsBtn');
             const notifFooter = document.querySelector('#headerNotifDropdown .hnd-footer');
-            if (markBtn) markBtn.style.display = '';
-            if (notifFooter) notifFooter.style.display = '';
+            if (markBtn) {
+              markBtn.hidden = false;
+              markBtn.style.display = '';
+              markBtn.textContent = 'Marcar leídas';
+            }
+            if (notifFooter) {
+              notifFooter.hidden = false;
+              notifFooter.style.display = '';
+              notifFooter.innerHTML = '<a href="pages/profile.html?tab=notifications">Ver todas en Mi Perfil →</a>';
+            }
 
             const uid = user.Id || user.id;
             const applyNotifItems = (items) => {

@@ -104,6 +104,8 @@ function renderVerbsErrorState(isTimeout) {
     if (paginationContainer) paginationContainer.innerHTML = '';
     if (countEl) countEl.textContent = 'No se pudo cargar el catálogo';
     if (!grid) return;
+    grid.setAttribute('aria-busy', 'false');
+    grid.removeAttribute('aria-label');
 
     const title = isTimeout ? 'El servidor está tardando en responder' : 'No pudimos conectar con el servidor';
     const desc = isTimeout
@@ -140,9 +142,11 @@ function renderVerbsSkeleton() {
     const countEl = document.getElementById('resultsCount');
     clearVerbsStatusBanner();
     if (countEl) {
-        countEl.innerHTML = `<span class="vm-skeleton vm-skeleton-count" aria-hidden="true"></span><span class="vm-sr-only">Cargando verbos...</span>`;
+        countEl.innerHTML = `<span class="vm-skeleton vm-skeleton-count" aria-hidden="true"></span>`;
     }
     if (!grid) return;
+    grid.setAttribute('aria-busy', 'true');
+    grid.setAttribute('aria-label', 'Cargando verbos');
     grid.innerHTML = Array.from({ length: 6 }, () => `
         <div class="verb-card vm-skeleton-card" aria-hidden="true">
             <div class="vm-s-216">
@@ -231,8 +235,63 @@ let searchTerm = '';
 let currentPage = 1;
 const itemsPerPage = 10;
 
+function updateFilterResetVisibility() {
+    const hasSearch = searchTerm.trim().length > 0;
+    const hasActiveFilter = hasSearch || tenseFilter !== 'todos' || typeFilter !== 'todos' || levelFilter !== 'todos-niveles';
+    const clearSearchBtn = document.getElementById('clearSearchBtn');
+    const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+    if (clearSearchBtn) clearSearchBtn.hidden = !hasSearch;
+    if (clearFiltersBtn) clearFiltersBtn.hidden = !hasActiveFilter;
+}
+
+function resetAllFilters() {
+    searchTerm = '';
+    tenseFilter = 'todos';
+    typeFilter = 'todos';
+    levelFilter = 'todos-niveles';
+    currentPage = 1;
+
+    const searchInput = document.getElementById('searchInput');
+    if (searchInput) searchInput.value = '';
+
+    const resetDropdown = (dropdownId, labelId, defaultVal, attrName) => {
+        const opts = document.querySelectorAll(`#${dropdownId} .filter-opt`);
+        opts.forEach((opt) => {
+            const isDefault = opt.getAttribute(`data-${attrName}`) === defaultVal;
+            opt.classList.toggle('active', isDefault);
+            opt.setAttribute('aria-selected', String(isDefault));
+            if (isDefault) {
+                const lbl = document.getElementById(labelId);
+                if (lbl) {
+                    lbl.textContent = opt.textContent;
+                    const key = opt.getAttribute('data-i18n');
+                    if (key) lbl.setAttribute('data-i18n', key);
+                }
+            }
+        });
+    };
+
+    resetDropdown('tenseDropdown', 'tenseLabel', 'todos', 'tense');
+    resetDropdown('typeDropdown', 'typeLabel', 'todos', 'type');
+    resetDropdown('levelDropdown', 'levelLabel', 'todos-niveles', 'level');
+
+    const levelBtn = document.getElementById('levelMainBtn');
+    if (levelBtn) {
+        levelBtn.classList.remove('level-todos-niveles', 'level-comun', 'level-intermedio', 'level-avanzado');
+        levelBtn.classList.add('level-todos-niveles');
+    }
+
+    updateFilterResetVisibility();
+    renderVerbs();
+}
+
 function renderVerbs() {
     const grid = document.getElementById('verbsGrid');
+    if (!grid) return;
+    grid.setAttribute('aria-busy', 'false');
+    grid.removeAttribute('aria-label');
+    updateFilterResetVisibility();
+
     const filteredVerbs = verbs.filter(verb => {
         const s = searchTerm.toLowerCase();
         const matchesSearch = verb.verb.toLowerCase().includes(s) ||
@@ -266,6 +325,21 @@ function renderVerbs() {
     const startIndex = (currentPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
     const paginatedVerbs = filteredVerbs.slice(startIndex, endIndex);
+
+    if (filteredVerbs.length === 0) {
+        grid.innerHTML = `
+            <div class="vm-empty-filter-state">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <h3>No encontramos verbos con esos filtros</h3>
+                <p>Prueba otra palabra o limpia los filtros activos para ver todo el catálogo.</p>
+                <button type="button" id="emptyResetFiltersBtn" class="vm-retry-btn">
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Limpiar filtros
+                </button>
+            </div>`;
+        document.getElementById('emptyResetFiltersBtn')?.addEventListener('click', resetAllFilters);
+        renderPagination(0);
+        return;
+    }
 
     const showPresent = tenseFilter === 'todos' || tenseFilter === 'presente';
     const showPast = tenseFilter === 'todos' || tenseFilter === 'pasado';
@@ -461,7 +535,7 @@ const voiceCheckInterval = setInterval(() => {
     }
 }, 500);
 
-function playAudio(word) {
+function playAudio(word, rate = 1.0) {
     if (!word) return;
 
     // Stop any current speech
@@ -479,7 +553,7 @@ function playAudio(word) {
     // Force English language properties
     utterance.lang = 'en-US';
     utterance.pitch = 1.0;
-    utterance.rate = 1.0; // Standard speed sounds better than 0.9
+    utterance.rate = Number(rate) > 0 ? Number(rate) : 1.0;
 
     speechSynthesis.speak(utterance);
 }
@@ -658,6 +732,19 @@ document.getElementById('searchInput').addEventListener('input', (e) => {
     currentPage = 1; // Reset to first page
     renderVerbs();
 });
+
+document.getElementById('clearSearchBtn')?.addEventListener('click', () => {
+    const input = document.getElementById('searchInput');
+    searchTerm = '';
+    if (input) {
+        input.value = '';
+        input.focus();
+    }
+    currentPage = 1;
+    renderVerbs();
+});
+
+document.getElementById('clearFiltersBtn')?.addEventListener('click', resetAllFilters);
 
 loadVerbs();
 
@@ -874,28 +961,40 @@ async function openVerbDetail(verbId) {
                     <div class="verb-detail-form-label">${t('form-present')}</div>
                     <div class="verb-detail-form-val">${escapeHtml(verb.present)}</div>
                 </div>
-                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.present)}" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+                <div class="verb-detail-audio-actions">
+                    <button type="button" class="audio-btn audio-btn-slow" data-audio-text="${escapeHtml(verb.present)}" data-audio-rate="0.7" title="Escuchar lento (0.7x)" aria-label="Escuchar lento: ${escapeHtml(verb.present)}">0.7x</button>
+                    <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.present)}" title="Escuchar pronunciación" aria-label="Escuchar: ${escapeHtml(verb.present)}"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button>
+                </div>
             </div>
             <div class="verb-detail-form-box">
                 <div>
                     <div class="verb-detail-form-label">${t('form-past')}</div>
                     <div class="verb-detail-form-val">${escapeHtml(verb.past)}</div>
                 </div>
-                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.past)}" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+                <div class="verb-detail-audio-actions">
+                    <button type="button" class="audio-btn audio-btn-slow" data-audio-text="${escapeHtml(verb.past)}" data-audio-rate="0.7" title="Escuchar lento (0.7x)" aria-label="Escuchar lento: ${escapeHtml(verb.past)}">0.7x</button>
+                    <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.past)}" title="Escuchar pronunciación" aria-label="Escuchar: ${escapeHtml(verb.past)}"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button>
+                </div>
             </div>
             <div class="verb-detail-form-box">
                 <div>
                     <div class="verb-detail-form-label">${t('form-participle')}</div>
                     <div class="verb-detail-form-val">${escapeHtml(verb.participle)}</div>
                 </div>
-                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.participle)}" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+                <div class="verb-detail-audio-actions">
+                    <button type="button" class="audio-btn audio-btn-slow" data-audio-text="${escapeHtml(verb.participle)}" data-audio-rate="0.7" title="Escuchar lento (0.7x)" aria-label="Escuchar lento: ${escapeHtml(verb.participle)}">0.7x</button>
+                    <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.participle)}" title="Escuchar pronunciación" aria-label="Escuchar: ${escapeHtml(verb.participle)}"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button>
+                </div>
             </div>
             <div class="verb-detail-form-box">
                 <div>
                     <div class="verb-detail-form-label">${t('form-future')}</div>
                     <div class="verb-detail-form-val">${escapeHtml(verb.future)}</div>
                 </div>
-                <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.future)}" title="Escuchar"><i class="fa-solid fa-volume-high"></i></button>
+                <div class="verb-detail-audio-actions">
+                    <button type="button" class="audio-btn audio-btn-slow" data-audio-text="${escapeHtml(verb.future)}" data-audio-rate="0.7" title="Escuchar lento (0.7x)" aria-label="Escuchar lento: ${escapeHtml(verb.future)}">0.7x</button>
+                    <button type="button" class="audio-btn" data-audio-text="${escapeHtml(verb.future)}" title="Escuchar pronunciación" aria-label="Escuchar: ${escapeHtml(verb.future)}"><i class="fa-solid fa-volume-high" aria-hidden="true"></i></button>
+                </div>
             </div>
         </div>
 
@@ -972,7 +1071,8 @@ async function openVerbDetail(verbId) {
         body.addEventListener('click', (e) => {
             const audioBtn = e.target.closest('.audio-btn[data-audio-text]');
             if (audioBtn) {
-                playAudio(audioBtn.getAttribute('data-audio-text') || '');
+                const rate = Number(audioBtn.getAttribute('data-audio-rate') || '1') || 1.0;
+                playAudio(audioBtn.getAttribute('data-audio-text') || '', rate);
                 return;
             }
             const btn = e.target.closest('[data-modal-action]');
@@ -1368,8 +1468,16 @@ function renderHeaderNotifications() {
     }
 
     if (headerNotifState === 'guest') {
-        if (markBtn) markBtn.style.display = 'none';
-        if (footerEl) footerEl.style.display = 'none';
+        if (markBtn) {
+            markBtn.hidden = true;
+            markBtn.style.display = 'none';
+            markBtn.textContent = '';
+        }
+        if (footerEl) {
+            footerEl.hidden = true;
+            footerEl.style.display = 'none';
+            footerEl.innerHTML = '';
+        }
         listEl.innerHTML = `
             <div class="vm-s-212 hnd-guest-empty">
                 <i class="vm-s-213 fa-regular fa-bell" aria-hidden="true"></i>
@@ -1380,8 +1488,16 @@ function renderHeaderNotifications() {
         return;
     }
 
-    if (markBtn) markBtn.style.display = '';
-    if (footerEl) footerEl.style.display = '';
+    if (markBtn) {
+        markBtn.hidden = false;
+        markBtn.style.display = '';
+        markBtn.textContent = 'Marcar leídas';
+    }
+    if (footerEl) {
+        footerEl.hidden = false;
+        footerEl.style.display = '';
+        footerEl.innerHTML = '<a href="pages/profile.html?tab=notifications">Ver todas en Mi Perfil →</a>';
+    }
 
     if (headerNotifState === 'loading') {
         listEl.innerHTML = Array.from({ length: 3 }, () => `

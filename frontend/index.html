@@ -21,17 +21,17 @@
   <meta name="twitter:description" content="Catálogo interactivo de verbos en inglés con conjugaciones, audio nativo, diccionario, videoclips y ejercicios de práctica.">
   <meta name="twitter:image" content="https://verbmaster-1.vercel.app/assets/icon-512.png">
   <title>VerbMaster</title>
-  <link rel="stylesheet" href="src/dist/app.min.css?v=20261126av">
+  <link rel="stylesheet" href="src/dist/app.min.css?v=20261126aw">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="assets/cat-mascot.svg">
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
-  <script src="src/dist/core.min.js?v=20261126av" charset="utf-8"></script>
+  <script src="src/dist/core.min.js?v=20261126aw" charset="utf-8"></script>
 </head>
 
 <body>
-  <script src="src/dist/theme-init.min.js?v=20261126av" charset="utf-8"></script>
+  <script src="src/dist/theme-init.min.js?v=20261126aw" charset="utf-8"></script>
   <div class="header"> <!-- la sección del titulo -->
     <div class="floating-shape shape-1"></div>
     <div class="floating-shape shape-2"></div>
@@ -57,7 +57,7 @@
         <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown" role="region" aria-label="Notificaciones">
           <div class="hnd-header">
             <span><i class="vm-s-004 fa-solid fa-bell" aria-hidden="true"></i> Notificaciones</span>
-            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn vm-s-002">Marcar leídas</button>
+            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn vm-s-002" hidden></button>
           </div>
           <div id="headerNotifList" class="hnd-list">
             <div class="vm-s-212 hnd-guest-empty">
@@ -66,9 +66,7 @@
               <a href="pages/login.html" class="hnd-login-link">Iniciar sesión</a>
             </div>
           </div>
-          <div class="hnd-footer vm-s-002">
-            <a href="pages/profile.html?tab=notifications">Ver todas en Mi Perfil →</a>
-          </div>
+          <div class="hnd-footer vm-s-002" hidden></div>
         </div>
       </div>
       <a href="pages/admin.html" id="adminSimBtn" class="vm-s-006 glass-pill glass-pill-icon"
@@ -141,6 +139,9 @@
         <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
         <input type="text" class="search-box" placeholder="Buscar verbo en inglés o español..." id="searchInput"
           data-i18n="search-placeholder" aria-label="Buscar verbo en inglés o español">
+        <button type="button" id="clearSearchBtn" class="search-clear-btn" aria-label="Limpiar búsqueda" title="Limpiar búsqueda" hidden>
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
       </div>
       <div class="filters-container">
         <div class="filter-group" id="tenseFilterGroup">
@@ -187,14 +188,17 @@
             <button type="button" class="filter-opt" role="option" aria-selected="false" data-level="avanzado" data-i18n="filter-advanced">Avanzado</button>
           </div>
         </div>
+
+        <button type="button" id="clearFiltersBtn" class="filter-reset-btn" hidden>
+          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span data-i18n="filter-clear">Limpiar filtros</span>
+        </button>
       </div>
     </div>
     <div class="results-count" id="resultsCount" aria-live="polite">
       <span class="vm-skeleton vm-skeleton-count" aria-hidden="true"></span>
-      <span class="vm-sr-only">Cargando verbos...</span>
     </div>
 
-    <div class="verbs-grid" id="verbsGrid">
+    <div class="verbs-grid" id="verbsGrid" aria-busy="true" aria-label="Cargando verbos">
       <div class="verb-card vm-skeleton-card" aria-hidden="true">
         <div class="vm-s-216"><div class="vm-s-217 vm-skeleton"></div><div class="vm-s-218"><div class="vm-s-219 vm-skeleton"></div><div class="vm-s-220 vm-skeleton"></div></div></div>
         <div class="vm-s-221"><div class="vm-s-222 vm-skeleton"></div><div class="vm-s-222 vm-skeleton"></div><div class="vm-s-222 vm-skeleton"></div></div>
@@ -213,8 +217,8 @@
     <div class="pagination" id="pagination"></div>
 
   </div>
-  <script src="src/dist/mai.min.js?v=20261126av" charset="utf-8"></script>
-  <script src="src/dist/index-page.min.js?v=20261126av" charset="utf-8"></script>
+  <script src="src/dist/mai.min.js?v=20261126aw" charset="utf-8"></script>
+  <script src="src/dist/index-page.min.js?v=20261126aw" charset="utf-8"></script>
 
   <!-- Dictionary Modal -->
   <div id="dictionaryModal" class="vm-s-002 dict-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="dictModalTitle" aria-hidden="true">
@@ -313,7 +317,7 @@
       </div>
     </div>
   </footer>
-  <script src="src/dist/cat-assistant.min.js?v=20261126av" charset="utf-8"></script>
+  <script src="src/dist/cat-assistant.min.js?v=20261126aw" charset="utf-8"></script>
 </body>
 
 </html>
