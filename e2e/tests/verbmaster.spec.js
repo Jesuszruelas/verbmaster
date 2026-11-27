@@ -800,4 +800,112 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(violations).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('UI improvements: retry on API failure, guest notifications, Presente/Participio filter, semantic HTML, SEO & modal/dropdown accessibility', async ({ page }) => {
+    let shouldFailVerbs = true;
+    await page.route('**/api/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/api/Verbs')) {
+        if (shouldFailVerbs) {
+          return route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Server error"}' });
+        }
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SAMPLE_VERBS) });
+      }
+      if (url.includes('/api/Sentences')) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      }
+      if (url.toLowerCase().includes('/api/dictionary/')) {
+        return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'No se encontraron resultados.' }) });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.addInitScript(() => {
+      localStorage.removeItem('verbmaster_user');
+      localStorage.removeItem('verbmaster_verbs_cache_v1');
+    });
+
+    await page.goto('/index.html');
+
+    // 1. Error state with Retry button when /api/Verbs fails and no cache exists
+    await expect(page.locator('#verbsGrid .vm-error-state')).toBeVisible();
+    await expect(page.locator('#retryVerbsBtn')).toBeVisible();
+
+    shouldFailVerbs = false;
+    await page.locator('#retryVerbsBtn').click();
+    await expect(page.locator('#verbsGrid .verb-card:not(.vm-skeleton-card)')).toHaveCount(5);
+
+    // 2. Guest notifications state should not stay in "Cargando..." or show "Ver todas en Mi Perfil"
+    const notifInfo = await page.evaluate(() => ({
+      listText: document.getElementById('headerNotifList')?.textContent || '',
+      footerVisible: getComputedStyle(document.querySelector('#headerNotifDropdown .hnd-footer')).display,
+    }));
+    expect(notifInfo.listText).toContain('Inicia sesión para ver tus notificaciones');
+    expect(notifInfo.listText).not.toContain('Cargando');
+    expect(notifInfo.footerVisible).toBe('none');
+
+    // 3. Semantic <button> tags in header, unified Spanish text, and SEO meta tags
+    const semanticAndSeo = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      dictTag: document.getElementById('openDictNavBtn')?.tagName,
+      quizTag: document.getElementById('openQuizNavBtn')?.tagName,
+      quizText: document.getElementById('openQuizNavBtn')?.textContent?.trim(),
+      dictTitle: document.getElementById('dictModalTitle')?.textContent?.trim(),
+      closeDictAria: document.getElementById('closeDictModalBtn')?.getAttribute('aria-label'),
+      closeDetailAria: document.getElementById('closeVerbDetailModalBtn')?.getAttribute('aria-label'),
+      metaDesc: document.querySelector('meta[name="description"]')?.getAttribute('content') || '',
+      ogTitle: document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '',
+      ogDesc: document.querySelector('meta[property="og:description"]')?.getAttribute('content') || '',
+      ogImg: document.querySelector('meta[property="og:image"]')?.getAttribute('content') || '',
+    }));
+    expect(semanticAndSeo.lang).toBe('es');
+    expect(semanticAndSeo.dictTag).toBe('BUTTON');
+    expect(semanticAndSeo.quizTag).toBe('BUTTON');
+    expect(semanticAndSeo.quizText).not.toContain('?');
+    expect(semanticAndSeo.dictTitle).toBe('Diccionario');
+    expect(semanticAndSeo.closeDictAria).toBe('Cerrar');
+    expect(semanticAndSeo.closeDetailAria).toBe('Cerrar');
+    expect(semanticAndSeo.metaDesc.length).toBeGreaterThan(20);
+    expect(semanticAndSeo.ogTitle).toContain('VerbMaster');
+    expect(semanticAndSeo.ogDesc.length).toBeGreaterThan(20);
+    expect(semanticAndSeo.ogImg).toContain('icon-512.png');
+
+    // 4. Tense filter has Presente and Participio and keyboard navigation works
+    await expect(page.locator('#tenseDropdown [data-tense="presente"]')).toHaveText('Presente');
+    await expect(page.locator('#tenseDropdown [data-tense="participio"]')).toHaveText('Participio');
+
+    await page.locator('#tenseMainBtn').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('#tenseDropdown')).toHaveClass(/show/);
+    await expect(page.locator('#tenseMainBtn')).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#tenseDropdown [data-tense="presente"]').click();
+    await expect(page.locator('#tenseLabel')).toHaveText('Presente');
+    await expect(page.locator('#verbsGrid .verb-card').first().locator('.form-item:not(.vm-d-none)')).toHaveCount(1);
+
+    // 5. Dictionary & Verb Detail modals close on Escape and backdrop click
+    const isMobile = await page.evaluate(() => window.innerWidth <= 768);
+    if (isMobile) {
+      await page.locator('#vmTabDictBtn').click();
+    } else {
+      await page.locator('#openDictNavBtn').click();
+    }
+    await expect(page.locator('#dictionaryModal')).toHaveClass(/show/);
+
+    // Whitespace-only query shows friendly message
+    await page.locator('#dictInput').fill('   ');
+    await page.locator('#dictForm button[type="submit"]').click();
+    await expect(page.locator('#dictError')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#dictionaryModal')).not.toHaveClass(/show/);
+
+    await page.locator('#verbsGrid .verb-card').first().click();
+    await expect(page.locator('#verbDetailModal')).toHaveClass(/show/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#verbDetailModal')).not.toHaveClass(/show/);
+
+    // No horizontal overflow
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(overflow).toBe(false);
+  });
 });

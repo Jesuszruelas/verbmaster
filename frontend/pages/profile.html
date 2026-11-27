@@ -549,9 +549,9 @@
             </section>
 
             <!-- ===== TEACHER MODALS ===== -->
-            <div id="teacherModalOverlay" class="vm-s-159">
+            <div id="teacherModalOverlay" class="vm-s-159" role="dialog" aria-modal="true">
                 <div id="teacherModalBox" class="vm-s-160">
-                    <button type="button" id="closeTeacherModalBtn" class="vm-s-161">&times;</button>
+                    <button type="button" id="closeTeacherModalBtn" class="vm-s-161" aria-label="Cerrar">&times;</button>
                     <div id="teacherModalContent"></div>
                 </div>
             </div>
@@ -571,10 +571,10 @@
                 </div>
                 <div class="footer-col">
                     <h4 data-i18n="footer-products">Productos</h4>
-                    <a href="../index.html">VerbMaster</a>
-                    <a href="cursos.html">VerbMaster for Schools</a>
+                    <a href="../index.html" data-i18n="footer-catalog">Catálogo de verbos</a>
+                    <a href="cursos.html#schools" data-i18n="footer-schools">VerbMaster para Escuelas</a>
                     <a href="quizz.html" data-i18n="quiz-mode-trans">Test de inglés</a>
-                    <a href="#">Podcast</a>
+                    <span class="footer-coming-soon">Podcast <span class="footer-badge-soon">Próximamente</span></span>
                 </div>
                 <div class="footer-col">
                     <h4 data-i18n="footer-help">Ayuda y Soporte</h4>
@@ -586,10 +586,10 @@
                 <div class="footer-col social-col">
                     <h4 data-i18n="footer-follow">Síguenos</h4>
                     <div class="social-icons">
-                        <a href="#"><i class="fa-brands fa-instagram"></i></a>
-                        <a href="#"><i class="fa-brands fa-x-twitter"></i></a>
-                        <a href="#"><i class="fa-brands fa-facebook"></i></a>
-                        <a href="#"><i class="fa-brands fa-youtube"></i></a>
+                        <span class="social-pill-soon" title="Instagram (Próximamente)" aria-label="Instagram (Próximamente)"><i class="fa-brands fa-instagram" aria-hidden="true"></i></span>
+                        <span class="social-pill-soon" title="X / Twitter (Próximamente)" aria-label="X / Twitter (Próximamente)"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></span>
+                        <span class="social-pill-soon" title="Facebook (Próximamente)" aria-label="Facebook (Próximamente)"><i class="fa-brands fa-facebook" aria-hidden="true"></i></span>
+                        <span class="social-pill-soon" title="YouTube (Próximamente)" aria-label="YouTube (Próximamente)"><i class="fa-brands fa-youtube" aria-hidden="true"></i></span>
                     </div>
                 </div>
             </div>
@@ -601,12 +601,12 @@
             </div>
         </div>
     </footer>
-    <!-- Modal Crear / Editar Nota de Estudio (MongoDB study_notes) -->
-    <div id="studyNoteModal" class="vm-s-037 dict-modal-overlay">
+    <!-- Modal Crear / Editar Nota de Estudio -->
+    <div id="studyNoteModal" class="vm-s-037 dict-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="studyNoteModalTitle">
         <div class="vm-s-064 dict-modal-content">
             <div class="dict-modal-header">
                 <h2 id="studyNoteModalTitle" class="vm-s-060">Nueva Nota de Estudio</h2>
-                <button type="button" data-close-note-modal class="dict-close-btn">&times;</button>
+                <button type="button" data-close-note-modal class="dict-close-btn" aria-label="Cerrar">&times;</button>
             </div>
             <form id="studyNoteForm">
                 <input type="hidden" id="noteEditId">

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 
 <head>
   <meta charset="UTF-8">
@@ -7,7 +7,12 @@
   <meta name="theme-color" content="#0d3a67">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Quizzes</title>
+  <meta name="description" content="Pon a prueba tu dominio de los verbos en inglés con 7 modos interactivos de práctica en VerbMaster.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Práctica y Quizzes - VerbMaster">
+  <meta property="og:description" content="Practica formas verbales, completar oraciones, supervivencia, contrarreloj y tarjetas interactivas.">
+  <meta property="og:image" content="https://verbmaster-1.vercel.app/assets/icon-512.png">
+  <title>Práctica - VerbMaster</title>
   <link rel="stylesheet" href="../src/dist/app.min.css?v=20261125ag">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
@@ -32,19 +37,23 @@
       <!-- Notifications -->
       <div class="vm-s-002 header-notif-wrap" id="headerNotifWrap">
         <button type="button" id="notifBtn" class="vm-s-071 glass-pill glass-pill-icon header-notif-btn"
-          title="Notificaciones">
-          <i class="fa-solid fa-bell"></i>
+          title="Notificaciones" aria-label="Notificaciones" aria-haspopup="true" aria-expanded="false" aria-controls="headerNotifDropdown">
+          <i class="fa-solid fa-bell" aria-hidden="true"></i>
           <span id="headerNotifBadge" class="vm-s-002 header-notif-badge">0</span>
         </button>
-        <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown">
+        <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown" role="region" aria-label="Notificaciones">
           <div class="hnd-header">
-            <span><i class="vm-s-004 fa-solid fa-bell"></i> Notificaciones</span>
-            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn">Marcar leídas</button>
+            <span><i class="vm-s-004 fa-solid fa-bell" aria-hidden="true"></i> Notificaciones</span>
+            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn vm-s-002">Marcar leídas</button>
           </div>
           <div id="headerNotifList" class="hnd-list">
-            <div class="vm-s-005">Cargando...</div>
+            <div class="vm-s-212 hnd-guest-empty">
+              <i class="vm-s-213 fa-regular fa-bell" aria-hidden="true"></i>
+              <p>Inicia sesión para ver tus notificaciones.</p>
+              <a href="login.html" class="hnd-login-link">Iniciar sesión</a>
+            </div>
           </div>
-          <div class="hnd-footer">
+          <div class="hnd-footer vm-s-002">
             <a href="profile.html?tab=notifications">Ver todas en Mi Perfil →</a>
           </div>
         </div>
@@ -129,23 +138,23 @@
         </p>
       </div>
 
-      <!-- Card 5: Time Attack -->
+      <!-- Card 5: Contrarreloj -->
       <div class="quiz-option-card theme-timeattack animate-in delay-5" data-mode="timeattack">
         <div class="quiz-icon-wrapper">
-          <i class="fa-solid fa-stopwatch"></i>
+          <i class="fa-solid fa-stopwatch" aria-hidden="true"></i>
         </div>
-        <h3 class="quiz-card-title">Time Attack</h3>
+        <h3 class="quiz-card-title">Contrarreloj</h3>
         <p class="quiz-card-desc">
           Responde tantos como puedas antes de que se agote el tiempo.
         </p>
       </div>
 
-      <!-- Card 6: Flashcards -->
+      <!-- Card 6: Tarjetas de memoria -->
       <div class="quiz-option-card theme-flashcards animate-in delay-6" data-mode="flashcards">
         <div class="quiz-icon-wrapper">
-          <i class="fa-solid fa-layer-group"></i>
+          <i class="fa-solid fa-layer-group" aria-hidden="true"></i>
         </div>
-        <h3 class="quiz-card-title">Flashcards</h3>
+        <h3 class="quiz-card-title">Tarjetas de memoria</h3>
         <p class="quiz-card-desc">
           Memoriza y repasa los verbos volteando las tarjetas interactivas.
         </p>
@@ -243,12 +252,12 @@
       <div id="feedback" class="quiz-feedback"></div>
     </div>
 
-    <!-- Modal Reportar Error en Pregunta (MongoDB SupportTickets) -->
-    <div id="quizReportModal" class="vm-s-037 dict-modal-overlay">
+    <!-- Modal Reportar Error en Pregunta -->
+    <div id="quizReportModal" class="vm-s-037 dict-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="quizReportModalTitle">
       <div class="vm-s-178 dict-modal-content">
         <div class="dict-modal-header">
-          <h2 class="vm-s-179"><i class="vm-s-180 fa-solid fa-flag"></i> Reportar Pregunta</h2>
-          <button type="button" data-close-quiz-report class="dict-close-btn">&times;</button>
+          <h2 id="quizReportModalTitle" class="vm-s-179"><i class="vm-s-180 fa-solid fa-flag" aria-hidden="true"></i> Reportar Pregunta</h2>
+          <button type="button" data-close-quiz-report class="dict-close-btn" aria-label="Cerrar">&times;</button>
         </div>
         <p class="vm-s-181">¿Encontraste un error en el verbo, traducción u oración? Se enviará directo al administrador.</p>
         <form id="quizReportForm">
@@ -283,10 +292,10 @@
         </div>
         <div class="footer-col">
           <h4 data-i18n="footer-products">Productos</h4>
-          <a href="cursos.html">VerbMaster</a>
-          <a href="cursos.html">VerbMaster for Schools</a>
-          <a href="cursos.html" data-i18n="quiz-mode-trans">Test de inglés</a>
-          <a href="cursos.html">Podcast</a>
+          <a href="../index.html" data-i18n="footer-catalog">Catálogo de verbos</a>
+          <a href="cursos.html#schools" data-i18n="footer-schools">VerbMaster para Escuelas</a>
+          <a href="quizz.html" data-i18n="quiz-mode-trans">Test de inglés</a>
+          <span class="footer-coming-soon">Podcast <span class="footer-badge-soon">Próximamente</span></span>
         </div>
         <div class="footer-col">
           <h4 data-i18n="footer-help">Ayuda y Soporte</h4>
@@ -298,10 +307,10 @@
         <div class="footer-col social-col">
           <h4 data-i18n="footer-follow">Síguenos</h4>
           <div class="social-icons">
-            <a href="#"><i class="fa-brands fa-instagram"></i></a>
-            <a href="#"><i class="fa-brands fa-x-twitter"></i></a>
-            <a href="#"><i class="fa-brands fa-facebook"></i></a>
-            <a href="#"><i class="fa-brands fa-youtube"></i></a>
+            <span class="social-pill-soon" title="Instagram (Próximamente)" aria-label="Instagram (Próximamente)"><i class="fa-brands fa-instagram" aria-hidden="true"></i></span>
+            <span class="social-pill-soon" title="X / Twitter (Próximamente)" aria-label="X / Twitter (Próximamente)"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></span>
+            <span class="social-pill-soon" title="Facebook (Próximamente)" aria-label="Facebook (Próximamente)"><i class="fa-brands fa-facebook" aria-hidden="true"></i></span>
+            <span class="social-pill-soon" title="YouTube (Próximamente)" aria-label="YouTube (Próximamente)"><i class="fa-brands fa-youtube" aria-hidden="true"></i></span>
           </div>
         </div>
       </div>

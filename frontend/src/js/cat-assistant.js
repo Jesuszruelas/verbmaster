@@ -981,12 +981,12 @@
           <span>Verbos</span>
         </a>
         <a href="${clipsHref}" id="vmTabClipsBtn" data-tab-idx="1" class="vm-tab-item ${activeIdx === 1 ? 'is-active' : ''}">
-          <i class="fa-solid fa-film"></i>
-          <span>Clips</span>
+          <i class="fa-solid fa-film" aria-hidden="true"></i>
+          <span>Videoclips</span>
         </a>
         <button type="button" id="vmTabQuizBtn" data-tab-idx="2" class="vm-tab-item ${activeIdx === 2 ? 'is-active' : ''}">
-          <i class="fa-solid fa-circle-question"></i>
-          <span>Quizzes</span>
+          <i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+          <span>Práctica</span>
         </button>
         <button type="button" id="vmTabDictBtn" data-tab-idx="3" class="vm-tab-item">
           <i class="fa-solid fa-book"></i>

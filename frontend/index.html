@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="es">
 
 <head>
   <meta charset="UTF-8">
@@ -7,6 +7,19 @@
   <meta name="theme-color" content="#0d3a67">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Aprende y domina los verbos en inglés con sus conjugaciones en presente, pasado, participio y futuro, audio nativo, diccionario, videoclips y práctica interactiva.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_MX">
+  <meta property="og:site_name" content="VerbMaster">
+  <meta property="og:title" content="VerbMaster — Domina los verbos en inglés">
+  <meta property="og:description" content="Catálogo interactivo de verbos en inglés con conjugaciones, audio nativo, diccionario, videoclips y ejercicios de práctica.">
+  <meta property="og:url" content="https://verbmaster-1.vercel.app/">
+  <meta property="og:image" content="https://verbmaster-1.vercel.app/assets/icon-512.png">
+  <meta property="og:image:alt" content="Logo de VerbMaster">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="VerbMaster — Domina los verbos en inglés">
+  <meta name="twitter:description" content="Catálogo interactivo de verbos en inglés con conjugaciones, audio nativo, diccionario, videoclips y ejercicios de práctica.">
+  <meta name="twitter:image" content="https://verbmaster-1.vercel.app/assets/icon-512.png">
   <title>VerbMaster</title>
   <link rel="stylesheet" href="src/dist/app.min.css?v=20261125ag">
   <link rel="manifest" href="manifest.webmanifest">
@@ -24,43 +37,47 @@
     <div class="floating-shape shape-2"></div>
 
     <div class="header-buttons"> <!-- seccion de botones -->
-      <a href="#" id="openDictNavBtn" class="btn-header btn-quiz"><i class="fa-solid fa-book"></i> <span data-i18n="nav-dictionary">Dictionary</span></a>
-      <a href="#" id="openQuizNavBtn" class="btn-header btn-quiz"><span>?</span> <span
-          data-i18n="nav-quizzes">Quizzes</span></a>
-      <a href="pages/clips.html" class="btn-header btn-quiz" title="Ejercicios con fragmentos de video sin copyright"><i class="fa-solid fa-film"></i> <span>Clips</span></a>
+      <button type="button" id="openDictNavBtn" class="btn-header btn-quiz"><i class="fa-solid fa-book" aria-hidden="true"></i> <span data-i18n="nav-dictionary">Diccionario</span></button>
+      <button type="button" id="openQuizNavBtn" class="btn-header btn-quiz"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> <span
+          data-i18n="nav-quizzes">Práctica</span></button>
+      <a href="pages/clips.html" class="btn-header btn-quiz" title="Ejercicios con fragmentos de video sin copyright"><i class="fa-solid fa-film" aria-hidden="true"></i> <span data-i18n="nav-clips">Videoclips</span></a>
     </div>
     <div class="vm-s-001 header-top-controls"
      >
 
-      <button id="darkModeToggle" class="glass-pill glass-pill-icon">
-        <i class="fa-solid fa-moon"></i>
+      <button type="button" id="darkModeToggle" class="glass-pill glass-pill-icon" aria-label="Alternar modo oscuro" title="Modo oscuro">
+        <i class="fa-solid fa-moon" aria-hidden="true"></i>
       </button>
       <div class="vm-s-002 header-notif-wrap" id="headerNotifWrap">
         <button type="button" id="notifBtn" class="vm-s-003 glass-pill glass-pill-icon header-notif-btn"
-          title="Notificaciones">
-          <i class="fa-solid fa-bell"></i>
+          title="Notificaciones" aria-label="Notificaciones" aria-haspopup="true" aria-expanded="false" aria-controls="headerNotifDropdown">
+          <i class="fa-solid fa-bell" aria-hidden="true"></i>
           <span id="headerNotifBadge" class="vm-s-002 header-notif-badge">0</span>
         </button>
-        <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown">
+        <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown" role="region" aria-label="Notificaciones">
           <div class="hnd-header">
-            <span><i class="vm-s-004 fa-solid fa-bell"></i> Notificaciones</span>
-            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn">Marcar leídas</button>
+            <span><i class="vm-s-004 fa-solid fa-bell" aria-hidden="true"></i> Notificaciones</span>
+            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn vm-s-002">Marcar leídas</button>
           </div>
           <div id="headerNotifList" class="hnd-list">
-            <div class="vm-s-005">Cargando...</div>
+            <div class="vm-s-212 hnd-guest-empty">
+              <i class="vm-s-213 fa-regular fa-bell" aria-hidden="true"></i>
+              <p>Inicia sesión para ver tus notificaciones.</p>
+              <a href="pages/login.html" class="hnd-login-link">Iniciar sesión</a>
+            </div>
           </div>
-          <div class="hnd-footer">
+          <div class="hnd-footer vm-s-002">
             <a href="pages/profile.html?tab=notifications">Ver todas en Mi Perfil →</a>
           </div>
         </div>
       </div>
       <a href="pages/admin.html" id="adminSimBtn" class="vm-s-006 glass-pill glass-pill-icon"
-        title="Panel de Administración">
-        <i class="fa-solid fa-shield-halved"></i>
+        title="Panel de Administración" aria-label="Panel de Administración">
+        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
       </a>
       <a href="pages/profile.html?tab=settings" class="vm-s-007 glass-pill glass-pill-icon"
-       >
-        <i class="fa-solid fa-gear"></i>
+        title="Configuración" aria-label="Configuración">
+        <i class="fa-solid fa-gear" aria-hidden="true"></i>
       </a>
       <div id="userStatus" class="vm-s-008 glass-pill" title="Iniciar sesión" data-i18n="user-guest">
         Invitado
@@ -121,56 +138,75 @@
   <div class="container">
     <div class="search-section">
       <div class="search-wrapper">
-        <i class="fa-solid fa-magnifying-glass search-icon"></i>
-        <input type="text" class="search-box" placeholder=" Buscar verbo en inglés o español..." id="searchInput"
-          data-i18n="search-placeholder">
+        <i class="fa-solid fa-magnifying-glass search-icon" aria-hidden="true"></i>
+        <input type="text" class="search-box" placeholder="Buscar verbo en inglés o español..." id="searchInput"
+          data-i18n="search-placeholder" aria-label="Buscar verbo en inglés o español">
       </div>
       <div class="filters-container">
         <div class="filter-group" id="tenseFilterGroup">
-          <button class="filter-main-btn active" id="tenseMainBtn">
-            <span id="tenseLabel" data-i18n="filter-all">Todos</span> <i class="fa-solid fa-chevron-down"></i>
+          <button type="button" class="filter-main-btn active" id="tenseMainBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="tenseDropdown">
+            <span class="filter-kicker" aria-hidden="true">Tiempo:</span>
+            <span id="tenseLabel" data-i18n="filter-all">Todos</span> <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
           </button>
-          <div class="filter-dropdown" id="tenseDropdown">
-            <button class="filter-opt active" data-tense="todos" data-i18n="filter-all">Todos</button>
-            <button class="filter-opt" data-tense="pasado" data-i18n="filter-past">Pasado</button>
-            <button class="filter-opt" data-tense="futuro" data-i18n="filter-future">Futuro</button>
+          <div class="filter-dropdown" id="tenseDropdown" role="listbox" aria-label="Filtrar por tiempo verbal">
+            <button type="button" class="filter-opt active" role="option" aria-selected="true" data-tense="todos" data-i18n="filter-all">Todos</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-tense="presente" data-i18n="filter-present">Presente</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-tense="pasado" data-i18n="filter-past">Pasado</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-tense="participio" data-i18n="filter-participle">Participio</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-tense="futuro" data-i18n="filter-future">Futuro</button>
           </div>
         </div>
 
-        <div class="filter-separator"></div>
+        <div class="filter-separator" aria-hidden="true"></div>
 
         <div class="filter-group" id="typeFilterGroup">
-          <button class="filter-main-btn active" id="typeMainBtn">
-            <span id="typeLabel" data-i18n="filter-all">Todos</span> <i class="fa-solid fa-chevron-down"></i>
+          <button type="button" class="filter-main-btn active" id="typeMainBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="typeDropdown">
+            <span class="filter-kicker" aria-hidden="true">Tipo:</span>
+            <span id="typeLabel" data-i18n="filter-all">Todos</span> <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
           </button>
-          <div class="filter-dropdown" id="typeDropdown">
-            <button class="filter-opt active" data-type="todos" data-i18n="filter-all">Todos</button>
-            <button class="filter-opt" data-type="regulares" data-i18n="filter-regular">Regulares</button>
-            <button class="filter-opt" data-type="irregulares" data-i18n="filter-irregular">Irregulares</button>
+          <div class="filter-dropdown" id="typeDropdown" role="listbox" aria-label="Filtrar por tipo de verbo">
+            <button type="button" class="filter-opt active" role="option" aria-selected="true" data-type="todos" data-i18n="filter-all">Todos</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-type="regulares" data-i18n="filter-regular">Regulares</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-type="irregulares" data-i18n="filter-irregular">Irregulares</button>
           </div>
         </div>
 
-        <div class="filter-separator"></div>
+        <div class="filter-separator" aria-hidden="true"></div>
 
         <div class="filter-group" id="levelFilterGroup">
-          <button class="filter-main-btn active" id="levelMainBtn">
+          <button type="button" class="filter-main-btn active" id="levelMainBtn" aria-haspopup="listbox" aria-expanded="false" aria-controls="levelDropdown">
+            <span class="filter-kicker" aria-hidden="true">Nivel:</span>
             <span id="levelLabel" data-i18n="filter-all-levels">Todos los niveles</span> <i
-              class="fa-solid fa-chevron-down"></i>
+              class="fa-solid fa-chevron-down" aria-hidden="true"></i>
           </button>
-          <div class="filter-dropdown" id="levelDropdown">
-            <button class="filter-opt active" data-level="todos-niveles" data-i18n="filter-all-levels">Todos los
+          <div class="filter-dropdown" id="levelDropdown" role="listbox" aria-label="Filtrar por nivel de dificultad">
+            <button type="button" class="filter-opt active" role="option" aria-selected="true" data-level="todos-niveles" data-i18n="filter-all-levels">Todos los
               niveles</button>
-            <button class="filter-opt" data-level="comun" data-i18n="filter-common">Común</button>
-            <button class="filter-opt" data-level="intermedio" data-i18n="filter-intermediate">Intermedio</button>
-            <button class="filter-opt" data-level="avanzado" data-i18n="filter-advanced">Avanzado</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-level="comun" data-i18n="filter-common">Común</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-level="intermedio" data-i18n="filter-intermediate">Intermedio</button>
+            <button type="button" class="filter-opt" role="option" aria-selected="false" data-level="avanzado" data-i18n="filter-advanced">Avanzado</button>
           </div>
         </div>
       </div>
     </div>
-    <div class="results-count" id="resultsCount">Cargando verbos...</div>
+    <div class="results-count" id="resultsCount" aria-live="polite">
+      <span class="vm-skeleton vm-skeleton-count" aria-hidden="true"></span>
+      <span class="vm-sr-only">Cargando verbos...</span>
+    </div>
 
     <div class="verbs-grid" id="verbsGrid">
-      <!-- las cartas de los verbos -->
+      <div class="verb-card vm-skeleton-card" aria-hidden="true">
+        <div class="vm-s-216"><div class="vm-s-217 vm-skeleton"></div><div class="vm-s-218"><div class="vm-s-219 vm-skeleton"></div><div class="vm-s-220 vm-skeleton"></div></div></div>
+        <div class="vm-s-221"><div class="vm-s-222 vm-skeleton"></div><div class="vm-s-222 vm-skeleton"></div><div class="vm-s-222 vm-skeleton"></div></div>
+      </div>
+      <div class="verb-card vm-skeleton-card" aria-hidden="true">
+        <div class="vm-s-216"><div class="vm-s-217 vm-skeleton"></div><div class="vm-s-218"><div class="vm-s-219 vm-skeleton"></div><div class="vm-s-220 vm-skeleton"></div></div></div>
+        <div class="vm-s-221"><div class="vm-s-222 vm-skeleton"></div><div class="vm-s-222 vm-skeleton"></div><div class="vm-s-222 vm-skeleton"></div></div>
+      </div>
+      <div class="verb-card vm-skeleton-card" aria-hidden="true">
+        <div class="vm-s-216"><div class="vm-s-217 vm-skeleton"></div><div class="vm-s-218"><div class="vm-s-219 vm-skeleton"></div><div class="vm-s-220 vm-skeleton"></div></div></div>
+        <div class="vm-s-221"><div class="vm-s-222 vm-skeleton"></div><div class="vm-s-222 vm-skeleton"></div><div class="vm-s-222 vm-skeleton"></div></div>
+      </div>
     </div>
 
     <!-- Pagination Controls -->
@@ -181,20 +217,20 @@
   <script src="src/dist/index-page.min.js?v=20261125ag" charset="utf-8"></script>
 
   <!-- Dictionary Modal -->
-  <div id="dictionaryModal" class="vm-s-002 dict-modal-overlay">
+  <div id="dictionaryModal" class="vm-s-002 dict-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="dictModalTitle" aria-hidden="true">
     <div class="dict-modal-content">
       <div class="dict-modal-header">
-        <h2 class="vm-s-010">Dictionary API</h2>
-        <button type="button" id="closeDictModalBtn" class="dict-close-btn">&times;</button>
+        <h2 id="dictModalTitle" class="vm-s-010" data-i18n="dict-modal-title">Diccionario</h2>
+        <button type="button" id="closeDictModalBtn" class="dict-close-btn" aria-label="Cerrar">&times;</button>
       </div>
       
       <form id="dictForm" class="vm-s-011">
-        <input type="text" id="dictInput" placeholder="Type a word in English..." class="vm-s-012 search-box" required autocomplete="off">
-        <button type="submit" class="vm-s-013 btn-dict-search">Search</button>
+        <input type="text" id="dictInput" placeholder="Escribe una palabra en inglés..." data-i18n="dict-placeholder" aria-label="Palabra en inglés" class="vm-s-012 search-box" required autocomplete="off">
+        <button type="submit" class="vm-s-013 btn-dict-search" data-i18n="dict-search-btn">Buscar</button>
       </form>
 
       <div id="dictLoading" class="vm-s-014">
-        <i class="fa-solid fa-spinner fa-spin fa-2x"></i>
+        <i class="fa-solid fa-spinner fa-spin fa-2x" aria-hidden="true"></i>
       </div>
       
       <div id="dictResultContainer" class="vm-s-002 dict-result-box">
@@ -204,27 +240,27 @@
             <p id="dictPhonetic" class="vm-s-017"></p>
             <div id="dictMetaBadge" class="vm-s-018"></div>
           </div>
-          <button id="dictPlayBtn" class="vm-s-002 dict-audio-btn" title="Play audio">
-            <i class="fa-solid fa-play"></i>
+          <button type="button" id="dictPlayBtn" class="vm-s-002 dict-audio-btn" title="Escuchar pronunciación" aria-label="Escuchar pronunciación">
+            <i class="fa-solid fa-play" aria-hidden="true"></i>
           </button>
         </div>
         <div id="dictMeaningsBox" class="vm-s-019"></div>
       </div>
       
-      <div id="dictError" class="vm-s-020"></div>
+      <div id="dictError" class="vm-s-020" role="alert"></div>
     </div>
   </div>
 
   <!-- Verb Detail & Contextual Sentences Modal -->
-  <div id="verbDetailModal" class="vm-s-002 dict-modal-overlay">
+  <div id="verbDetailModal" class="vm-s-002 dict-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="verbDetailModalTitle" aria-hidden="true">
     <div class="dict-modal-content verb-detail-modal-content">
       <div class="vm-s-021 dict-modal-header">
         <div class="vm-s-022">
-          <span class="vm-s-023">
-            <i class="fa-solid fa-book-open"></i> Detalle del Verbo y Oraciones
+          <span id="verbDetailModalTitle" class="vm-s-023">
+            <i class="fa-solid fa-book-open" aria-hidden="true"></i> Detalle del Verbo y Oraciones
           </span>
         </div>
-        <button type="button" id="closeVerbDetailModalBtn" class="dict-close-btn">&times;</button>
+        <button type="button" id="closeVerbDetailModalBtn" class="dict-close-btn" aria-label="Cerrar">&times;</button>
       </div>
 
       <div id="verbDetailBody">
@@ -245,10 +281,10 @@
         </div>
         <div class="footer-col">
           <h4 data-i18n="footer-products">Productos</h4>
-          <a href="pages/cursos.html" data-i18n="footer-products">VerbMaster</a>
-          <a href="pages/cursos.html">VerbMaster for Schools</a>
-          <a href="pages/cursos.html" data-i18n="quiz-mode-trans">Test de inglés</a>
-          <a href="pages/cursos.html">Podcast</a>
+          <a href="#verbsGrid" data-i18n="footer-catalog">Catálogo de verbos</a>
+          <a href="pages/cursos.html#schools" data-i18n="footer-schools">VerbMaster para Escuelas</a>
+          <a href="pages/quizz.html" data-i18n="quiz-mode-trans">Test de inglés</a>
+          <span class="footer-coming-soon">Podcast <span class="footer-badge-soon">Próximamente</span></span>
         </div>
         <div class="footer-col">
           <h4 data-i18n="footer-help">Ayuda y Soporte</h4>
@@ -260,10 +296,10 @@
         <div class="footer-col social-col">
           <h4 data-i18n="footer-follow">Síguenos</h4>
           <div class="social-icons">
-            <a href="#"><i class="fa-brands fa-instagram"></i></a>
-            <a href="#"><i class="fa-brands fa-x-twitter"></i></a>
-            <a href="#"><i class="fa-brands fa-facebook"></i></a>
-            <a href="#"><i class="fa-brands fa-youtube"></i></a>
+            <span class="social-pill-soon" title="Instagram (Próximamente)" aria-label="Instagram (Próximamente)"><i class="fa-brands fa-instagram" aria-hidden="true"></i></span>
+            <span class="social-pill-soon" title="X / Twitter (Próximamente)" aria-label="X / Twitter (Próximamente)"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></span>
+            <span class="social-pill-soon" title="Facebook (Próximamente)" aria-label="Facebook (Próximamente)"><i class="fa-brands fa-facebook" aria-hidden="true"></i></span>
+            <span class="social-pill-soon" title="YouTube (Próximamente)" aria-label="YouTube (Próximamente)"><i class="fa-brands fa-youtube" aria-hidden="true"></i></span>
           </div>
         </div>
       </div>

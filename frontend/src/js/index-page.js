@@ -23,11 +23,15 @@
     window.location.reload();
   };
 
+  let lastFocusedBeforeDict = null;
+
   window.openDictionaryModal = function (e) {
     if (e && e.preventDefault) e.preventDefault();
     const modal = document.getElementById('dictionaryModal');
     if (!modal) return;
+    lastFocusedBeforeDict = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     modal.style.display = 'flex';
+    modal.setAttribute('aria-hidden', 'false');
     setTimeout(() => modal.classList.add('show'), 10);
     document.getElementById('dictInput')?.focus();
   };
@@ -36,13 +40,25 @@
     const modal = document.getElementById('dictionaryModal');
     if (!modal) return;
     modal.classList.remove('show');
-    setTimeout(() => { modal.style.display = 'none'; }, 300);
+    modal.setAttribute('aria-hidden', 'true');
+    setTimeout(() => {
+      modal.style.display = 'none';
+      if (lastFocusedBeforeDict && typeof lastFocusedBeforeDict.focus === 'function') {
+        lastFocusedBeforeDict.focus();
+      }
+      lastFocusedBeforeDict = null;
+    }, 300);
   };
 
   document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openDictNavBtn')?.addEventListener('click', window.openDictionaryModal);
     document.getElementById('openQuizNavBtn')?.addEventListener('click', window.handleQuizClick);
     document.getElementById('closeDictModalBtn')?.addEventListener('click', window.closeDictionaryModal);
+    document.getElementById('dictionaryModal')?.addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) {
+        window.closeDictionaryModal();
+      }
+    });
     document.getElementById('closeVerbDetailModalBtn')?.addEventListener('click', () => {
       if (typeof window.closeVerbDetailModal === 'function') window.closeVerbDetailModal();
     });
@@ -108,6 +124,11 @@
           const notifBtn = document.getElementById('notifBtn');
           if (notifWrap && notifBtn) {
             notifWrap.style.display = 'inline-flex';
+            const markBtn = document.getElementById('markAllHeaderNotifsBtn');
+            const notifFooter = document.querySelector('#headerNotifDropdown .hnd-footer');
+            if (markBtn) markBtn.style.display = '';
+            if (notifFooter) notifFooter.style.display = '';
+
             const uid = user.Id || user.id;
             const applyNotifItems = (items) => {
               const list = Array.isArray(items) ? items : [];
@@ -123,16 +144,64 @@
                 }
               }
             };
-            const isReal = cfg && cfg.isRealSessionUser ? cfg.isRealSessionUser(user) : false;
-            if (uid && cfg && cfg.shouldTryNotifBackend && isReal) {
-              const hdrs = cfg.buildAuthHeaders({}, user);
-              fetch(`${cfg.NOSQL_NOTIF_BASE}/user/${uid}`, { credentials: 'include', headers: hdrs })
-                .then(r => r.ok ? r.json() : (cfg.shouldTryBackend ? fetch(`${cfg.SQL_BASE}/Notifications/user/${uid}`, { credentials: 'include', headers: hdrs }).then(r2 => r2.ok ? r2.json() : null) : null))
-                .then(items => applyNotifItems(items || cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS)))
-                .catch(() => applyNotifItems(cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS)));
-            } else if (uid && cfg) {
-              applyNotifItems(cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS));
-            }
+            const setNotifLoading = () => {
+              if (typeof window.setHeaderNotificationsLoading === 'function') {
+                window.setHeaderNotificationsLoading();
+              } else {
+                window.__pendingHeaderNotifsState = 'loading';
+              }
+            };
+            const setNotifError = (msg) => {
+              if (typeof window.setHeaderNotificationsError === 'function') {
+                window.setHeaderNotificationsError(msg);
+              } else {
+                window.__pendingHeaderNotifsState = { status: 'error', message: msg };
+              }
+            };
+
+            const loadNotifs = async () => {
+              const isReal = cfg && cfg.isRealSessionUser ? cfg.isRealSessionUser(user) : false;
+              if (uid && cfg && cfg.shouldTryNotifBackend && isReal) {
+                setNotifLoading();
+                const hdrs = cfg.buildAuthHeaders({}, user);
+                const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+                try {
+                  const res = await fetch(`${cfg.NOSQL_NOTIF_BASE}/user/${uid}`, {
+                    credentials: 'include',
+                    headers: hdrs,
+                    signal: ctrl ? ctrl.signal : undefined
+                  });
+                  if (res.ok) {
+                    applyNotifItems(await res.json());
+                    return;
+                  }
+                  if (cfg.shouldTryBackend) {
+                    const res2 = await fetch(`${cfg.SQL_BASE}/Notifications/user/${uid}`, {
+                      credentials: 'include',
+                      headers: hdrs,
+                      signal: ctrl ? ctrl.signal : undefined
+                    });
+                    if (res2.ok) {
+                      applyNotifItems(await res2.json());
+                      return;
+                    }
+                  }
+                  throw new Error('No se pudieron cargar las notificaciones.');
+                } catch (err) {
+                  const msg = err && err.name === 'AbortError'
+                    ? 'El servidor tardó en responder.'
+                    : 'No se pudieron cargar las notificaciones.';
+                  setNotifError(msg);
+                } finally {
+                  if (timer) clearTimeout(timer);
+                }
+              } else if (uid && cfg) {
+                applyNotifItems(cfg.getStoredList(`verbmaster_demo_notifs_${uid}`, cfg.DEMO_NOTIFICATIONS));
+              }
+            };
+            window.retryHeaderNotifications = loadNotifs;
+            loadNotifs();
           }
 
           statusEl.innerHTML = `
@@ -140,6 +209,8 @@
                 ${avatarHtml}
             </a>`;
           statusEl.removeAttribute('data-i18n');
+          statusEl.removeAttribute('role');
+          statusEl.removeAttribute('tabindex');
           statusEl.style.cursor = '';
           statusEl.title = displayName;
           statusEl.querySelector('a')?.setAttribute('aria-label', displayName);
@@ -147,16 +218,36 @@
           statusEl.style.background = '';
         } catch (err) {
           console.error('Error parsing user data', err);
+          if (typeof window.setHeaderGuestNotifications === 'function') window.setHeaderGuestNotifications();
+          else window.__pendingHeaderNotifsState = 'guest';
           statusEl.textContent = 'Invitado';
           statusEl.style.cursor = 'pointer';
           statusEl.title = 'Iniciar sesión';
+          statusEl.setAttribute('role', 'button');
+          statusEl.setAttribute('tabindex', '0');
           statusEl.addEventListener('click', goLogin);
+          statusEl.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              goLogin();
+            }
+          });
         }
       } else {
+        if (typeof window.setHeaderGuestNotifications === 'function') window.setHeaderGuestNotifications();
+        else window.__pendingHeaderNotifsState = 'guest';
         statusEl.textContent = 'Invitado';
         statusEl.style.cursor = 'pointer';
         statusEl.title = 'Iniciar sesión';
+        statusEl.setAttribute('role', 'button');
+        statusEl.setAttribute('tabindex', '0');
         statusEl.addEventListener('click', goLogin);
+        statusEl.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            goLogin();
+          }
+        });
       }
     }
 
