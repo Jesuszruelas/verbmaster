@@ -177,7 +177,9 @@ test.describe('VerbMaster Frontend E2E', () => {
     const isMobile = await page.evaluate(() => window.innerWidth <= 768);
     if (isMobile) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.waitForTimeout(450);
+      await expect.poll(async () => {
+        return await page.locator('#vmMobileTabBar').evaluate((el) => window.innerHeight - el.getBoundingClientRect().bottom);
+      }, { timeout: 2000 }).toBeGreaterThanOrEqual(8);
       const navStyle = await page.locator('#vmMobileTabBar').evaluate((el) => {
         const st = getComputedStyle(el);
         const r = el.getBoundingClientRect();
@@ -907,5 +909,210 @@ test.describe('VerbMaster Frontend E2E', () => {
     // No horizontal overflow
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
     expect(overflow).toBe(false);
+  });
+
+  test('Google Sign-In widget renders cleanly, respects CSP, and posts credential to /api/Auth/google', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    let googlePayload = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/Auth/google-config') && req.method() === 'GET') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ enabled: true, clientId: 'test-client.apps.googleusercontent.com' }),
+        });
+      }
+      if (url.includes('/api/Auth/google') && req.method() === 'POST') {
+        googlePayload = JSON.parse(req.postData() || '{}');
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 77,
+            name: 'Google Alumno',
+            email: 'galumno@gmail.com',
+            role: 'User',
+            schoolRole: googlePayload.schoolRole || 'Student',
+            authProvider: 'Google',
+            hasPassword: false,
+            token: 'jwt-google-ok',
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.route('https://accounts.google.com/gsi/client', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/javascript',
+        body: `
+          window.google = {
+            accounts: {
+              id: {
+                initialize(opts) { window.__gsiInit = opts; },
+                renderButton(el) {
+                  const btn = document.createElement('button');
+                  btn.type = 'button';
+                  btn.id = 'mockGsiBtn';
+                  btn.textContent = 'Sign in with Google';
+                  btn.addEventListener('click', () => {
+                    window.__gsiInit.callback({ credential: 'fake-google-id-token' });
+                  });
+                  el.appendChild(btn);
+                },
+                prompt() {}
+              }
+            }
+          };
+        `,
+      });
+    });
+
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        window.__cspViolations.push(`${ev.violatedDirective}:${ev.blockedURI}`);
+      });
+    });
+
+    await page.goto('/pages/login.html');
+    await expect(page.locator('#googleAuthSection')).toBeVisible();
+    await expect(page.locator('#googleSignInButton')).toHaveClass(/is-loaded/);
+    await expect(page.locator('#mockGsiBtn')).toBeVisible();
+    await expect(page.locator('#googleFallbackBtn')).toHaveClass(/auth-hidden/);
+
+    await Promise.all([
+      page.waitForURL('**/pages/profile.html'),
+      page.locator('#mockGsiBtn').click(),
+    ]);
+
+    expect(googlePayload).toEqual({ credential: 'fake-google-id-token' });
+
+    // On profile.html, open Settings tab and verify Google-only user sees badge and hidden currentPasswordGroup
+    await page.locator('#profileHeaderSettingsBtn').click();
+    await expect(page.locator('#authProviderBadge')).toBeVisible();
+    await expect(page.locator('#authProviderBadge')).toHaveText('Cuenta Google');
+    await expect(page.locator('#currentPasswordGroup')).toHaveClass(/auth-hidden/);
+
+    const violations = await page.evaluate(() => window.__cspViolations || []);
+    expect(violations).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Profile settings allows deleting account after alert confirmation and password verification', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => {
+      if (!/Transition was skipped/i.test(err.message || '')) {
+        pageErrors.push(err.message);
+      }
+    });
+
+    let deletePayload = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/Auth/delete-account') && req.method() === 'POST') {
+        deletePayload = JSON.parse(req.postData() || '{}');
+        if (deletePayload.password !== 'ValidPass123') {
+          return route.fulfill({
+            status: 401,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'La contraseña ingresada es incorrecta.' }),
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Tu perfil y todos tus datos han sido eliminados permanentemente.' }),
+        });
+      }
+      if (url.includes('/api/Auth/google-config')) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"clientId":null}' });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    const loggedUser = encodeUser({
+      Id: 55,
+      Name: 'Usuario Eliminar',
+      Email: 'eliminar@test.com',
+      Role: 'User',
+      Token: 'jwt-delete-55',
+      AuthProvider: 'Local',
+      HasPassword: true,
+    });
+    await page.addInitScript((encoded) => {
+      if (!sessionStorage.getItem('vm_e2e_seeded')) {
+        sessionStorage.setItem('vm_e2e_seeded', '1');
+        localStorage.setItem('verbmaster_user', encoded);
+      }
+    }, loggedUser);
+
+    await page.goto('/pages/profile.html?tab=settings');
+    await page.locator('#openDeleteAccountModalBtn').click();
+    await expect(page.locator('#deleteAccountModal')).toBeVisible();
+    await expect(page.locator('#deleteAccountModal .danger-alert-banner')).toContainText('Acción permanente e irreversible');
+
+    // Wrong password displays error and stays on profile
+    await page.fill('#deleteAccountPassword', 'WrongPass');
+    await page.click('#confirmDeleteAccountBtn');
+    await expect(page.locator('#deleteAccountFeedback')).toBeVisible();
+    await expect(page.locator('#deleteAccountFeedback')).toContainText('incorrecta');
+
+    // Valid password deletes profile, clears localStorage, and redirects to login?deleted=1
+    await page.fill('#deleteAccountPassword', 'ValidPass123');
+    await Promise.all([
+      page.waitForURL('**/pages/login.html*'),
+      page.click('#confirmDeleteAccountBtn'),
+    ]);
+
+    expect(deletePayload).toEqual({ password: 'ValidPass123', confirmationText: '' });
+    await expect(page.locator('#login-success-banner')).toBeVisible();
+    await expect(page.locator('#login-success-banner')).toContainText('eliminados');
+    const remainingUser = await page.evaluate(() => localStorage.getItem('verbmaster_user'));
+    expect(remainingUser).toBeNull();
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Mobile navbar pill follows horizontal scrub drag smoothly and navigates on release', async ({ page }) => {
+    await stubBackendApis(page);
+    await page.goto('/index.html');
+
+    const isMobile = await page.evaluate(() => window.innerWidth <= 768);
+    if (!isMobile) return;
+
+    const bar = page.locator('#vmMobileTabBar');
+    await expect(bar).toBeVisible();
+    await expect(page.locator('#vmTabIndicator')).toHaveClass(/is-ready/);
+
+    const coords = await page.evaluate(() => {
+      const home = document.getElementById('vmTabHomeBtn')?.getBoundingClientRect();
+      const clips = document.getElementById('vmTabClipsBtn')?.getBoundingClientRect();
+      return {
+        startX: home ? home.left + home.width / 2 : 0,
+        startY: home ? home.top + home.height / 2 : 0,
+        endX: clips ? clips.left + clips.width / 2 : 0,
+        endY: clips ? clips.top + clips.height / 2 : 0,
+      };
+    });
+
+    await page.mouse.move(coords.startX, coords.startY);
+    await page.mouse.down();
+    await page.mouse.move((coords.startX + coords.endX) / 2, coords.startY, { steps: 5 });
+    await expect(page.locator('#vmTabIndicator')).toHaveClass(/is-dragging/);
+
+    await page.mouse.move(coords.endX, coords.endY, { steps: 5 });
+    await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
+
+    await Promise.all([
+      page.waitForURL('**/pages/clips.html'),
+      page.mouse.up(),
+    ]);
+    await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
   });
 });

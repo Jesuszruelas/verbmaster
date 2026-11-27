@@ -1928,9 +1928,55 @@ function renderMyTickets(tickets) {
 document.addEventListener('DOMContentLoaded', () => {
     const pwdForm = document.getElementById('changePasswordForm');
     if (!pwdForm) return;
+
+    const curGroup = document.getElementById('currentPasswordGroup');
+    const curInput = document.getElementById('currentPasswordInput');
+    const btnChange = document.getElementById('btnChangePwd');
+    const providerBadge = document.getElementById('authProviderBadge');
+    const delPwdGroup = document.getElementById('deleteAccountPasswordGroup');
+    const delPwdInput = document.getElementById('deleteAccountPassword');
+    const delGoogleGroup = document.getElementById('deleteAccountGoogleConfirmGroup');
+    const delGoogleInput = document.getElementById('deleteAccountConfirmText');
+
+    const syncPasswordUi = (u) => {
+        if (!u) return;
+        const provider = u.AuthProvider || u.authProvider || 'Local';
+        const hasPwd = u.HasPassword !== undefined ? Boolean(u.HasPassword) : (u.hasPassword !== undefined ? Boolean(u.hasPassword) : true);
+
+        if (providerBadge && provider.includes('Google')) {
+            providerBadge.textContent = provider === 'Local+Google' ? 'Google + Contraseña' : 'Cuenta Google';
+            providerBadge.classList.remove('auth-hidden');
+        }
+        if (curGroup && curInput && btnChange) {
+            if (!hasPwd) {
+                curGroup.classList.add('auth-hidden');
+                curInput.required = false;
+                btnChange.innerHTML = '<i class="fa-solid fa-key"></i> Crear contraseña local';
+            } else {
+                curGroup.classList.remove('auth-hidden');
+                curInput.required = true;
+                btnChange.innerHTML = '<i class="fa-solid fa-key"></i> Actualizar contraseña';
+            }
+        }
+        if (delPwdGroup && delPwdInput && delGoogleGroup && delGoogleInput) {
+            if (!hasPwd) {
+                delPwdGroup.classList.add('auth-hidden');
+                delPwdInput.required = false;
+                delGoogleGroup.classList.remove('auth-hidden');
+                delGoogleInput.required = true;
+            } else {
+                delPwdGroup.classList.remove('auth-hidden');
+                delPwdInput.required = true;
+                delGoogleGroup.classList.add('auth-hidden');
+                delGoogleInput.required = false;
+            }
+        }
+    };
+
+    syncPasswordUi(getAuthUser());
+
     pwdForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const curInput = document.getElementById('currentPasswordInput');
         const newInput = document.getElementById('newPasswordInput');
         const msgBox = document.getElementById('changePwdFeedback');
         const btn = document.getElementById('btnChangePwd');
@@ -1968,13 +2014,20 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!res.ok) {
                 return showMsg(data.message || 'No se pudo cambiar la contraseña.', false);
             }
-            if (data.token && user) {
+            if (user) {
+                const nextUserData = {
+                    ...user,
+                    HasPassword: true,
+                    AuthProvider: (user.AuthProvider || user.authProvider || '').includes('Google') ? 'Local+Google' : 'Local'
+                };
+                if (data.token) nextUserData.Token = data.token;
                 const updated = cfg.sanitizeUserSession
-                    ? cfg.sanitizeUserSession({ ...user, Token: data.token })
-                    : { ...user, Token: data.token };
+                    ? cfg.sanitizeUserSession(nextUserData)
+                    : nextUserData;
                 try {
                     localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(updated))));
                 } catch { }
+                syncPasswordUi(updated);
             }
             if (curInput) curInput.value = '';
             if (newInput) newInput.value = '';
@@ -1983,6 +2036,120 @@ document.addEventListener('DOMContentLoaded', () => {
             showMsg('Error de conexión con el servidor.', false);
         } finally {
             if (btn) btn.disabled = false;
+        }
+    });
+
+    // Delete Account Modal & Confirmation Flow
+    const delModal = document.getElementById('deleteAccountModal');
+    const delForm = document.getElementById('deleteAccountForm');
+    const delOpenBtn = document.getElementById('openDeleteAccountModalBtn');
+    const delCancelBtn = document.getElementById('cancelDeleteAccountBtn');
+    const delCloseBtn = document.getElementById('closeDeleteAccountModalBtn');
+    const delFeedback = document.getElementById('deleteAccountFeedback');
+    const delConfirmBtn = document.getElementById('confirmDeleteAccountBtn');
+
+    const setDeleteFeedback = (msg, visible) => {
+        if (!delFeedback) return;
+        delFeedback.textContent = msg || '';
+        delFeedback.classList.toggle('auth-hidden', !visible);
+    };
+
+    const openDeleteModal = () => {
+        if (!delModal) return;
+        syncPasswordUi(getAuthUser());
+        if (delPwdInput) delPwdInput.value = '';
+        if (delGoogleInput) delGoogleInput.value = '';
+        setDeleteFeedback('', false);
+        delModal.style.display = 'flex';
+        setTimeout(() => {
+            delModal.classList.add('show');
+            if (delPwdGroup && !delPwdGroup.classList.contains('auth-hidden')) {
+                delPwdInput?.focus();
+            } else {
+                delGoogleInput?.focus();
+            }
+        }, 10);
+    };
+
+    const closeDeleteModal = () => {
+        if (!delModal) return;
+        delModal.classList.remove('show');
+        setTimeout(() => { delModal.style.display = 'none'; }, 250);
+    };
+
+    delOpenBtn?.addEventListener('click', openDeleteModal);
+    delCancelBtn?.addEventListener('click', closeDeleteModal);
+    delCloseBtn?.addEventListener('click', closeDeleteModal);
+    delModal?.addEventListener('click', (e) => {
+        if (e.target === delModal) closeDeleteModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && delModal && delModal.classList.contains('show')) {
+            closeDeleteModal();
+        }
+    });
+
+    delForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        setDeleteFeedback('', false);
+
+        const user = getAuthUser();
+        const cfg = window.VERBMASTER_API;
+        if (!cfg || !cfg.isRealSessionUser || !cfg.isRealSessionUser(user)) {
+            return setDeleteFeedback('Inicia sesión en línea para poder eliminar tu perfil.', true);
+        }
+
+        const hasPwd = user.HasPassword !== undefined ? Boolean(user.HasPassword) : (user.hasPassword !== undefined ? Boolean(user.hasPassword) : true);
+        const password = delPwdInput?.value || '';
+        const confirmationText = (delGoogleInput?.value || '').trim();
+
+        if (hasPwd && !password) {
+            return setDeleteFeedback('Debes ingresar tu contraseña actual para confirmar.', true);
+        }
+        if (!hasPwd && confirmationText.toUpperCase() !== 'ELIMINAR') {
+            return setDeleteFeedback('Escribe ELIMINAR en mayúsculas para confirmar.', true);
+        }
+
+        const authBase = ((cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api') + '/Auth';
+        try {
+            if (delConfirmBtn) {
+                delConfirmBtn.disabled = true;
+                delConfirmBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Eliminando...';
+            }
+
+            const res = await fetch(`${authBase}/delete-account`, {
+                method: 'POST',
+                credentials: 'include',
+                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
+                body: JSON.stringify({ password, confirmationText })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                return setDeleteFeedback(data.message || 'No se pudo eliminar el perfil. Verifica tu contraseña.', true);
+            }
+
+            const uid = user.Id || user.id;
+            [
+                'verbmaster_user',
+                'verbmaster_school_role',
+                'verbmaster_clips_done_v1',
+                `quizHistory_${uid}`,
+                `failedVerbs_${uid}`,
+                `verbmaster_demo_notifs_${uid}`,
+                `verbmaster_demo_notes_${uid}`,
+                `verbmaster_demo_events_${uid}`
+            ].forEach((k) => {
+                try { localStorage.removeItem(k); } catch { }
+            });
+
+            window.location.href = 'login.html?deleted=1';
+        } catch {
+            setDeleteFeedback('Error de conexión con el servidor.', true);
+        } finally {
+            if (delConfirmBtn) {
+                delConfirmBtn.disabled = false;
+                delConfirmBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i> Sí, eliminar perfil';
+            }
         }
     });
 });

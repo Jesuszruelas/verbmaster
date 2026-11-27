@@ -976,11 +976,11 @@
     const barHtml = `
       <nav id="vmMobileTabBar" class="vm-mobile-tabbar has-indicator" aria-label="Navegación rápida">
         <span class="vm-tab-indicator" id="vmTabIndicator" aria-hidden="true"></span>
-        <a href="${homeHref}" id="vmTabHomeBtn" data-tab-idx="0" class="vm-tab-item ${activeIdx === 0 ? 'is-active' : ''}">
+        <a href="${homeHref}" id="vmTabHomeBtn" data-tab-idx="0" draggable="false" class="vm-tab-item ${activeIdx === 0 ? 'is-active' : ''}">
           <i class="fa-solid fa-book-open"></i>
           <span>Verbos</span>
         </a>
-        <a href="${clipsHref}" id="vmTabClipsBtn" data-tab-idx="1" class="vm-tab-item ${activeIdx === 1 ? 'is-active' : ''}">
+        <a href="${clipsHref}" id="vmTabClipsBtn" data-tab-idx="1" draggable="false" class="vm-tab-item ${activeIdx === 1 ? 'is-active' : ''}">
           <i class="fa-solid fa-film" aria-hidden="true"></i>
           <span>Videoclips</span>
         </a>
@@ -992,7 +992,7 @@
           <i class="fa-solid fa-book"></i>
           <span>Diccionario</span>
         </button>
-        <a href="${user ? profileHref : loginHref}" id="vmTabProfileBtn" data-tab-idx="4" class="vm-tab-item ${activeIdx === 4 ? 'is-active' : ''}">
+        <a href="${user ? profileHref : loginHref}" id="vmTabProfileBtn" data-tab-idx="4" draggable="false" class="vm-tab-item ${activeIdx === 4 ? 'is-active' : ''}">
           <i class="fa-solid fa-user"></i>
           <span>${user ? 'Perfil' : 'Entrar'}</span>
         </a>
@@ -1121,85 +1121,282 @@
       [homeHref, clipsHref, quizDest, profileDest].forEach((u) => prefetchDocUrl(u));
     });
 
-    document.getElementById('vmTabHomeBtn')?.addEventListener('click', (e) => {
-      if (isHome) {
-        e.preventDefault();
-        const dm = document.getElementById('dictionaryModal');
-        if (dm && dm.style.display !== 'none' && typeof window.closeDictionaryModal === 'function') {
-          window.closeDictionaryModal();
-        }
-        positionTabIndicator(0, true);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      navigateViaTab(0, homeHref);
-    });
-
-    document.getElementById('vmTabClipsBtn')?.addEventListener('click', (e) => {
-      if (isClips) {
-        e.preventDefault();
-        positionTabIndicator(1, true);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      navigateViaTab(1, clipsHref);
-    });
-
-    document.getElementById('vmTabQuizBtn')?.addEventListener('click', () => {
-      if (isQuiz) {
-        positionTabIndicator(2, true);
-        const quizMenu = document.getElementById('quizMenu');
-        if (quizMenu && quizMenu.classList.contains('hidden') && typeof window.showMainMenu === 'function') {
-          window.showMainMenu();
-        }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        return;
-      }
-      const hasUser = Boolean(localStorage.getItem('verbmaster_user'));
-      navigateViaTab(2, hasUser ? quizHref : loginHref);
-    });
-
-    document.getElementById('vmTabDictBtn')?.addEventListener('click', () => {
-      if (typeof window.openDictionaryModal === 'function') {
-        const dictModal = document.getElementById('dictionaryModal');
-        const isAlreadyOpen = dictModal && dictModal.style.display !== 'none' && dictModal.classList.contains('show');
-        barEl?.classList.remove('is-hidden');
-        if (isAlreadyOpen && typeof window.closeDictionaryModal === 'function') {
-          window.closeDictionaryModal();
-          positionTabIndicator(activeIdx, true);
+    function activateTab(idx, clickEvent) {
+      const hasModifier = clickEvent && (clickEvent.metaKey || clickEvent.ctrlKey || clickEvent.shiftKey || clickEvent.altKey);
+      if (idx === 0) {
+        if (isHome) {
+          if (clickEvent) clickEvent.preventDefault();
+          const dm = document.getElementById('dictionaryModal');
+          if (dm && dm.style.display !== 'none' && typeof window.closeDictionaryModal === 'function') {
+            window.closeDictionaryModal();
+          }
+          positionTabIndicator(0, true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
-        positionTabIndicator(3, true);
-        window.openDictionaryModal();
-        const closeBtn = document.getElementById('closeDictModalBtn');
-        const restoreHomeTab = () => positionTabIndicator(activeIdx, true);
-        closeBtn?.addEventListener('click', restoreHomeTab, { once: true });
-        dictModal?.addEventListener('click', (ev) => {
-          if (ev.target === dictModal) {
-            if (typeof window.closeDictionaryModal === 'function') window.closeDictionaryModal();
-            restoreHomeTab();
-          }
-        }, { once: true });
-      } else {
-        navigateViaTab(3, `${homeHref}?open=dict`);
-      }
-    });
-
-    document.getElementById('vmTabProfileBtn')?.addEventListener('click', (e) => {
-      if (isProfile) {
-        e.preventDefault();
-        positionTabIndicator(4, true);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (hasModifier) return;
+        if (clickEvent) clickEvent.preventDefault();
+        navigateViaTab(0, homeHref);
         return;
       }
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      e.preventDefault();
-      navigateViaTab(4, profileDest);
+
+      if (idx === 1) {
+        if (isClips) {
+          if (clickEvent) clickEvent.preventDefault();
+          positionTabIndicator(1, true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        if (hasModifier) return;
+        if (clickEvent) clickEvent.preventDefault();
+        navigateViaTab(1, clipsHref);
+        return;
+      }
+
+      if (idx === 2) {
+        if (isQuiz) {
+          positionTabIndicator(2, true);
+          const quizMenu = document.getElementById('quizMenu');
+          if (quizMenu && quizMenu.classList.contains('hidden') && typeof window.showMainMenu === 'function') {
+            window.showMainMenu();
+          }
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        const hasUser = Boolean(localStorage.getItem('verbmaster_user'));
+        navigateViaTab(2, hasUser ? quizHref : loginHref);
+        return;
+      }
+
+      if (idx === 3) {
+        if (typeof window.openDictionaryModal === 'function') {
+          const dictModal = document.getElementById('dictionaryModal');
+          const isAlreadyOpen = dictModal && dictModal.style.display !== 'none' && dictModal.classList.contains('show');
+          barEl?.classList.remove('is-hidden');
+          if (isAlreadyOpen && typeof window.closeDictionaryModal === 'function') {
+            window.closeDictionaryModal();
+            positionTabIndicator(activeIdx, true);
+            return;
+          }
+          positionTabIndicator(3, true);
+          window.openDictionaryModal();
+          const closeBtn = document.getElementById('closeDictModalBtn');
+          const restoreHomeTab = () => positionTabIndicator(activeIdx, true);
+          closeBtn?.addEventListener('click', restoreHomeTab, { once: true });
+          dictModal?.addEventListener('click', (ev) => {
+            if (ev.target === dictModal) {
+              if (typeof window.closeDictionaryModal === 'function') window.closeDictionaryModal();
+              restoreHomeTab();
+            }
+          }, { once: true });
+        } else {
+          navigateViaTab(3, `${homeHref}?open=dict`);
+        }
+        return;
+      }
+
+      if (idx === 4) {
+        if (isProfile) {
+          if (clickEvent) clickEvent.preventDefault();
+          positionTabIndicator(4, true);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        if (hasModifier) return;
+        if (clickEvent) clickEvent.preventDefault();
+        navigateViaTab(4, profileDest);
+      }
+    }
+
+    let suppressNextClick = false;
+    let suppressTimer = null;
+
+    const tabClickIds = ['vmTabHomeBtn', 'vmTabClipsBtn', 'vmTabQuizBtn', 'vmTabDictBtn', 'vmTabProfileBtn'];
+    tabClickIds.forEach((btnId, idx) => {
+      document.getElementById(btnId)?.addEventListener('click', (e) => {
+        if (suppressNextClick) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        activateTab(idx, e);
+      });
     });
+
+    // iOS-style interactive liquid-glass scrubbing across the bottom navbar pill
+    if (barEl && indicatorEl && tabEls.length > 0) {
+      let dragState = null;
+
+      barEl.addEventListener('dragstart', (e) => e.preventDefault());
+
+      const findClosestTabByCenter = (centerX) => {
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        for (let i = 0; i < tabEls.length; i++) {
+          const el = tabEls[i];
+          const elCenter = el.offsetLeft + (el.offsetWidth / 2);
+          const dist = Math.abs(centerX - elCenter);
+          if (dist < bestDist) {
+            bestDist = dist;
+            bestIdx = i;
+          }
+        }
+        return bestIdx;
+      };
+
+      const computeMorphWidth = (centerX) => {
+        if (!tabEls.length) return 60;
+        for (let i = 0; i < tabEls.length - 1; i++) {
+          const a = tabEls[i];
+          const b = tabEls[i + 1];
+          const cA = a.offsetLeft + (a.offsetWidth / 2);
+          const cB = b.offsetLeft + (b.offsetWidth / 2);
+          if (centerX >= cA && centerX <= cB && cB > cA) {
+            const t = (centerX - cA) / (cB - cA);
+            return a.offsetWidth + (b.offsetWidth - a.offsetWidth) * t;
+          }
+        }
+        return centerX < (tabEls[0].offsetLeft + tabEls[0].offsetWidth / 2)
+          ? tabEls[0].offsetWidth
+          : tabEls[tabEls.length - 1].offsetWidth;
+      };
+
+      const applyScrubFrame = () => {
+        if (!dragState || !dragState.scrubbing) return;
+        dragState.rafId = null;
+
+        const barRect = dragState.barRect;
+        const localPointerX = dragState.latestClientX - barRect.left;
+        const firstTab = tabEls[0];
+        const lastTab = tabEls[tabEls.length - 1];
+        const minLeft = firstTab.offsetLeft;
+
+        let rawLeft = dragState.grabbedActivePill
+          ? dragState.indicatorStartLeft + (dragState.latestClientX - dragState.startX)
+          : localPointerX - (dragState.indicatorStartWidth / 2);
+
+        const approxCenter = rawLeft + (dragState.indicatorStartWidth / 2);
+        const pillWidth = computeMorphWidth(approxCenter);
+        const maxLeft = (lastTab.offsetLeft + lastTab.offsetWidth) - pillWidth;
+
+        // Subtle iOS rubber-band damping if pulled slightly past edge
+        let clampedLeft = rawLeft;
+        if (rawLeft < minLeft) {
+          clampedLeft = minLeft - Math.min(10, (minLeft - rawLeft) * 0.2);
+        } else if (rawLeft > maxLeft) {
+          clampedLeft = maxLeft + Math.min(10, (rawLeft - maxLeft) * 0.2);
+        }
+
+        const pillCenter = clampedLeft + (pillWidth / 2);
+        const hoveredIdx = findClosestTabByCenter(pillCenter);
+
+        if (hoveredIdx !== dragState.hoveredIdx) {
+          dragState.hoveredIdx = hoveredIdx;
+          tabEls.forEach((el, i) => el.classList.toggle('is-active', i === hoveredIdx));
+          if (!reduceMotion && typeof navigator.vibrate === 'function') {
+            try { navigator.vibrate(6); } catch {}
+          }
+        }
+
+        indicatorEl.style.width = `${pillWidth.toFixed(1)}px`;
+        indicatorEl.style.transform = `translate3d(${clampedLeft.toFixed(1)}px, 0, 0) scale(1.06, 1.08)`;
+      };
+
+      const finishScrub = (cancelled) => {
+        if (!dragState) return;
+        const state = dragState;
+        dragState = null;
+
+        if (state.rafId !== null) {
+          window.cancelAnimationFrame(state.rafId);
+        }
+
+        try {
+          if (barEl.hasPointerCapture && barEl.hasPointerCapture(state.pointerId)) {
+            barEl.releasePointerCapture(state.pointerId);
+          }
+        } catch {}
+
+        barEl.classList.remove('is-scrubbing');
+        indicatorEl.classList.remove('is-dragging');
+
+        if (!state.scrubbing) return;
+
+        suppressNextClick = true;
+        if (suppressTimer) clearTimeout(suppressTimer);
+        suppressTimer = setTimeout(() => { suppressNextClick = false; }, 320);
+
+        if (cancelled) {
+          positionTabIndicator(currentTabIdx, true);
+          return;
+        }
+
+        const targetIdx = state.hoveredIdx;
+        positionTabIndicator(targetIdx, true);
+        activateTab(targetIdx, null);
+      };
+
+      barEl.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (!tabEls.length) return;
+
+        const activeEl = tabEls[currentTabIdx] || tabEls[0];
+        const barRect = barEl.getBoundingClientRect();
+        const itemEl = e.target && e.target.closest ? e.target.closest('.vm-tab-item') : null;
+        const pressedIdx = itemEl ? Number(itemEl.getAttribute('data-tab-idx')) : currentTabIdx;
+
+        dragState = {
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          latestClientX: e.clientX,
+          barRect,
+          indicatorStartLeft: activeEl.offsetLeft,
+          indicatorStartWidth: activeEl.offsetWidth,
+          grabbedActivePill: pressedIdx === currentTabIdx,
+          hoveredIdx: currentTabIdx,
+          scrubbing: false,
+          rafId: null
+        };
+      });
+
+      barEl.addEventListener('pointermove', (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+
+        const dx = e.clientX - dragState.startX;
+        const dy = e.clientY - dragState.startY;
+
+        if (!dragState.scrubbing) {
+          if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+          if (Math.abs(dy) > Math.abs(dx) * 1.4 && Math.abs(dx) < 8) {
+            dragState = null;
+            return;
+          }
+          dragState.scrubbing = true;
+          barEl.classList.add('is-scrubbing');
+          indicatorEl.classList.add('is-dragging');
+          indicatorEl.classList.add('is-ready');
+          try {
+            if (barEl.setPointerCapture) barEl.setPointerCapture(e.pointerId);
+          } catch {}
+        }
+
+        dragState.latestClientX = e.clientX;
+        if (dragState.rafId === null) {
+          dragState.rafId = window.requestAnimationFrame(applyScrubFrame);
+        }
+      });
+
+      barEl.addEventListener('pointerup', (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        finishScrub(false);
+      });
+
+      barEl.addEventListener('pointercancel', (e) => {
+        if (!dragState || e.pointerId !== dragState.pointerId) return;
+        finishScrub(true);
+      });
+    }
 
     if (!window.__vmTabBarScrollBound) {
       window.__vmTabBarScrollBound = true;

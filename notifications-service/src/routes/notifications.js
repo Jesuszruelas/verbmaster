@@ -1,6 +1,12 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const Notification = require('../models/Notification');
+const AiConversation = require('../models/AiConversation');
+const ClipsProgress = require('../models/ClipsProgress');
+const LearningEvent = require('../models/LearningEvent');
+const QuizAttempt = require('../models/QuizAttempt');
+const StudyNote = require('../models/StudyNote');
+const SupportTicket = require('../models/SupportTicket');
 const { verifyJwt, verifyInternalKey, verifyInternalOrAdmin, setMinTokenVersion } = require('../middleware/auth');
 
 const router = express.Router();
@@ -149,8 +155,16 @@ router.delete('/user/:usuarioId', verifyInternalKey, async (req, res) => {
   }
 
   try {
-    const result = await Notification.deleteMany({ usuarioId });
-    return res.json({ deleted: result.deletedCount });
+    const [notifRes] = await Promise.all([
+      Notification.deleteMany({ usuarioId }),
+      AiConversation.deleteMany({ usuarioId }),
+      ClipsProgress.deleteMany({ usuarioId }),
+      LearningEvent.deleteMany({ usuarioId }),
+      QuizAttempt.deleteMany({ usuarioId }),
+      StudyNote.deleteMany({ usuarioId }),
+      SupportTicket.deleteMany({ usuarioId }),
+    ]);
+    return res.json({ deleted: notifRes.deletedCount });
   } catch (err) {
     return res.status(500).json({ message: 'Error al limpiar notificaciones del usuario.', error: err.message });
   }

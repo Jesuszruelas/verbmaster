@@ -27,6 +27,11 @@ namespace VerbMaster.Context {
                 .HasIndex(u => u.Email)
                 .IsUnique();
 
+            modelBuilder.Entity<User>()
+                .HasIndex(u => u.GoogleSubjectId)
+                .IsUnique()
+                .HasFilter("\"GoogleSubjectId\" IS NOT NULL");
+
             modelBuilder.Entity<UserVerb>()
                 .HasKey(uv => new { uv.UserId, uv.VerbId });
 

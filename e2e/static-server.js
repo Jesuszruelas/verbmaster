@@ -39,13 +39,14 @@ const server = http.createServer((req, res) => {
     if (ext === '.html' || ext === '.js') {
       headers['Content-Security-Policy'] =
         "default-src 'self'; " +
-        "script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; " +
+        "script-src 'self' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://accounts.google.com; " +
         "script-src-attr 'none'; " +
-        "style-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
+        "style-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://accounts.google.com; " +
         "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; " +
         "img-src 'self' data: blob: https:; " +
         "media-src 'self' data: blob: https:; " +
-        "connect-src 'self' https://verbmaster-api-production.up.railway.app https://verbmaster-notifications-production.up.railway.app https://api.dictionaryapi.dev https://cdnjs.cloudflare.com https://cdn.jsdelivr.net http://127.0.0.1:* http://localhost:*; " +
+        "frame-src 'self' https://accounts.google.com; " +
+        "connect-src 'self' https://verbmaster-api-production.up.railway.app https://verbmaster-notifications-production.up.railway.app https://api.dictionaryapi.dev https://accounts.google.com https://oauth2.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net http://127.0.0.1:* http://localhost:*; " +
         "worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     }
     res.writeHead(200, headers);
