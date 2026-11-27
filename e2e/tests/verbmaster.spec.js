@@ -970,4 +970,41 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(remainingUser).toBeNull();
     expect(pageErrors).toEqual([]);
   });
+
+  test('Mobile navbar pill follows horizontal scrub drag smoothly and navigates on release', async ({ page }) => {
+    await stubBackendApis(page);
+    await page.goto('/index.html');
+
+    const isMobile = await page.evaluate(() => window.innerWidth <= 768);
+    if (!isMobile) return;
+
+    const bar = page.locator('#vmMobileTabBar');
+    await expect(bar).toBeVisible();
+    await expect(page.locator('#vmTabIndicator')).toHaveClass(/is-ready/);
+
+    const coords = await page.evaluate(() => {
+      const home = document.getElementById('vmTabHomeBtn')?.getBoundingClientRect();
+      const clips = document.getElementById('vmTabClipsBtn')?.getBoundingClientRect();
+      return {
+        startX: home ? home.left + home.width / 2 : 0,
+        startY: home ? home.top + home.height / 2 : 0,
+        endX: clips ? clips.left + clips.width / 2 : 0,
+        endY: clips ? clips.top + clips.height / 2 : 0,
+      };
+    });
+
+    await page.mouse.move(coords.startX, coords.startY);
+    await page.mouse.down();
+    await page.mouse.move((coords.startX + coords.endX) / 2, coords.startY, { steps: 5 });
+    await expect(page.locator('#vmTabIndicator')).toHaveClass(/is-dragging/);
+
+    await page.mouse.move(coords.endX, coords.endY, { steps: 5 });
+    await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
+
+    await Promise.all([
+      page.waitForURL('**/pages/clips.html'),
+      page.mouse.up(),
+    ]);
+    await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
+  });
 });
