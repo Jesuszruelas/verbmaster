@@ -133,7 +133,7 @@
           width,
           text: mode === 'register' ? 'signup_with' : 'continue_with',
           shape: 'rectangular',
-          logo_alignment: 'left'
+          logo_alignment: 'center'
         });
         gsiReady = true;
 
