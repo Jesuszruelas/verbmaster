@@ -8,7 +8,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Mi Perfil - VerbMaster</title>
-    <link rel="stylesheet" href="../src/dist/app.min.css?v=20261126ah">
+    <link rel="stylesheet" href="../src/dist/app.min.css?v=20261126ai">
     <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
@@ -16,11 +16,11 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
-    <script src="../src/dist/core.min.js?v=20261126ah" charset="utf-8"></script>
+    <script src="../src/dist/core.min.js?v=20261126ai" charset="utf-8"></script>
 </head>
 
 <body class="profile-page">
-    <script src="../src/dist/theme-init.min.js?v=20261126ah" charset="utf-8"></script>
+    <script src="../src/dist/theme-init.min.js?v=20261126ai" charset="utf-8"></script>
 
     <!-- Navigation (Blue iOS Style Header) -->
     <div class="nav-header-slim">
@@ -306,6 +306,18 @@
                             </button>
                         </div>
                     </form>
+                </div>
+
+                <div class="settings-group danger-zone-group">
+                    <h3 class="danger-zone-title">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Eliminar Perfil
+                    </h3>
+                    <p class="danger-zone-desc">
+                        Esta acción eliminará permanentemente tu cuenta, tu progreso de verbos aprendidos, tus rachas, tus notas e historial de exámenes. No se puede deshacer.
+                    </p>
+                    <button type="button" id="openDeleteAccountModalBtn" class="btn-danger-ios">
+                        <i class="fa-solid fa-trash-can"></i> Eliminar mi perfil
+                    </button>
                 </div>
             </section>
 
@@ -646,9 +658,45 @@
         </div>
     </div>
 
-    <script src="../src/dist/profile.min.js?v=20261126ah" charset="utf-8"></script>
+    <!-- Modal Confirmar Eliminación de Perfil -->
+    <div id="deleteAccountModal" class="vm-s-037 dict-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="deleteAccountModalTitle">
+        <div class="vm-s-064 dict-modal-content">
+            <div class="dict-modal-header">
+                <h2 id="deleteAccountModalTitle" class="vm-s-060 danger-zone-title">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Eliminar Perfil
+                </h2>
+                <button type="button" id="closeDeleteAccountModalBtn" class="dict-close-btn" aria-label="Cerrar">&times;</button>
+            </div>
+            <div class="danger-alert-banner" role="alert">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <div>
+                    <strong>¡Atención! Acción permanente e irreversible.</strong><br>
+                    Si continúas, se borrarán definitivamente tu cuenta, tus verbos aprendidos, tu racha diaria y todo tu historial. No podrás recuperar estos datos.
+                </div>
+            </div>
+            <form id="deleteAccountForm">
+                <div class="form-group" id="deleteAccountPasswordGroup">
+                    <label class="form-label" for="deleteAccountPassword">Ingresa tu contraseña actual para confirmar</label>
+                    <input type="password" id="deleteAccountPassword" class="form-input" placeholder="••••••••" autocomplete="current-password" required>
+                </div>
+                <div class="form-group auth-hidden" id="deleteAccountGoogleConfirmGroup">
+                    <label class="form-label" for="deleteAccountConfirmText">Tu cuenta usa Google Sign-In. Escribe <strong>ELIMINAR</strong> para confirmar</label>
+                    <input type="text" id="deleteAccountConfirmText" class="form-input" placeholder="ELIMINAR" autocomplete="off">
+                </div>
+                <div id="deleteAccountFeedback" class="auth-feedback auth-feedback-error auth-hidden"></div>
+                <div class="vm-s-061">
+                    <button type="button" id="cancelDeleteAccountBtn" class="btn-secondary-ios">Cancelar</button>
+                    <button type="submit" id="confirmDeleteAccountBtn" class="btn-danger-ios">
+                        <i class="fa-solid fa-trash-can"></i> Sí, eliminar perfil
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-    <script src="../src/dist/teacher-modules.min.js?v=20261126ah" charset="utf-8"></script>
-  <script src="../src/dist/cat-assistant.min.js?v=20261126ah" charset="utf-8"></script>
+    <script src="../src/dist/profile.min.js?v=20261126ai" charset="utf-8"></script>
+
+    <script src="../src/dist/teacher-modules.min.js?v=20261126ai" charset="utf-8"></script>
+  <script src="../src/dist/cat-assistant.min.js?v=20261126ai" charset="utf-8"></script>
 </body>
 </html>

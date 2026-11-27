@@ -505,6 +505,75 @@ namespace VerbMaster.Services
             return user == null ? null : GenerateToken(user);
         }
 
+        public async Task<(bool Success, int StatusCode, string? Error)> DeleteOwnAccountAsync(int userId, string? password, string? confirmationText = null)
+        {
+            var user = await _context.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return (false, 404, "Usuario no encontrado.");
+            }
+
+            if (string.Equals(user.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                int adminCount = await _context.Users.CountAsync(u => u.Role == "Admin");
+                if (adminCount <= 1)
+                {
+                    return (false, 400, "No puedes eliminar la última cuenta de administrador activa.");
+                }
+            }
+
+            bool hasLocalPassword = !string.IsNullOrEmpty(user.PasswordHash) && user.PasswordHash != GoogleNoPasswordSentinel;
+            if (hasLocalPassword)
+            {
+                if (string.IsNullOrEmpty(password))
+                {
+                    return (false, 400, "Debes ingresar tu contraseña actual para confirmar.");
+                }
+
+                bool validPassword;
+                try
+                {
+                    validPassword = BCrypt.Net.BCrypt.Verify(password, user.PasswordHash);
+                }
+                catch
+                {
+                    validPassword = false;
+                }
+
+                if (!validPassword)
+                {
+                    return (false, 401, "La contraseña ingresada es incorrecta.");
+                }
+            }
+            else if (!string.Equals((confirmationText ?? string.Empty).Trim(), "ELIMINAR", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, 400, "Escribe ELIMINAR para confirmar la eliminación de tu cuenta.");
+            }
+
+            int nextTokenVersion = user.TokenVersion + 1;
+            var deletedInfo = $"#{user.Id} {user.Name} ({user.Email})";
+
+            await _context.AuditLogs.AddAsync(new AuditLog
+            {
+                UserId = user.Id.ToString(),
+                Action = "DELETE",
+                TableName = "Users",
+                Timestamp = DateTime.UtcNow,
+                Details = $"Usuario eliminó su propio perfil: {deletedInfo}"
+            });
+
+            _context.Users.Remove(user);
+            await _context.SaveChangesAsync();
+
+            if (_notificationClient != null)
+            {
+                await _notificationClient.RevokeUserTokensAsync(userId, nextTokenVersion);
+                await _notificationClient.DeleteUserNotificationsAsync(userId);
+            }
+
+            return (true, 200, null);
+        }
+
         public async Task<UserResponseDTO?> UpdateStatsAsync(int userId, int verbsLearned, int examsTakenIncrement, int streak)
         {
             var user = await _context.Users.FindAsync(userId);

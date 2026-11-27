@@ -27,12 +27,26 @@
   }
 
   function initGoogleAuthWidget({ mode = 'login', getSchoolRole = null, redirectUrl = 'profile.html', showError = null, clearError = null }) {
+    const divider = document.getElementById('googleAuthDivider');
     const section = document.getElementById('googleAuthSection');
     const slot = document.getElementById('googleSignInButton');
     const fallbackBtn = document.getElementById('googleFallbackBtn');
     if (!section || !slot || !window.auth || typeof window.auth.getGoogleConfig !== 'function') return;
 
     let gsiReady = false;
+
+    const revealSection = (showFallback) => {
+      if (divider) {
+        divider.hidden = false;
+        divider.classList.remove('auth-hidden');
+      }
+      section.hidden = false;
+      section.classList.remove('auth-hidden');
+      if (fallbackBtn) {
+        fallbackBtn.hidden = !showFallback;
+        fallbackBtn.classList.toggle('auth-hidden', !showFallback);
+      }
+    };
 
     const handleCredential = async (response) => {
       if (!response || !response.credential) {
@@ -62,7 +76,7 @@
         return;
       }
       if (showError) {
-        showError('El acceso con Google requiere configurar GOOGLE_CLIENT_ID en el servidor.');
+        showError('El acceso con Google requiere conexión y configuración activa en el servidor.');
       }
     });
 
@@ -87,7 +101,10 @@
       .then(async (cfg) => {
         if (!cfg || !cfg.enabled || !cfg.clientId) return;
         await loadGsiScript();
-        if (!window.google?.accounts?.id) return;
+        if (!window.google?.accounts?.id) {
+          revealSection(true);
+          return;
+        }
 
         window.google.accounts.id.initialize({
           client_id: cfg.clientId,
@@ -96,6 +113,7 @@
           cancel_on_tap_outside: true
         });
 
+        revealSection(false);
         const isDark = document.body.classList.contains('dark-mode');
         const width = Math.min(360, Math.max(220, Math.floor(section.clientWidth || 320)));
         slot.innerHTML = '';
@@ -109,9 +127,10 @@
           logo_alignment: 'left'
         });
         gsiReady = true;
-        fallbackBtn?.classList.add('auth-hidden');
       })
-      .catch(() => { });
+      .catch(() => {
+        revealSection(true);
+      });
   }
 
   function initLoginPage() {
@@ -179,6 +198,12 @@
     document.getElementById('backToLoginFromResetBtn')?.addEventListener('click', () => switchPanel('login'));
 
     const params = new URLSearchParams(window.location.search);
+    if (params.get('deleted') === '1') {
+      setFeedback('login-success-banner', 'Tu perfil y todos tus datos han sido eliminados correctamente.', true);
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+    }
     const resetEmailParam = params.get('resetEmail');
     const resetTokenParam = params.get('resetToken');
     if (resetEmailParam || resetTokenParam) {

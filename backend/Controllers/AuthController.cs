@@ -140,6 +140,32 @@ namespace VerbMaster.Controllers
             return Ok(new { message = "Sesión cerrada correctamente." });
         }
 
+        [HttpPost("delete-account")]
+        [HttpDelete("delete-account")]
+        [Authorize]
+        public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountDTO? dto)
+        {
+            var userIdClaim = User.FindFirst("id")?.Value;
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            {
+                return Unauthorized();
+            }
+
+            var (success, statusCode, error) = await _userService.DeleteOwnAccountAsync(
+                userId,
+                dto?.Password,
+                dto?.ConfirmationText
+            );
+
+            if (!success)
+            {
+                return StatusCode(statusCode, new { message = error ?? "No se pudo eliminar el perfil." });
+            }
+
+            Response.Cookies.Delete("vm_jwt", BuildAuthCookieOptions(DateTimeOffset.UtcNow.AddDays(-1)));
+            return Ok(new { message = "Tu perfil y todos tus datos han sido eliminados permanentemente." });
+        }
+
         [HttpGet("me")]
         [Authorize]
         public async Task<IActionResult> Me()

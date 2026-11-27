@@ -629,5 +629,76 @@ namespace VerbMaster.Tests
             var setCookie = controller.Response.Headers.SetCookie.ToString();
             Assert.Contains("vm_jwt=jwt-google-77", setCookie);
         }
+
+        [Fact]
+        public async Task UserService_DeleteOwnAccount_ShouldVerifyPasswordProtectLastAdminAndDeleteUser()
+        {
+            using var context = CreateContext();
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "TestSuperSecretKeyForVerbMasterUnitTests123456"
+            }).Build();
+
+            var adminUser = new User
+            {
+                Id = 90,
+                Name = "Solo Admin",
+                Email = "soloadmin@verbmaster.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("AdminPass123"),
+                Role = "Admin"
+            };
+            var studentUser = new User
+            {
+                Id = 91,
+                Name = "Alumno Borrar",
+                Email = "borrar@verbmaster.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("StudentPass123"),
+                Role = "User"
+            };
+            var googleUser = new User
+            {
+                Id = 92,
+                Name = "Google Borrar",
+                Email = "gborrar@verbmaster.com",
+                PasswordHash = UserService.GoogleNoPasswordSentinel,
+                AuthProvider = "Google",
+                GoogleSubjectId = "sub-del-92",
+                Role = "User"
+            };
+            context.Users.AddRange(adminUser, studentUser, googleUser);
+            await context.SaveChangesAsync();
+
+            var mockNotif = new Mock<VerbMaster.Services.Interfaces.INotificationClient>();
+            var service = new UserService(context, config, mockNotif.Object);
+
+            // Last admin cannot self-delete
+            var (adminOk, adminCode, _) = await service.DeleteOwnAccountAsync(90, "AdminPass123");
+            Assert.False(adminOk);
+            Assert.Equal(400, adminCode);
+
+            // Wrong password rejected with 401
+            var (wrongOk, wrongCode, _) = await service.DeleteOwnAccountAsync(91, "WrongPass123");
+            Assert.False(wrongOk);
+            Assert.Equal(401, wrongCode);
+            Assert.NotNull(await context.Users.FindAsync(91));
+
+            // Valid password deletes user, logs AuditLog, revokes & cleans MongoDB
+            var (delOk, delCode, _) = await service.DeleteOwnAccountAsync(91, "StudentPass123");
+            Assert.True(delOk);
+            Assert.Equal(200, delCode);
+            Assert.Null(await context.Users.FindAsync(91));
+            Assert.True(await context.AuditLogs.AnyAsync(a => a.Action == "DELETE" && a.TableName == "Users"));
+            mockNotif.Verify(n => n.DeleteUserNotificationsAsync(91), Times.Once);
+
+            // Google-only user requires ELIMINAR confirmation text
+            var (gBadOk, gBadCode, _) = await service.DeleteOwnAccountAsync(92, null, "NOPE");
+            Assert.False(gBadOk);
+            Assert.Equal(400, gBadCode);
+
+            var (gOk, gCode, _) = await service.DeleteOwnAccountAsync(92, null, "ELIMINAR");
+            Assert.True(gOk);
+            Assert.Equal(200, gCode);
+            Assert.Null(await context.Users.FindAsync(92));
+        }
     }
 }

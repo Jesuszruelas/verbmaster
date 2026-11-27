@@ -70,4 +70,10 @@ namespace VerbMaster.DTOs
         public string Token { get; set; } = null!;
         public string NewPassword { get; set; } = null!;
     }
+
+    public class DeleteAccountDTO
+    {
+        public string? Password { get; set; }
+        public string? ConfirmationText { get; set; }
+    }
 }

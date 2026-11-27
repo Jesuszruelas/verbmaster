@@ -177,7 +177,9 @@ test.describe('VerbMaster Frontend E2E', () => {
     const isMobile = await page.evaluate(() => window.innerWidth <= 768);
     if (isMobile) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.waitForTimeout(450);
+      await expect.poll(async () => {
+        return await page.locator('#vmMobileTabBar').evaluate((el) => window.innerHeight - el.getBoundingClientRect().bottom);
+      }, { timeout: 2000 }).toBeGreaterThanOrEqual(8);
       const navStyle = await page.locator('#vmMobileTabBar').evaluate((el) => {
         const st = getComputedStyle(el);
         const r = el.getBoundingClientRect();
@@ -871,6 +873,8 @@ test.describe('VerbMaster Frontend E2E', () => {
     });
 
     await page.goto('/pages/login.html');
+    // Fallback Google button must stay hidden while GSI loads (no giant G flash)
+    await expect(page.locator('#googleFallbackBtn')).toBeHidden();
     await expect(page.locator('#mockGsiBtn')).toBeVisible();
     await expect(page.locator('#googleFallbackBtn')).toHaveClass(/auth-hidden/);
 
@@ -889,6 +893,81 @@ test.describe('VerbMaster Frontend E2E', () => {
 
     const violations = await page.evaluate(() => window.__cspViolations || []);
     expect(violations).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Profile settings allows deleting account after alert confirmation and password verification', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => {
+      if (!/Transition was skipped/i.test(err.message || '')) {
+        pageErrors.push(err.message);
+      }
+    });
+
+    let deletePayload = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/Auth/delete-account') && req.method() === 'POST') {
+        deletePayload = JSON.parse(req.postData() || '{}');
+        if (deletePayload.password !== 'ValidPass123') {
+          return route.fulfill({
+            status: 401,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'La contraseña ingresada es incorrecta.' }),
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Tu perfil y todos tus datos han sido eliminados permanentemente.' }),
+        });
+      }
+      if (url.includes('/api/Auth/google-config')) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"clientId":null}' });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    const loggedUser = encodeUser({
+      Id: 55,
+      Name: 'Usuario Eliminar',
+      Email: 'eliminar@test.com',
+      Role: 'User',
+      Token: 'jwt-delete-55',
+      AuthProvider: 'Local',
+      HasPassword: true,
+    });
+    await page.addInitScript((encoded) => {
+      if (!sessionStorage.getItem('vm_e2e_seeded')) {
+        sessionStorage.setItem('vm_e2e_seeded', '1');
+        localStorage.setItem('verbmaster_user', encoded);
+      }
+    }, loggedUser);
+
+    await page.goto('/pages/profile.html?tab=settings');
+    await page.locator('#openDeleteAccountModalBtn').click();
+    await expect(page.locator('#deleteAccountModal')).toBeVisible();
+    await expect(page.locator('#deleteAccountModal .danger-alert-banner')).toContainText('Acción permanente e irreversible');
+
+    // Wrong password displays error and stays on profile
+    await page.fill('#deleteAccountPassword', 'WrongPass');
+    await page.click('#confirmDeleteAccountBtn');
+    await expect(page.locator('#deleteAccountFeedback')).toBeVisible();
+    await expect(page.locator('#deleteAccountFeedback')).toContainText('incorrecta');
+
+    // Valid password deletes profile, clears localStorage, and redirects to login?deleted=1
+    await page.fill('#deleteAccountPassword', 'ValidPass123');
+    await Promise.all([
+      page.waitForURL('**/pages/login.html*'),
+      page.click('#confirmDeleteAccountBtn'),
+    ]);
+
+    expect(deletePayload).toEqual({ password: 'ValidPass123', confirmationText: '' });
+    await expect(page.locator('#login-success-banner')).toBeVisible();
+    await expect(page.locator('#login-success-banner')).toContainText('eliminados');
+    const remainingUser = await page.evaluate(() => localStorage.getItem('verbmaster_user'));
+    expect(remainingUser).toBeNull();
     expect(pageErrors).toEqual([]);
   });
 });
