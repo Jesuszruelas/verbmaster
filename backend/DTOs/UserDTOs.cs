@@ -32,6 +32,14 @@ namespace VerbMaster.DTOs
         public string? TeacherConfigData { get; set; }
         public DateTime? LastActivity { get; set; }
         public DateTime? LastLoginStreakUtc { get; set; }
+        public string AuthProvider { get; set; } = "Local";
+        public bool HasPassword { get; set; } = true;
+    }
+
+    public class GoogleLoginDTO
+    {
+        public string Credential { get; set; } = null!;
+        public string? SchoolRole { get; set; }
     }
 
     public class UpdateProfileDTO
@@ -62,5 +70,11 @@ namespace VerbMaster.DTOs
         public string Email { get; set; } = null!;
         public string Token { get; set; } = null!;
         public string NewPassword { get; set; } = null!;
+    }
+
+    public class DeleteAccountDTO
+    {
+        public string? Password { get; set; }
+        public string? ConfirmationText { get; set; }
     }
 }

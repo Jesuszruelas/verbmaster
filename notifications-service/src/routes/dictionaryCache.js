@@ -5,6 +5,34 @@ const { verifyJwt } = require('../middleware/auth');
 
 const router = express.Router();
 
+const dictRateStore = new Map();
+let dictLastPrune = Date.now();
+function dictionaryRateLimiter(req, res, next) {
+  const windowMs = 60 * 1000;
+  const maxReqs = 40;
+  const now = Date.now();
+  if (now - dictLastPrune >= windowMs || dictRateStore.size >= 500) {
+    dictLastPrune = now;
+    for (const [k, v] of dictRateStore.entries()) {
+      if (now - v.start > windowMs) dictRateStore.delete(k);
+    }
+  }
+  const ip = String(req.headers['x-forwarded-for'] || req.ip || 'local').split(',')[0].trim();
+  const entry = dictRateStore.get(ip);
+  if (!entry || now - entry.start > windowMs) {
+    dictRateStore.set(ip, { start: now, count: 1 });
+    return next();
+  }
+  if (entry.count >= maxReqs) {
+    return res.status(429).json({
+      message: 'Demasiadas consultas seguidas al diccionario. Espera un momento e intenta de nuevo.',
+      code: 'RATE_LIMITED',
+    });
+  }
+  entry.count += 1;
+  return next();
+}
+
 function isMongoReady() {
   return mongoose.connection.readyState === 1;
 }
@@ -39,10 +67,10 @@ router.get('/stats/top', verifyJwt, async (req, res) => {
 });
 
 // GET /api/dictionary/:word
-router.get('/:word', async (req, res) => {
+router.get('/:word', dictionaryRateLimiter, async (req, res) => {
   const cleanWord = String(req.params.word || '').trim().toLowerCase();
-  if (!cleanWord || cleanWord.length > 60) {
-    return res.status(400).json({ message: 'La palabra no es válida.' });
+  if (!cleanWord || cleanWord.length > 60 || !/^[a-z\s'-]+$/i.test(cleanWord)) {
+    return res.status(400).json({ message: 'Ingresa una palabra válida en inglés.' });
   }
 
   try {

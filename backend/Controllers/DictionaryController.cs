@@ -1,36 +1,42 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 
 namespace VerbMaster.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [EnableRateLimiting("DictionaryLimiter")]
     public class DictionaryController : ControllerBase
     {
-        private readonly HttpClient _httpClient;
+        private readonly IHttpClientFactory _httpClientFactory;
+        private static readonly Regex SafeWordRegex = new(@"^[a-zA-Z\s'-]{1,60}$", RegexOptions.Compiled);
 
-        public DictionaryController()
+        public DictionaryController(IHttpClientFactory httpClientFactory)
         {
-            _httpClient = new HttpClient();
+            _httpClientFactory = httpClientFactory;
         }
 
         [HttpGet("{word}")]
         public async Task<IActionResult> GetWordDetails(string word)
         {
-            if (string.IsNullOrWhiteSpace(word))
+            var cleanWord = (word ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(cleanWord) || !SafeWordRegex.IsMatch(cleanWord))
             {
-                return BadRequest(new { message = "La palabra no puede estar vacía" });
+                return BadRequest(new { message = "Ingresa una palabra válida en inglés." });
             }
 
             try
             {
-                var response = await _httpClient.GetAsync($"https://api.dictionaryapi.dev/api/v2/entries/en/{word}");
+                var client = _httpClientFactory.CreateClient();
+                var response = await client.GetAsync($"https://api.dictionaryapi.dev/api/v2/entries/en/{Uri.EscapeDataString(cleanWord)}");
 
                 if (!response.IsSuccessStatusCode)
                 {
                     if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
                     {
-                        return NotFound(new { message = $"No se encontraron resultados para la palabra '{word}'" });
+                        return NotFound(new { message = $"No se encontraron resultados para la palabra '{cleanWord}'" });
                     }
                     return StatusCode((int)response.StatusCode, new { message = "Error al consultar la API externa" });
                 }
@@ -75,14 +81,14 @@ namespace VerbMaster.Controllers
 
                 return Ok(new
                 {
-                    word = word,
+                    word = cleanWord,
                     phonetic = phoneticTranscription,
                     audioUrl = audioUrl
                 });
             }
-            catch (Exception ex)
+            catch
             {
-                return StatusCode(500, new { message = "Error interno del servidor", details = ex.Message });
+                return StatusCode(500, new { message = "Error interno del servidor al consultar el diccionario." });
             }
         }
     }

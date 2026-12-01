@@ -1,20 +1,22 @@
-<!DOCTYPE html>
-<html>
+﻿<!DOCTYPE html>
+<html lang="es">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#0d3a67">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="description" content="Inicia sesión en VerbMaster para guardar tu progreso, rachas y resultados de práctica.">
     <title>Iniciar Sesión - VerbMaster</title>
     <link rel="stylesheet" href="../src/dist/app.min.css?v=20261201a">
+    <link rel="stylesheet" href="../src/dist/google-button-font.css?v=20261201a">
     <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
   <link rel="icon" type="image/svg+xml" href="../assets/cat-mascot.svg">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
 </head>
 
-<body>
+<body class="auth-page-body">
     <script src="../src/dist/theme-init.min.js?v=20261201a" charset="utf-8"></script>
     <div
         class="vm-s-097">
@@ -47,6 +49,22 @@
                         <div id="login-success-banner" class="auth-feedback auth-feedback-success auth-hidden"></div>
 
                         <button type="submit" class="btn-auth">Iniciar Sesión</button>
+
+                        <div id="googleAuthDivider" class="auth-divider"><span>o</span></div>
+                        <div id="googleAuthSection" class="google-auth-section">
+                            <div id="googleSignInButton" class="google-signin-slot"></div>
+                            <button type="button" id="googleFallbackBtn" class="btn-google-fallback">
+                                <span class="google-icon-wrap" aria-hidden="true">
+                                    <svg class="google-icon-svg" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
+                                        <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                                        <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                                        <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                                        <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                                    </svg>
+                                </span>
+                                <span>Continuar con Google</span>
+                            </button>
+                        </div>
 
                         <div class="auth-footer">
                             ¿No tienes cuenta? <a href="register.html" class="auth-link">Regístrate aquí</a>
@@ -116,10 +134,10 @@
                     </form>
                 </div>
             </div>
-            <script src="../src/dist/core.min.js?v=20261201a" charset="utf-8"></script>
-            <script src="../src/dist/pages-common.min.js?v=20261201a" charset="utf-8"></script>
-            <footer class="vm-s-100 footer-complex"
-               >
+        </div>
+        <script src="../src/dist/core.min.js?v=20261201a" charset="utf-8"></script>
+        <script src="../src/dist/pages-common.min.js?v=20261201a" charset="utf-8"></script>
+        <footer class="vm-s-100 footer-complex">
                 <div class="footer-content">
                     <div class="footer-columns">
                         <div class="footer-col">
@@ -131,10 +149,10 @@
                         </div>
                         <div class="footer-col">
                             <h4 data-i18n="footer-products">Productos</h4>
-                            <a href="cursos.html">VerbMaster</a>
-                            <a href="cursos.html">VerbMaster for Schools</a>
-                            <a href="cursos.html" data-i18n="quiz-mode-trans">Test de inglés</a>
-                            <a href="cursos.html">Podcast</a>
+                            <a href="../index.html" data-i18n="footer-catalog">Catálogo de verbos</a>
+                            <a href="cursos.html#schools" data-i18n="footer-schools">VerbMaster para Escuelas</a>
+                            <a href="quizz.html" data-i18n="quiz-mode-trans">Test de inglés</a>
+                            <span class="footer-coming-soon">Podcast <span class="footer-badge-soon">Próximamente</span></span>
                         </div>
                         <div class="footer-col">
                             <h4 data-i18n="footer-help">Ayuda y Soporte</h4>
@@ -146,10 +164,10 @@
                         <div class="footer-col social-col">
                             <h4 data-i18n="footer-follow">Síguenos</h4>
                             <div class="social-icons">
-                                <a href="#"><i class="fa-brands fa-instagram"></i></a>
-                                <a href="#"><i class="fa-brands fa-x-twitter"></i></a>
-                                <a href="#"><i class="fa-brands fa-facebook"></i></a>
-                                <a href="#"><i class="fa-brands fa-youtube"></i></a>
+                                <span class="social-pill-soon" title="Instagram (Próximamente)" aria-label="Instagram (Próximamente)"><i class="fa-brands fa-instagram" aria-hidden="true"></i></span>
+                                <span class="social-pill-soon" title="X / Twitter (Próximamente)" aria-label="X / Twitter (Próximamente)"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></span>
+                                <span class="social-pill-soon" title="Facebook (Próximamente)" aria-label="Facebook (Próximamente)"><i class="fa-brands fa-facebook" aria-hidden="true"></i></span>
+                                <span class="social-pill-soon" title="YouTube (Próximamente)" aria-label="YouTube (Próximamente)"><i class="fa-brands fa-youtube" aria-hidden="true"></i></span>
                             </div>
                         </div>
                     </div>

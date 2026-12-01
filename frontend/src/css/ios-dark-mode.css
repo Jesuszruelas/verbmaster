@@ -164,6 +164,10 @@ body.dark-mode .footer-complex {
     border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
 }
 
+body.dark-mode .footer-complex.vm-s-100 {
+    background: transparent !important;
+}
+
 /* Ensure footer text stays white in dark mode */
 body.dark-mode .footer-complex h4,
 body.dark-mode .footer-complex a,
@@ -477,4 +481,69 @@ body.dark-mode .verb-sentences-empty {
     background: #2C2C2E !important;
     border-color: rgba(255, 255, 255, 0.16) !important;
     color: #94a3b8 !important;
+}
+
+body.dark-mode .vm-error-state {
+    background: #1C1C1E !important;
+    border-color: #2C2C2E !important;
+}
+
+body.dark-mode .vm-error-title {
+    color: #FFFFFF !important;
+}
+
+body.dark-mode .vm-error-desc {
+    color: #AEAEB2 !important;
+}
+
+body.dark-mode .vm-fallback-btn {
+    background: #2C2C2E !important;
+    border-color: #38383A !important;
+    color: #F2F2F7 !important;
+}
+
+body.dark-mode .vm-fallback-btn:hover {
+    background: #3A3A3C !important;
+}
+
+body.dark-mode .vm-verbs-banner,
+body.dark-mode .vm-verbs-banner span {
+    background: rgba(245, 158, 11, 0.16) !important;
+    border-color: rgba(251, 191, 36, 0.35) !important;
+    color: #fde68a !important;
+}
+
+body.dark-mode .search-clear-btn {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #e2e8f0 !important;
+}
+
+body.dark-mode .filter-reset-btn {
+    background: rgba(239, 68, 68, 0.18) !important;
+    border-color: rgba(248, 113, 113, 0.35) !important;
+    color: #fca5a5 !important;
+}
+
+body.dark-mode .vm-empty-filter-state {
+    background: #1C1C1E !important;
+    border-color: #2C2C2E !important;
+}
+
+body.dark-mode .vm-empty-filter-state h3 {
+    color: #FFFFFF !important;
+}
+
+body.dark-mode .vm-empty-filter-state p {
+    color: #AEAEB2 !important;
+}
+
+body.dark-mode .audio-btn-slow {
+    background: rgba(10, 132, 255, 0.2) !important;
+    color: #60a5fa !important;
+}
+
+body.dark-mode .q-srs-badge {
+    background: rgba(245, 158, 11, 0.2) !important;
+    color: #fcd34d !important;
+    border-color: rgba(251, 191, 36, 0.35) !important;
 }

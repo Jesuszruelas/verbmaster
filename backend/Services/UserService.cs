@@ -67,44 +67,31 @@ namespace VerbMaster.Services
 
     public class UserService : IUserService
     {
+        public const string GoogleNoPasswordSentinel = "!GOOGLE_OAUTH_NO_PASSWORD!";
+
         private readonly WebAppContext _context;
         private readonly IConfiguration _config;
         private readonly INotificationClient? _notificationClient;
         private readonly IEmailSender? _emailSender;
+        private readonly IGoogleTokenVerifier? _googleVerifier;
 
         public UserService(
             WebAppContext context,
             IConfiguration config,
             INotificationClient? notificationClient = null,
-            IEmailSender? emailSender = null)
+            IEmailSender? emailSender = null,
+            IGoogleTokenVerifier? googleVerifier = null)
         {
             _context = context;
             _config = config;
             _notificationClient = notificationClient;
             _emailSender = emailSender;
+            _googleVerifier = googleVerifier;
         }
 
-        public async Task<UserResponseDTO?> LoginAsync(LoginDTO loginDto)
+        private async Task RefreshLoginStreakAndActivityAsync(User user)
         {
-            var normalizedEmail = (loginDto.Email ?? string.Empty).Trim().ToLowerInvariant();
-            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
-            if (user == null) return null;
-
-            bool isValid = false;
-            try
-            {
-                isValid = BCrypt.Net.BCrypt.Verify(loginDto.Password, user.PasswordHash);
-            }
-            catch
-            {
-                return null;
-            }
-
-            if (!isValid) return null;
-
             await ApplyLoginStreakAsync(user);
-
-            return MapToResponse(user, GenerateToken(user));
         }
 
         private async Task ApplyLoginStreakAsync(User user)
@@ -138,6 +125,145 @@ namespace VerbMaster.Services
                     );
                 }
             }
+        }
+
+        private static bool IsSafeHttpsUrl(string? url)
+        {
+            if (string.IsNullOrWhiteSpace(url)) return false;
+            return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri) &&
+                   string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        }
+
+        public async Task<UserResponseDTO?> LoginAsync(LoginDTO loginDto)
+        {
+            var normalizedEmail = (loginDto.Email ?? string.Empty).Trim().ToLowerInvariant();
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail);
+            if (user == null ||
+                string.IsNullOrEmpty(user.PasswordHash) ||
+                user.PasswordHash == GoogleNoPasswordSentinel)
+            {
+                return null;
+            }
+
+            bool isValid = false;
+            try
+            {
+                isValid = BCrypt.Net.BCrypt.Verify(loginDto.Password, user.PasswordHash);
+            }
+            catch
+            {
+                return null;
+            }
+
+            if (!isValid) return null;
+
+            await RefreshLoginStreakAndActivityAsync(user);
+            return MapToResponse(user, GenerateToken(user));
+        }
+
+        public async Task<(UserResponseDTO? Response, int StatusCode, string? Error)> GoogleLoginAsync(string credential, string? schoolRole = null)
+        {
+            if (_googleVerifier == null || !_googleVerifier.IsConfigured)
+            {
+                return (null, 503, "El inicio de sesión con Google no está configurado en el servidor.");
+            }
+
+            if (string.IsNullOrWhiteSpace(credential))
+            {
+                return (null, 400, "No se recibió la credencial de Google.");
+            }
+
+            var googleUser = await _googleVerifier.VerifyAsync(credential);
+            if (googleUser == null)
+            {
+                return (null, 401, "No se pudo verificar la credencial de Google o expiró.");
+            }
+
+            if (!googleUser.EmailVerified)
+            {
+                return (null, 401, "Tu cuenta de Google debe tener el correo electrónico verificado.");
+            }
+
+            var normalizedEmail = googleUser.Email.Trim().ToLowerInvariant();
+            var user = await _context.Users.FirstOrDefaultAsync(u =>
+                u.GoogleSubjectId == googleUser.Subject ||
+                u.Email.ToLower() == normalizedEmail);
+
+            if (user != null)
+            {
+                if (!string.IsNullOrEmpty(user.GoogleSubjectId) &&
+                    !string.Equals(user.GoogleSubjectId, googleUser.Subject, StringComparison.Ordinal))
+                {
+                    return (null, 401, "Este correo ya está vinculado a otra cuenta de Google.");
+                }
+
+                if (string.IsNullOrEmpty(user.GoogleSubjectId))
+                {
+                    user.GoogleSubjectId = googleUser.Subject;
+                    user.EmailVerified = true;
+                    user.AuthProvider = user.PasswordHash == GoogleNoPasswordSentinel
+                        ? "Google"
+                        : "Local+Google";
+
+                    await _context.AuditLogs.AddAsync(new AuditLog
+                    {
+                        UserId = user.Id.ToString(),
+                        Action = "UPDATE",
+                        TableName = "Users",
+                        Timestamp = DateTime.UtcNow,
+                        Details = $"Cuenta vinculada con Google OAuth: {user.Email}"
+                    });
+                }
+
+                if (string.IsNullOrWhiteSpace(user.ProfilePicture) && IsSafeHttpsUrl(googleUser.Picture))
+                {
+                    user.ProfilePicture = googleUser.Picture!.Trim();
+                }
+
+                await RefreshLoginStreakAndActivityAsync(user);
+                return (MapToResponse(user, GenerateToken(user)), 200, null);
+            }
+
+            var allowedSchoolRole = string.Equals(schoolRole, "Teacher", StringComparison.OrdinalIgnoreCase)
+                ? "Teacher"
+                : "Student";
+
+            var rawName = !string.IsNullOrWhiteSpace(googleUser.Name)
+                ? googleUser.Name.Trim()
+                : normalizedEmail.Split('@')[0];
+            var safeName = rawName.Length > 120 ? rawName[..120] : rawName;
+
+            var newUser = new User
+            {
+                Name = safeName,
+                Email = normalizedEmail,
+                PasswordHash = GoogleNoPasswordSentinel,
+                Role = "User",
+                SchoolRole = allowedSchoolRole,
+                AuthProvider = "Google",
+                GoogleSubjectId = googleUser.Subject,
+                EmailVerified = true,
+                ProfilePicture = IsSafeHttpsUrl(googleUser.Picture) ? googleUser.Picture!.Trim() : null,
+                Streak = 1,
+                LastLoginStreakUtc = DateTime.UtcNow,
+                LastActivity = DateTime.UtcNow
+            };
+
+            await _context.Users.AddAsync(newUser);
+            await _context.SaveChangesAsync();
+
+            if (_notificationClient != null)
+            {
+                await _notificationClient.NotifyAsync(
+                    newUser.Id,
+                    "sistema",
+                    "Bienvenido a VerbMaster",
+                    "Tu cuenta con Google y tus notificaciones en MongoDB Atlas están sincronizadas.",
+                    new { schoolRole = newUser.SchoolRole, authProvider = "Google" }
+                );
+            }
+
+            return (MapToResponse(newUser, GenerateToken(newUser)), 200, null);
         }
 
         public static bool IsStrongPassword(string? password)
@@ -229,21 +355,37 @@ namespace VerbMaster.Services
             var user = await _context.Users.FindAsync(userId);
             if (user == null) return (false, "Usuario no encontrado.");
 
-            bool validCurrent;
-            try
+            bool hasLocalPassword = !string.IsNullOrEmpty(user.PasswordHash) && user.PasswordHash != GoogleNoPasswordSentinel;
+            if (hasLocalPassword)
             {
-                validCurrent = BCrypt.Net.BCrypt.Verify(currentPassword ?? string.Empty, user.PasswordHash);
-            }
-            catch
-            {
-                validCurrent = false;
+                if (string.IsNullOrEmpty(currentPassword))
+                    return (false, "Debes ingresar tu contraseña actual.");
+
+                bool validCurrent;
+                try
+                {
+                    validCurrent = BCrypt.Net.BCrypt.Verify(currentPassword, user.PasswordHash);
+                }
+                catch
+                {
+                    validCurrent = false;
+                }
+
+                if (!validCurrent) return (false, "La contraseña actual es incorrecta.");
             }
 
-            if (!validCurrent) return (false, "La contraseña actual es incorrecta.");
             if (!IsStrongPassword(newPassword))
                 return (false, "La nueva contraseña debe tener al menos 8 caracteres, 1 mayúscula y 1 número.");
 
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            if (!string.IsNullOrEmpty(user.GoogleSubjectId))
+            {
+                user.AuthProvider = "Local+Google";
+            }
+            else if (string.IsNullOrWhiteSpace(user.AuthProvider))
+            {
+                user.AuthProvider = "Local";
+            }
             user.TokenVersion += 1;
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
@@ -353,6 +495,10 @@ namespace VerbMaster.Services
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
             user.PasswordResetTokenHash = null;
             user.PasswordResetExpiresUtc = null;
+            if (!string.IsNullOrEmpty(user.GoogleSubjectId))
+            {
+                user.AuthProvider = "Local+Google";
+            }
             user.TokenVersion += 1;
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
@@ -373,6 +519,75 @@ namespace VerbMaster.Services
         {
             var user = await _context.Users.FindAsync(userId);
             return user == null ? null : GenerateToken(user);
+        }
+
+        public async Task<(bool Success, int StatusCode, string? Error)> DeleteOwnAccountAsync(int userId, string? password, string? confirmationText = null)
+        {
+            var user = await _context.Users.FindAsync(userId);
+            if (user == null)
+            {
+                return (false, 404, "Usuario no encontrado.");
+            }
+
+            if (string.Equals(user.Role, "Admin", StringComparison.OrdinalIgnoreCase))
+            {
+                int adminCount = await _context.Users.CountAsync(u => u.Role == "Admin");
+                if (adminCount <= 1)
+                {
+                    return (false, 400, "No puedes eliminar la última cuenta de administrador activa.");
+                }
+            }
+
+            bool hasLocalPassword = !string.IsNullOrEmpty(user.PasswordHash) && user.PasswordHash != GoogleNoPasswordSentinel;
+            if (hasLocalPassword)
+            {
+                if (string.IsNullOrEmpty(password))
+                {
+                    return (false, 400, "Debes ingresar tu contraseña actual para confirmar.");
+                }
+
+                bool validPassword;
+                try
+                {
+                    validPassword = BCrypt.Net.BCrypt.Verify(password, user.PasswordHash);
+                }
+                catch
+                {
+                    validPassword = false;
+                }
+
+                if (!validPassword)
+                {
+                    return (false, 401, "La contraseña ingresada es incorrecta.");
+                }
+            }
+            else if (!string.Equals((confirmationText ?? string.Empty).Trim(), "ELIMINAR", StringComparison.OrdinalIgnoreCase))
+            {
+                return (false, 400, "Escribe ELIMINAR para confirmar la eliminación de tu cuenta.");
+            }
+
+            int nextTokenVersion = user.TokenVersion + 1;
+            var deletedInfo = $"#{user.Id} {user.Name} ({user.Email})";
+
+            await _context.AuditLogs.AddAsync(new AuditLog
+            {
+                UserId = user.Id.ToString(),
+                Action = "DELETE",
+                TableName = "Users",
+                Timestamp = DateTime.UtcNow,
+                Details = $"Usuario eliminó su propio perfil: {deletedInfo}"
+            });
+
+            _context.Users.Remove(user);
+            await _context.SaveChangesAsync();
+
+            if (_notificationClient != null)
+            {
+                await _notificationClient.RevokeUserTokensAsync(userId, nextTokenVersion);
+                await _notificationClient.DeleteUserNotificationsAsync(userId);
+            }
+
+            return (true, 200, null);
         }
 
         public async Task<UserResponseDTO?> UpdateStatsAsync(int userId, int verbsLearned, int examsTakenIncrement, int streak)
@@ -430,6 +645,7 @@ namespace VerbMaster.Services
 
         private UserResponseDTO MapToResponse(User user, string token)
         {
+            bool hasPassword = !string.IsNullOrEmpty(user.PasswordHash) && user.PasswordHash != GoogleNoPasswordSentinel;
             return new UserResponseDTO
             {
                 Id = user.Id,
@@ -445,7 +661,9 @@ namespace VerbMaster.Services
                 DarkMode = user.DarkMode,
                 TeacherConfigData = user.TeacherConfigData,
                 LastActivity = user.LastActivity,
-                LastLoginStreakUtc = user.LastLoginStreakUtc
+                LastLoginStreakUtc = user.LastLoginStreakUtc,
+                AuthProvider = string.IsNullOrWhiteSpace(user.AuthProvider) ? "Local" : user.AuthProvider,
+                HasPassword = hasPassword
             };
         }
     }

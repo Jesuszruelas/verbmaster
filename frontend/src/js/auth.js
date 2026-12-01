@@ -90,6 +90,61 @@ const auth = {
         return demoLogin(email, password);
     },
 
+    async getGoogleConfig() {
+        if (window.VERBMASTER_GOOGLE_CLIENT_ID) {
+            return { enabled: true, clientId: String(window.VERBMASTER_GOOGLE_CLIENT_ID).trim() };
+        }
+        const metaClientId = typeof document !== 'undefined'
+            ? document.querySelector('meta[name="google-client-id"]')?.getAttribute('content')?.trim()
+            : '';
+        if (metaClientId) {
+            return { enabled: true, clientId: metaClientId };
+        }
+
+        const cfg = window.VERBMASTER_API;
+        if (cfg && !cfg.shouldTryBackend) {
+            return { enabled: false, clientId: null };
+        }
+
+        try {
+            const response = await fetch(`${AUTH_API_URL}/google-config`, {
+                method: 'GET',
+                credentials: 'include'
+            });
+            if (!response.ok) return { enabled: false, clientId: null };
+            const data = await response.json().catch(() => null);
+            if (data && !Array.isArray(data) && data.enabled && data.clientId) {
+                return { enabled: true, clientId: String(data.clientId).trim() };
+            }
+        } catch { }
+        return { enabled: false, clientId: null };
+    },
+
+    async loginWithGoogle(credential, schoolRole = null) {
+        const cfg = window.VERBMASTER_API;
+        if (cfg && !cfg.shouldTryBackend) {
+            throw new Error('El inicio de sesión con Google requiere conexión con la API en línea.');
+        }
+
+        const bodyData = { credential };
+        if (schoolRole) bodyData.schoolRole = schoolRole;
+
+        const response = await fetch(`${AUTH_API_URL}/google`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(bodyData)
+        });
+
+        if (!response.ok) {
+            const msg = await this.parseErrorResponse(response, 'No se pudo iniciar sesión con Google.');
+            throw new Error(msg);
+        }
+
+        const user = await response.json();
+        return persistUserSession(user);
+    },
+
     async register(name, email, password, schoolRole = null) {
         const cfg = window.VERBMASTER_API;
         if (!cfg || cfg.shouldTryBackend) {

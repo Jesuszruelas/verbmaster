@@ -12,7 +12,7 @@ using VerbMaster.Context;
 namespace VerbMaster.Migrations
 {
     [DbContext(typeof(WebAppContext))]
-    [Migration("20261201124130_AddLastLoginStreakUtc")]
+    [Migration("20261201124944_AddLastLoginStreakUtc")]
     partial class AddLastLoginStreakUtc
     {
         /// <inheritdoc />
@@ -99,6 +99,10 @@ namespace VerbMaster.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AuthProvider")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<bool>("DarkMode")
                         .HasColumnType("boolean");
 
@@ -106,8 +110,14 @@ namespace VerbMaster.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("EmailVerified")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("ExamsTaken")
                         .HasColumnType("integer");
+
+                    b.Property<string>("GoogleSubjectId")
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("LastActivity")
                         .HasColumnType("timestamp with time zone");
@@ -155,6 +165,10 @@ namespace VerbMaster.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("GoogleSubjectId")
+                        .IsUnique()
+                        .HasFilter("\"GoogleSubjectId\" IS NOT NULL");
 
                     b.ToTable("Users");
                 });

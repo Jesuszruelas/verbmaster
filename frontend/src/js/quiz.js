@@ -337,7 +337,6 @@ function checkAndRestoreQuizState(mode) {
 
 window.syncQuizTense = function (tense) {
     selectedTense = tense;
-    console.log("Quiz tense synced to:", tense);
 };
 
 function showMainMenu() {
@@ -454,12 +453,10 @@ async function loadQuizVerbs() {
         }));
 
         try { localStorage.setItem('verbmaster_verbs_cache_v1', JSON.stringify(allVerbs)); } catch { }
-        console.log("Verbos cargados desde API:", allVerbs.length);
     } catch (error) {
         if (allVerbs.length > 0) return;
         console.warn("API no disponible, usando verbos locales:", error.message);
         allVerbs = FALLBACK_VERBS;
-        console.log("Verbos cargados (fallback):", allVerbs.length);
     }
     })();
     return __quizVerbsPromise;
@@ -480,7 +477,6 @@ async function loadAllSentences() {
             if (response.ok) {
                 sentencePool = await response.json();
                 try { localStorage.setItem('verbmaster_sentences_cache_v1', JSON.stringify(sentencePool)); } catch { }
-                console.log("Oraciones cargadas:", sentencePool.length);
                 return;
             }
         }
@@ -563,20 +559,35 @@ function proceedStart(level) {
         else quizLength = 20; // Default for 'todos'
     }
 
-    // Apply Primitive Spaced Repetition Logic if verbs exist
+    // Apply Spaced Repetition Logic (local + cloud-synced failed verbs)
     let availableVerbs = [...filtered];
 
-    // Attempt to load past failures for this user
     try {
         const user = getAuthUser();
-        const failedKey = `failedVerbs_${user ? (user.Id || user.id) : 'guest'}`;
+        const uid = user ? (user.Id || user.id) : 'guest';
+        const failedKey = `failedVerbs_${uid}`;
         const fails = JSON.parse(localStorage.getItem(failedKey)) || {};
+        const weakCached = JSON.parse(localStorage.getItem(`verbmaster_weak_verbs_${uid}`) || '[]');
+        const cloudWeights = {};
+        if (Array.isArray(weakCached)) {
+            weakCached.forEach((w) => {
+                const name = String((w && w.verbName) || w || '').toLowerCase().trim();
+                const count = Number((w && (w.failCount || w.errors || w.count)) || 1);
+                if (name) cloudWeights[name] = Math.max(cloudWeights[name] || 0, count);
+            });
+        }
 
-        // Sort verbs: more failures come first, then randomized
+        const getVerbWeight = (v) => {
+            const localW = Number(fails[v.id] || 0);
+            const cloudW = Number(cloudWeights[String(v.nameVerb || v.verb || '').toLowerCase()] || 0);
+            return Math.max(localW, cloudW);
+        };
+
+        // Sort verbs: failed verbs appear more frequently first, then randomized
         availableVerbs.sort((a, b) => {
-            const aFail = fails[a.id] || 0;
-            const bFail = fails[b.id] || 0;
-            if (aFail !== bFail) return bFail - aFail; // Descending
+            const aFail = getVerbWeight(a);
+            const bFail = getVerbWeight(b);
+            if (aFail !== bFail) return bFail - aFail;
             return 0.5 - Math.random();
         });
     } catch (e) {
@@ -769,10 +780,22 @@ function showQuestion() {
         future: t('form-future') || 'Futuro'
     };
 
+    // Check if this verb is prioritized by Spaced Repetition
+    let isSrsPriority = false;
+    try {
+        const user = getAuthUser();
+        const uid = user ? (user.Id || user.id) : 'guest';
+        const fails = JSON.parse(localStorage.getItem(`failedVerbs_${uid}`)) || {};
+        isSrsPriority = Number(fails[verb.id] || 0) > 0;
+    } catch { }
+
     // Display Question - Compact Layout
     const questionHtml = `
         <div class="question-content">
-            <span class="q-label">${t('quiz-verb-title') || 'Verbo'}</span>
+            <div class="q-label-row">
+                <span class="q-label">${t('quiz-verb-title') || 'Verbo'}</span>
+                ${isSrsPriority ? `<span class="q-srs-badge" title="Este verbo aparece con más frecuencia porque lo fallaste antes"><i class="fa-solid fa-repeat" aria-hidden="true"></i> Repaso espaciado</span>` : ''}
+            </div>
             <div class="q-verb">${quizEsc(verb.nameVerb)} <span class="q-trans">(${quizEsc(verb.translation)})</span></div>
             <div class="q-prompt">
                 ${t('quiz-if-present') || 'Si el'} <strong>${quizEsc(labels[promptForm])}</strong> ${t('quiz-is') || 'es'} "${quizEsc(verb[promptForm])}",
@@ -1062,25 +1085,28 @@ function checkAnswer() {
         if (typeof soundEnabled !== 'undefined' && soundEnabled) playSound('correct');
         playQuizAudio(correctAnswer); // Speak the correct answer
 
-        if (currentMode === 'repasar' && currentQuestion.verb && currentQuestion.verb.id) {
+        if (currentQuestion.verb && currentQuestion.verb.id) {
             try {
                 const user = getAuthUser();
                 const uid = user ? (user.Id || user.id) : 'guest';
                 const failedKey = `failedVerbs_${uid}`;
                 const fails = JSON.parse(localStorage.getItem(failedKey)) || {};
                 if (fails[currentQuestion.verb.id]) {
-                    const next = Number(fails[currentQuestion.verb.id]) - 1;
+                    const step = currentMode === 'repasar' ? 1 : 0.5;
+                    const next = Math.round((Number(fails[currentQuestion.verb.id]) - step) * 10) / 10;
                     if (next <= 0) delete fails[currentQuestion.verb.id];
                     else fails[currentQuestion.verb.id] = next;
                     localStorage.setItem(failedKey, JSON.stringify(fails));
                 }
-                const weakKey = `verbmaster_weak_verbs_${uid}`;
-                const weakCached = JSON.parse(localStorage.getItem(weakKey) || '[]');
-                if (Array.isArray(weakCached) && weakCached.length > 0) {
-                    const nameLower = String(currentQuestion.verb.nameVerb || currentQuestion.verb.verb || '').toLowerCase();
-                    localStorage.setItem(weakKey, JSON.stringify(
-                        weakCached.filter((w) => String((w && w.verbName) || w || '').toLowerCase() !== nameLower)
-                    ));
+                if (currentMode === 'repasar') {
+                    const weakKey = `verbmaster_weak_verbs_${uid}`;
+                    const weakCached = JSON.parse(localStorage.getItem(weakKey) || '[]');
+                    if (Array.isArray(weakCached) && weakCached.length > 0) {
+                        const nameLower = String(currentQuestion.verb.nameVerb || currentQuestion.verb.verb || '').toLowerCase();
+                        localStorage.setItem(weakKey, JSON.stringify(
+                            weakCached.filter((w) => String((w && w.verbName) || w || '').toLowerCase() !== nameLower)
+                        ));
+                    }
                 }
                 updateWeakVerbsBadge();
             } catch { }
@@ -1577,7 +1603,7 @@ function showResults() {
     const reviewHtml = quizAttemptAnswers.length > 0 ? `
         <div class="vm-s-314">
             <div class="vm-s-315">
-                <strong class="vm-s-305"><i class="vm-s-004 fa-solid fa-list-check"></i> Detalle guardado en MongoDB (${quizAttemptAnswers.length})</strong>
+                <strong class="vm-s-305"><i class="vm-s-004 fa-solid fa-list-check"></i> Detalle de respuestas (${quizAttemptAnswers.length})</strong>
                 <a href="profile.html?tab=review" class="vm-s-316">Ver historial completo →</a>
             </div>
             <div class="vm-s-317">
@@ -1835,7 +1861,6 @@ async function saveQuizResult() {
             const sanitized = cfg && cfg.sanitizeUserSession ? cfg.sanitizeUserSession(merged) : merged;
             const obfuscatedUpdated = btoa(encodeURIComponent(JSON.stringify(sanitized)));
             localStorage.setItem('verbmaster_user', obfuscatedUpdated);
-            console.log('Stats and History synced with backend. Streak:', sanitized.Streak ?? currentStreak);
         }
     } catch (e) {
         console.error('Backend sync failed — local data preserved:', e);
@@ -2098,7 +2123,7 @@ window.submitQuizReport = async function (e) {
         if (statusEl) {
             statusEl.style.display = 'block';
             statusEl.style.color = '#16a34a';
-            statusEl.textContent = '✓ Reporte guardado en MongoDB Atlas. ¡Gracias por ayudarnos a mejorar!';
+            statusEl.textContent = '✓ Reporte enviado. ¡Gracias por ayudarnos a mejorar!';
         }
         setTimeout(() => closeQuizReportModal(), 1300);
     } catch (err) {
@@ -2132,7 +2157,7 @@ window.explainQuizResultError = async function (idx, btnEl) {
             userAnswer: ans.userAnswer,
             correctAnswer: ans.correctAnswer
         });
-        const badge = data.source === 'mongodb-cache' ? 'Caché MongoDB' : 'Gemini IA';
+        const badge = 'Gemini IA';
         box.innerHTML = `
             <div><strong>${quizEsc(badge)}:</strong> ${quizEsc(data.explanation || '')}</div>
             ${data.rule ? `<div class="vm-s-288"><b>Regla:</b> ${quizEsc(data.rule)}</div>` : ''}

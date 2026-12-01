@@ -585,5 +585,203 @@ namespace VerbMaster.Tests
             var okRes = await controller.GetInternalTokenVersion(12);
             Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(okRes);
         }
+
+        [Fact]
+        public async Task UserService_GoogleLogin_ShouldCreateUserLinkLocalAccountAndPreventSubjectMismatch()
+        {
+            using var context = CreateContext();
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "TestSuperSecretKeyForVerbMasterUnitTests123456"
+            }).Build();
+
+            // 1. Existing local user with same verified email gets safely linked
+            context.Users.Add(new User
+            {
+                Id = 50,
+                Name = "Local User",
+                Email = "linked@verbmaster.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("LocalPass123"),
+                Role = "User",
+                SchoolRole = "Student"
+            });
+            await context.SaveChangesAsync();
+
+            var mockVerifier = new Mock<VerbMaster.Services.Interfaces.IGoogleTokenVerifier>();
+            mockVerifier.SetupGet(v => v.IsConfigured).Returns(true);
+            mockVerifier.SetupGet(v => v.ClientId).Returns("test-client-id.apps.googleusercontent.com");
+
+            // New user registration via Google (Teacher role)
+            mockVerifier.Setup(v => v.VerifyAsync("tok-new"))
+                .ReturnsAsync(new VerbMaster.Services.Interfaces.GoogleUserPayload(
+                    "google-sub-1",
+                    "newgoogle@VerbMaster.com",
+                    true,
+                    "Profe Google",
+                    "https://lh3.googleusercontent.com/avatar.png"));
+
+            // Linking existing local user
+            mockVerifier.Setup(v => v.VerifyAsync("tok-link"))
+                .ReturnsAsync(new VerbMaster.Services.Interfaces.GoogleUserPayload(
+                    "google-sub-50",
+                    "linked@verbmaster.com",
+                    true,
+                    "Local User",
+                    "https://lh3.googleusercontent.com/u50.png"));
+
+            // Conflicting Google subject for already-linked email
+            mockVerifier.Setup(v => v.VerifyAsync("tok-conflict"))
+                .ReturnsAsync(new VerbMaster.Services.Interfaces.GoogleUserPayload(
+                    "google-sub-hijack",
+                    "linked@verbmaster.com",
+                    true,
+                    "Attacker",
+                    null));
+
+            var service = new UserService(context, config, null, null, mockVerifier.Object);
+
+            var (newRes, newStatus, newErr) = await service.GoogleLoginAsync("tok-new", "Teacher");
+            Assert.Equal(200, newStatus);
+            Assert.Null(newErr);
+            Assert.NotNull(newRes);
+            Assert.Equal("newgoogle@verbmaster.com", newRes!.Email);
+            Assert.Equal("Teacher", newRes.SchoolRole);
+            Assert.Equal("Google", newRes.AuthProvider);
+            Assert.False(newRes.HasPassword);
+            Assert.False(string.IsNullOrWhiteSpace(newRes.Token));
+
+            // Password login must fail for Google-only account without local password
+            var pwdAttempt = await service.LoginAsync(new VerbMaster.DTOs.LoginDTO
+            {
+                Email = "newgoogle@verbmaster.com",
+                Password = UserService.GoogleNoPasswordSentinel
+            });
+            Assert.Null(pwdAttempt);
+
+            // Google-only user can set an initial local password in Profile
+            var (setOk, setErr) = await service.ChangePasswordAsync(newRes.Id, string.Empty, "BackupPass123");
+            Assert.True(setOk, setErr);
+            var afterSet = await context.Users.FindAsync(newRes.Id);
+            Assert.Equal("Local+Google", afterSet!.AuthProvider);
+
+            // Link existing local user
+            var (linkRes, linkStatus, _) = await service.GoogleLoginAsync("tok-link");
+            Assert.Equal(200, linkStatus);
+            Assert.Equal(50, linkRes!.Id);
+            Assert.Equal("Local+Google", linkRes.AuthProvider);
+            Assert.True(linkRes.HasPassword);
+            Assert.True(await context.AuditLogs.AnyAsync(a => a.TableName == "Users" && a.Action == "UPDATE"));
+
+            // Mismatched subject must be rejected with 401
+            var (badRes, badStatus, _) = await service.GoogleLoginAsync("tok-conflict");
+            Assert.Null(badRes);
+            Assert.Equal(401, badStatus);
+        }
+
+        [Fact]
+        public async Task AuthController_GoogleConfigAndLogin_ShouldReturnConfigAndSetCookie()
+        {
+            var mockUsers = new Mock<VerbMaster.Services.Interfaces.IUserService>();
+            mockUsers.Setup(s => s.GoogleLoginAsync("valid-cred", null))
+                .ReturnsAsync((new VerbMaster.DTOs.UserResponseDTO
+                {
+                    Id = 77,
+                    Name = "Google Student",
+                    Email = "gstudent@test.com",
+                    Role = "User",
+                    Token = "jwt-google-77",
+                    AuthProvider = "Google",
+                    HasPassword = false
+                }, 200, (string?)null));
+
+            var mockVerifier = new Mock<VerbMaster.Services.Interfaces.IGoogleTokenVerifier>();
+            mockVerifier.SetupGet(v => v.IsConfigured).Returns(true);
+            mockVerifier.SetupGet(v => v.ClientId).Returns("demo-cid.apps.googleusercontent.com");
+
+            var controller = new VerbMaster.Controllers.AuthController(mockUsers.Object, null, null, mockVerifier.Object);
+            controller.ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext
+            {
+                HttpContext = new DefaultHttpContext()
+            };
+
+            var cfgRes = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(controller.GoogleConfig());
+            Assert.NotNull(cfgRes.Value);
+
+            var loginRes = await controller.GoogleLogin(new VerbMaster.DTOs.GoogleLoginDTO { Credential = "valid-cred" });
+            Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(loginRes);
+            var setCookie = controller.Response.Headers.SetCookie.ToString();
+            Assert.Contains("vm_jwt=jwt-google-77", setCookie);
+        }
+
+        [Fact]
+        public async Task UserService_DeleteOwnAccount_ShouldVerifyPasswordProtectLastAdminAndDeleteUser()
+        {
+            using var context = CreateContext();
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "TestSuperSecretKeyForVerbMasterUnitTests123456"
+            }).Build();
+
+            var adminUser = new User
+            {
+                Id = 90,
+                Name = "Solo Admin",
+                Email = "soloadmin@verbmaster.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("AdminPass123"),
+                Role = "Admin"
+            };
+            var studentUser = new User
+            {
+                Id = 91,
+                Name = "Alumno Borrar",
+                Email = "borrar@verbmaster.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("StudentPass123"),
+                Role = "User"
+            };
+            var googleUser = new User
+            {
+                Id = 92,
+                Name = "Google Borrar",
+                Email = "gborrar@verbmaster.com",
+                PasswordHash = UserService.GoogleNoPasswordSentinel,
+                AuthProvider = "Google",
+                GoogleSubjectId = "sub-del-92",
+                Role = "User"
+            };
+            context.Users.AddRange(adminUser, studentUser, googleUser);
+            await context.SaveChangesAsync();
+
+            var mockNotif = new Mock<VerbMaster.Services.Interfaces.INotificationClient>();
+            var service = new UserService(context, config, mockNotif.Object);
+
+            // Last admin cannot self-delete
+            var (adminOk, adminCode, _) = await service.DeleteOwnAccountAsync(90, "AdminPass123");
+            Assert.False(adminOk);
+            Assert.Equal(400, adminCode);
+
+            // Wrong password rejected with 401
+            var (wrongOk, wrongCode, _) = await service.DeleteOwnAccountAsync(91, "WrongPass123");
+            Assert.False(wrongOk);
+            Assert.Equal(401, wrongCode);
+            Assert.NotNull(await context.Users.FindAsync(91));
+
+            // Valid password deletes user, logs AuditLog, revokes & cleans MongoDB
+            var (delOk, delCode, _) = await service.DeleteOwnAccountAsync(91, "StudentPass123");
+            Assert.True(delOk);
+            Assert.Equal(200, delCode);
+            Assert.Null(await context.Users.FindAsync(91));
+            Assert.True(await context.AuditLogs.AnyAsync(a => a.Action == "DELETE" && a.TableName == "Users"));
+            mockNotif.Verify(n => n.DeleteUserNotificationsAsync(91), Times.Once);
+
+            // Google-only user requires ELIMINAR confirmation text
+            var (gBadOk, gBadCode, _) = await service.DeleteOwnAccountAsync(92, null, "NOPE");
+            Assert.False(gBadOk);
+            Assert.Equal(400, gBadCode);
+
+            var (gOk, gCode, _) = await service.DeleteOwnAccountAsync(92, null, "ELIMINAR");
+            Assert.True(gOk);
+            Assert.Equal(200, gCode);
+            Assert.Null(await context.Users.FindAsync(92));
+        }
     }
 }

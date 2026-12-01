@@ -341,7 +341,7 @@
             if (extRes.status === 404) {
                 throw new Error(`No se encontraron resultados para la palabra '${cleanWord}'.`);
             }
-            throw new Error('No se pudo consultar la API de Dictionary.');
+            throw new Error('No se pudo consultar el diccionario en este momento.');
         }
 
         const json = await extRes.json();
@@ -740,15 +740,50 @@
             if (typeof window.toggleHeaderNotifDropdown === 'function' && window.__verbMasterMaiNotifs) return;
 
             const user = getSessionUser();
+            const listEl = document.getElementById('headerNotifList');
+            const markBtn = document.getElementById('markAllHeaderNotifsBtn');
+            const footerEl = document.querySelector('#headerNotifDropdown .hnd-footer');
+            const loginPath = /\/pages\//.test(window.location.pathname) ? 'login.html' : 'pages/login.html';
+
             if (!user) {
                 wrap.style.display = 'none';
+                if (markBtn) {
+                    markBtn.hidden = true;
+                    markBtn.style.display = 'none';
+                    markBtn.textContent = '';
+                }
+                if (footerEl) {
+                    footerEl.hidden = true;
+                    footerEl.style.display = 'none';
+                    footerEl.innerHTML = '';
+                }
+                if (listEl) {
+                    listEl.innerHTML = `
+                        <div class="vm-s-212 hnd-guest-empty">
+                            <i class="vm-s-213 fa-regular fa-bell" aria-hidden="true"></i>
+                            <p>Inicia sesión para ver tus notificaciones.</p>
+                            <a href="${loginPath}" class="hnd-login-link">Iniciar sesión</a>
+                        </div>`;
+                }
                 return;
             }
 
             wrap.style.display = 'inline-flex';
+            const profileNotifHref = /\/pages\//.test(window.location.pathname) ? 'profile.html?tab=notifications' : 'pages/profile.html?tab=notifications';
+            if (markBtn) {
+                markBtn.hidden = false;
+                markBtn.style.display = '';
+                markBtn.textContent = 'Marcar leídas';
+            }
+            if (footerEl) {
+                footerEl.hidden = false;
+                footerEl.style.display = '';
+                footerEl.innerHTML = `<a href="${profileNotifHref}">Ver todas en Mi Perfil →</a>`;
+            }
             const uid = user.Id || user.id;
-            const tok = user.Token || user.token || '';
             let items = [];
+            let notifState = 'idle'; // 'idle' | 'loading' | 'error' | 'ready'
+            let notifErrorMsg = '';
 
             const normalize = (n) => ({
                 id: n._id ?? n.Id ?? n.id,
@@ -768,22 +803,51 @@
                 }
             };
 
+            const renderSkeletonRows = () => Array.from({ length: 3 }, () => `
+                <div class="hnd-item hnd-skeleton-item" aria-hidden="true">
+                    <div class="hnd-icon vm-skeleton"></div>
+                    <div class="hnd-body">
+                        <div class="vm-skeleton hnd-sk-title"></div>
+                        <div class="vm-skeleton hnd-sk-msg"></div>
+                    </div>
+                </div>`).join('');
+
             const renderList = () => {
-                const listEl = document.getElementById('headerNotifList');
                 if (!listEl) return;
                 if (!listEl.dataset.notifBound) {
                     listEl.dataset.notifBound = '1';
                     listEl.addEventListener('click', (e) => {
+                        const retryBtn = e.target.closest('.hnd-retry-btn');
+                        if (retryBtn) {
+                            e.stopPropagation();
+                            fetchNotifs();
+                            return;
+                        }
                         const item = e.target.closest('[data-notif-id]');
                         if (item && typeof window.markHeaderNotificationRead === 'function') {
                             window.markHeaderNotificationRead(item.getAttribute('data-notif-id'));
                         }
                     });
                 }
+                if (notifState === 'loading') {
+                    listEl.innerHTML = renderSkeletonRows();
+                    return;
+                }
+                if (notifState === 'error' && !items.length) {
+                    listEl.innerHTML = `
+                        <div class="vm-s-212 hnd-error-state">
+                            <i class="vm-s-213 fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                            <p>${escapeText(notifErrorMsg || 'No se pudieron cargar las notificaciones.')}</p>
+                            <button type="button" class="hnd-retry-btn">
+                                <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Reintentar
+                            </button>
+                        </div>`;
+                    return;
+                }
                 if (!items.length) {
                     listEl.innerHTML = `
                         <div class="vm-s-212">
-                            <i class="vm-s-213 fa-regular fa-bell-slash"></i>
+                            <i class="vm-s-213 fa-regular fa-bell-slash" aria-hidden="true"></i>
                             No tienes notificaciones todavía.
                         </div>`;
                     return;
@@ -820,6 +884,8 @@
 
             if (typeof window.setHeaderNotifications !== 'function') {
                 window.setHeaderNotifications = (nextItems) => {
+                    notifState = 'ready';
+                    notifErrorMsg = '';
                     items = Array.isArray(nextItems) ? nextItems.map(normalize) : [];
                     updateBadge();
                     renderList();
@@ -830,9 +896,11 @@
                 window.toggleHeaderNotifDropdown = (e) => {
                     if (e) e.stopPropagation();
                     const dd = document.getElementById('headerNotifDropdown');
+                    const btn = document.getElementById('notifBtn');
                     if (!dd) return;
                     const isOpen = dd.style.display === 'block';
                     dd.style.display = isOpen ? 'none' : 'block';
+                    if (btn) btn.setAttribute('aria-expanded', String(!isOpen));
                     if (!isOpen) renderList();
                 };
             }
@@ -892,20 +960,56 @@
                 }
             });
 
-            const cached = getStoredList(`verbmaster_demo_notifs_${uid}`, DEMO_NOTIFICATIONS);
-            window.setHeaderNotifications(cached);
-
-            if (uid && shouldTryNotifBackend && isRealSessionUser(user)) {
-                fetch(`${NOSQL_NOTIF_BASE}/user/${uid}`, {
-                    credentials: 'include',
-                    headers: buildAuthHeaders({}, user)
-                })
-                    .then((r) => (r.ok ? r.json() : (shouldTryBackend ? fetch(`${SQL_BASE}/Notifications/user/${uid}`, { credentials: 'include', headers: buildAuthHeaders({}, user) }).then((r2) => (r2.ok ? r2.json() : null)) : null)))
-                    .then((remote) => {
-                        if (Array.isArray(remote)) window.setHeaderNotifications(remote);
-                    })
-                    .catch(() => { });
+            async function fetchNotifs() {
+                if (uid && shouldTryNotifBackend && isRealSessionUser(user)) {
+                    notifState = 'loading';
+                    renderList();
+                    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+                    const timer = ctrl ? setTimeout(() => ctrl.abort(), 9000) : null;
+                    try {
+                        const r = await fetch(`${NOSQL_NOTIF_BASE}/user/${uid}`, {
+                            credentials: 'include',
+                            headers: buildAuthHeaders({}, user),
+                            signal: ctrl ? ctrl.signal : undefined
+                        });
+                        if (r.ok) {
+                            const remote = await r.json();
+                            if (Array.isArray(remote)) {
+                                window.setHeaderNotifications(remote);
+                                return;
+                            }
+                        }
+                        if (shouldTryBackend) {
+                            const r2 = await fetch(`${SQL_BASE}/Notifications/user/${uid}`, {
+                                credentials: 'include',
+                                headers: buildAuthHeaders({}, user),
+                                signal: ctrl ? ctrl.signal : undefined
+                            });
+                            if (r2.ok) {
+                                const remote2 = await r2.json();
+                                if (Array.isArray(remote2)) {
+                                    window.setHeaderNotifications(remote2);
+                                    return;
+                                }
+                            }
+                        }
+                        throw new Error('No se pudieron cargar las notificaciones.');
+                    } catch (err) {
+                        notifState = 'error';
+                        notifErrorMsg = err && err.name === 'AbortError'
+                            ? 'El servidor de notificaciones tardó en responder.'
+                            : 'No se pudieron cargar las notificaciones.';
+                        renderList();
+                    } finally {
+                        if (timer) clearTimeout(timer);
+                    }
+                } else {
+                    const cached = getStoredList(`verbmaster_demo_notifs_${uid}`, DEMO_NOTIFICATIONS);
+                    window.setHeaderNotifications(cached);
+                }
             }
+
+            fetchNotifs();
         }
 
         if (document.readyState === 'loading') {

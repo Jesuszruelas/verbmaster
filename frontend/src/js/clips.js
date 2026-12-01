@@ -1,6 +1,21 @@
 (function () {
   const PROGRESS_KEY = 'verbmaster_clips_done_v1';
 
+  function getClipsAuthUser() {
+    const cfg = window.VERBMASTER_API;
+    if (cfg && typeof cfg.getSessionUser === 'function') return cfg.getSessionUser();
+    const rawUser = localStorage.getItem('verbmaster_user');
+    if (!rawUser) return null;
+    try { return JSON.parse(decodeURIComponent(atob(rawUser))); }
+    catch { try { return JSON.parse(rawUser); } catch { return null; } }
+  }
+
+  const initialClipsUser = getClipsAuthUser();
+  if (!initialClipsUser) {
+    window.location.href = 'login.html';
+    return;
+  }
+
   const CLIPS = [
     {
       id: 'woody-freeze',
@@ -1717,15 +1732,6 @@
     const raw = JSON.parse(localStorage.getItem(PROGRESS_KEY) || '[]');
     if (Array.isArray(raw)) completedIds = new Set(raw);
   } catch { }
-
-  function getClipsAuthUser() {
-    const cfg = window.VERBMASTER_API;
-    if (cfg && typeof cfg.getSessionUser === 'function') return cfg.getSessionUser();
-    const rawUser = localStorage.getItem('verbmaster_user');
-    if (!rawUser) return null;
-    try { return JSON.parse(decodeURIComponent(atob(rawUser))); }
-    catch { try { return JSON.parse(rawUser); } catch { return null; } }
-  }
 
   function persistLocalCompleted() {
     try {

@@ -153,6 +153,13 @@
     document.getElementById('quizReportForm')?.addEventListener('submit', (e) => {
       if (typeof window.submitQuizReport === 'function') window.submitQuizReport(e);
     });
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const reportModal = document.getElementById('quizReportModal');
+      if (reportModal && reportModal.style.display === 'flex' && typeof window.closeQuizReportModal === 'function') {
+        window.closeQuizReportModal();
+      }
+    });
 
     const requestedMode = new URLSearchParams(window.location.search).get('mode');
     const verbsReady = typeof window.loadQuizVerbs === 'function' ? window.loadQuizVerbs() : Promise.resolve();

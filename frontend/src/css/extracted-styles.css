@@ -96,10 +96,12 @@
 .vm-s-094 { display: none; background: #f0fff4; border: 1px solid #c6f6d5; color: #38a169; padding: 16px; border-radius: 12px; margin-top: 20px; font-weight: 600; text-align: center; }
 .vm-s-095 { width: 70px; height: 70px; border-radius: 50%; object-fit: cover; }
 .vm-s-096 { color: #007AFF; text-decoration: none; font-weight: 600; }
-.vm-s-097 { background: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%); min-height: 100vh; display: flex; flex-direction: column; }
-.vm-s-098 { padding: 24px; flex: 1; }
-.vm-s-099 { display: inline-flex; align-items: center; gap: 8px; }
+.vm-s-097 { background: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%); min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+.vm-s-098 { padding: 24px; flex: 1; display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+.vm-s-098 > .auth-container { flex: 1; min-height: 0; padding: 16px 0 24px; }
+.vm-s-099 { display: inline-flex; align-items: center; gap: 8px; align-self: flex-start; }
 .vm-s-100 { margin-top: 0 !important; background: transparent !important; box-shadow: none !important; border-top: 1px solid rgba(255,255,255,0.1); }
+body.auth-page-body, body.dark-mode.auth-page-body { background: #0d3a67 !important; background-color: #0d3a67 !important; background-image: linear-gradient(135deg, #0d3a67 0%, #007AFF 100%) !important; }
 .vm-s-101 { cursor: pointer; position: relative; }
 .vm-s-102 { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: none; }
 .vm-s-103 { background: rgba(0, 122, 255, 0.1); }

@@ -96,6 +96,10 @@ namespace VerbMaster.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AuthProvider")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<bool>("DarkMode")
                         .HasColumnType("boolean");
 
@@ -103,8 +107,14 @@ namespace VerbMaster.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<bool>("EmailVerified")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("ExamsTaken")
                         .HasColumnType("integer");
+
+                    b.Property<string>("GoogleSubjectId")
+                        .HasColumnType("text");
 
                     b.Property<DateTime?>("LastActivity")
                         .HasColumnType("timestamp with time zone");
@@ -152,6 +162,10 @@ namespace VerbMaster.Migrations
 
                     b.HasIndex("Email")
                         .IsUnique();
+
+                    b.HasIndex("GoogleSubjectId")
+                        .IsUnique()
+                        .HasFilter("\"GoogleSubjectId\" IS NOT NULL");
 
                     b.ToTable("Users");
                 });

@@ -16,17 +16,23 @@ namespace VerbMaster.Controllers
         private readonly IUserService _userService;
         private readonly INotificationClient? _notificationClient;
         private readonly IConfiguration? _config;
+        private readonly IGoogleTokenVerifier? _googleVerifier;
         private static readonly EmailAddressAttribute EmailValidator = new();
         private static readonly Regex SafeRasterAvatarRegex = new(
             @"^data:image/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=\r\n]+$",
             RegexOptions.IgnoreCase | RegexOptions.Compiled
         );
 
-        public AuthController(IUserService userService, INotificationClient? notificationClient = null, IConfiguration? config = null)
+        public AuthController(
+            IUserService userService,
+            INotificationClient? notificationClient = null,
+            IConfiguration? config = null,
+            IGoogleTokenVerifier? googleVerifier = null)
         {
             _userService = userService;
             _notificationClient = notificationClient;
             _config = config;
+            _googleVerifier = googleVerifier;
         }
 
         private CookieOptions BuildAuthCookieOptions(DateTimeOffset? expires = null)
@@ -47,6 +53,36 @@ namespace VerbMaster.Controllers
         public IActionResult Test()
         {
             return Ok("Auth Controller is working!");
+        }
+
+        [HttpGet("google-config")]
+        public IActionResult GoogleConfig()
+        {
+            var clientId = _googleVerifier?.ClientId;
+            return Ok(new
+            {
+                enabled = _googleVerifier?.IsConfigured == true && !string.IsNullOrWhiteSpace(clientId),
+                clientId = string.IsNullOrWhiteSpace(clientId) ? null : clientId
+            });
+        }
+
+        [HttpPost("google")]
+        [EnableRateLimiting("LoginLimiter")]
+        public async Task<IActionResult> GoogleLogin([FromBody] GoogleLoginDTO dto)
+        {
+            if (dto == null || string.IsNullOrWhiteSpace(dto.Credential))
+            {
+                return BadRequest(new { message = "La credencial de Google es requerida." });
+            }
+
+            var (response, statusCode, error) = await _userService.GoogleLoginAsync(dto.Credential, dto.SchoolRole);
+            if (response == null)
+            {
+                return StatusCode(statusCode, new { message = error ?? "No se pudo autenticar con Google." });
+            }
+
+            Response.Cookies.Append("vm_jwt", response.Token, BuildAuthCookieOptions());
+            return Ok(response);
         }
 
         [HttpPost("login")]
@@ -104,6 +140,32 @@ namespace VerbMaster.Controllers
             return Ok(new { message = "Sesión cerrada correctamente." });
         }
 
+        [HttpPost("delete-account")]
+        [HttpDelete("delete-account")]
+        [Authorize]
+        public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountDTO? dto)
+        {
+            var userIdClaim = User.FindFirst("id")?.Value;
+            if (string.IsNullOrEmpty(userIdClaim) || !int.TryParse(userIdClaim, out int userId))
+            {
+                return Unauthorized();
+            }
+
+            var (success, statusCode, error) = await _userService.DeleteOwnAccountAsync(
+                userId,
+                dto?.Password,
+                dto?.ConfirmationText
+            );
+
+            if (!success)
+            {
+                return StatusCode(statusCode, new { message = error ?? "No se pudo eliminar el perfil." });
+            }
+
+            Response.Cookies.Delete("vm_jwt", BuildAuthCookieOptions(DateTimeOffset.UtcNow.AddDays(-1)));
+            return Ok(new { message = "Tu perfil y todos tus datos han sido eliminados permanentemente." });
+        }
+
         [HttpGet("me")]
         [Authorize]
         public async Task<IActionResult> Me()
@@ -131,7 +193,9 @@ namespace VerbMaster.Controllers
                 u.SchoolRole,
                 u.TeacherConfigData,
                 u.LastActivity,
-                u.LastLoginStreakUtc
+                u.LastLoginStreakUtc,
+                u.AuthProvider,
+                HasPassword = !string.IsNullOrEmpty(u.PasswordHash) && u.PasswordHash != UserService.GoogleNoPasswordSentinel
             });
         }
 
@@ -211,9 +275,9 @@ namespace VerbMaster.Controllers
         [Authorize]
         public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDTO dto)
         {
-            if (dto == null || string.IsNullOrEmpty(dto.CurrentPassword) || string.IsNullOrEmpty(dto.NewPassword))
+            if (dto == null || string.IsNullOrEmpty(dto.NewPassword))
             {
-                return BadRequest(new { message = "Debes ingresar tu contraseña actual y la nueva." });
+                return BadRequest(new { message = "Debes ingresar tu nueva contraseña." });
             }
 
             var userIdClaim = User.FindFirst("id")?.Value;

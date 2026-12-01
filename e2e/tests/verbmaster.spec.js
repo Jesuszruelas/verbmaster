@@ -141,8 +141,9 @@ test.describe('VerbMaster Frontend E2E', () => {
 
     await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
 
-    // Skeleton should appear while /api/Verbs is still pending
+    // Skeleton should appear while /api/Verbs is still pending without plain "Cargando verbos..." text
     await expect(page.locator('#verbsGrid .vm-skeleton-card').first()).toBeVisible();
+    await expect(page.locator('#resultsCount')).not.toContainText('Cargando verbos');
 
     // Release /api/Verbs response and verify cards replace skeletons
     releaseVerbs();
@@ -177,7 +178,9 @@ test.describe('VerbMaster Frontend E2E', () => {
     const isMobile = await page.evaluate(() => window.innerWidth <= 768);
     if (isMobile) {
       await page.evaluate(() => window.scrollTo(0, 0));
-      await page.waitForTimeout(450);
+      await expect.poll(async () => {
+        return await page.locator('#vmMobileTabBar').evaluate((el) => window.innerHeight - el.getBoundingClientRect().bottom);
+      }, { timeout: 2000 }).toBeGreaterThanOrEqual(8);
       const navStyle = await page.locator('#vmMobileTabBar').evaluate((el) => {
         const st = getComputedStyle(el);
         const r = el.getBoundingClientRect();
@@ -260,6 +263,9 @@ test.describe('VerbMaster Frontend E2E', () => {
       await expect(page.locator('#dictionaryModal')).toBeHidden();
 
       // Navigate via navbar to Clips and Quizzes without getting stuck
+      await page.evaluate(() => {
+        localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify({ Id: 42, Name: 'Student', Email: 's@test.com', Token: 't' }))));
+      });
       await page.locator('#vmTabClipsBtn').click();
       await page.waitForURL('**/pages/clips.html');
       await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
@@ -281,9 +287,6 @@ test.describe('VerbMaster Frontend E2E', () => {
       expect(safeClearance.navHeight).toBeGreaterThanOrEqual(110);
       expect(safeClearance.pillTop).toBeGreaterThanOrEqual(65);
 
-      await page.evaluate(() => {
-        localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify({ Id: 42, Name: 'Student', Email: 's@test.com', Token: 't' }))));
-      });
       await page.locator('#vmTabQuizBtn').click();
       await page.waitForURL('**/pages/quizz.html');
       await expect(page.locator('#vmTabQuizBtn')).toHaveClass(/is-active/);
@@ -351,8 +354,22 @@ test.describe('VerbMaster Frontend E2E', () => {
     await expect(page.locator('#catAiPopover')).toBeHidden();
   });
 
-  test('Clips page renders all 81 clips cleanly with no horizontal overflow', async ({ page }) => {
+  test('Clips page requires login for visitors and renders all 81 clips cleanly when authenticated', async ({ page }) => {
     await stubBackendApis(page);
+    await page.addInitScript(() => localStorage.removeItem('verbmaster_user'));
+    await page.goto('/pages/clips.html');
+    await page.waitForURL('**/pages/login.html');
+
+    const loggedStudent = encodeUser({
+      Id: 42,
+      Name: 'Alumno Clips',
+      Email: 'clips@example.com',
+      Role: 'User',
+      Token: 'fake-token',
+    });
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+    }, loggedStudent);
     await page.goto('/pages/clips.html');
 
     await expect(page.locator('#clipsProgressCount')).toHaveText('0 / 81');
@@ -859,5 +876,343 @@ test.describe('VerbMaster Frontend E2E', () => {
     await expect(page.locator('#statsStreak')).toHaveText('4');
     expect(meCalls).toBeGreaterThanOrEqual(1);
     expect(pageErrors).toEqual([]);
+  });
+
+  test('UI improvements: retry on API failure, guest notifications, Presente/Participio filter, semantic HTML, SEO & modal/dropdown accessibility', async ({ page }) => {
+    let shouldFailVerbs = true;
+    await page.route('**/api/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/api/Verbs')) {
+        if (shouldFailVerbs) {
+          return route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Server error"}' });
+        }
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SAMPLE_VERBS) });
+      }
+      if (url.includes('/api/Sentences')) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      }
+      if (url.toLowerCase().includes('/api/dictionary/')) {
+        return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'No se encontraron resultados.' }) });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.addInitScript(() => {
+      localStorage.removeItem('verbmaster_user');
+      localStorage.removeItem('verbmaster_verbs_cache_v1');
+    });
+
+    await page.goto('/index.html');
+
+    // 1. Error state with Retry button when /api/Verbs fails and no cache exists
+    await expect(page.locator('#verbsGrid .vm-error-state')).toBeVisible();
+    await expect(page.locator('#retryVerbsBtn')).toBeVisible();
+
+    shouldFailVerbs = false;
+    await page.locator('#retryVerbsBtn').click();
+    await expect(page.locator('#verbsGrid .verb-card:not(.vm-skeleton-card)')).toHaveCount(5);
+
+    // 2. Guest notifications state should not stay in "Cargando..." or show "Marcar leídas" / "Ver todas en Mi Perfil"
+    const notifInfo = await page.evaluate(() => ({
+      listText: document.getElementById('headerNotifList')?.textContent || '',
+      markBtnText: document.getElementById('markAllHeaderNotifsBtn')?.textContent?.trim() || '',
+      markBtnHidden: document.getElementById('markAllHeaderNotifsBtn')?.hidden ?? false,
+      footerText: document.querySelector('#headerNotifDropdown .hnd-footer')?.textContent?.trim() || '',
+      footerHidden: document.querySelector('#headerNotifDropdown .hnd-footer')?.hidden ?? false,
+      resultsCountText: document.getElementById('resultsCount')?.textContent || '',
+    }));
+    expect(notifInfo.listText).toContain('Inicia sesión para ver tus notificaciones');
+    expect(notifInfo.listText).not.toContain('Cargando');
+    expect(notifInfo.markBtnText).toBe('');
+    expect(notifInfo.markBtnHidden).toBe(true);
+    expect(notifInfo.footerText).toBe('');
+    expect(notifInfo.footerHidden).toBe(true);
+    expect(notifInfo.resultsCountText).not.toContain('Cargando verbos');
+
+    // 3. Semantic <button> tags in header, unified Spanish text, and SEO meta tags
+    const semanticAndSeo = await page.evaluate(() => ({
+      lang: document.documentElement.lang,
+      dictTag: document.getElementById('openDictNavBtn')?.tagName,
+      quizTag: document.getElementById('openQuizNavBtn')?.tagName,
+      quizText: document.getElementById('openQuizNavBtn')?.textContent?.trim(),
+      dictTitle: document.getElementById('dictModalTitle')?.textContent?.trim(),
+      closeDictAria: document.getElementById('closeDictModalBtn')?.getAttribute('aria-label'),
+      closeDetailAria: document.getElementById('closeVerbDetailModalBtn')?.getAttribute('aria-label'),
+      metaDesc: document.querySelector('meta[name="description"]')?.getAttribute('content') || '',
+      ogTitle: document.querySelector('meta[property="og:title"]')?.getAttribute('content') || '',
+      ogDesc: document.querySelector('meta[property="og:description"]')?.getAttribute('content') || '',
+      ogImg: document.querySelector('meta[property="og:image"]')?.getAttribute('content') || '',
+    }));
+    expect(semanticAndSeo.lang).toBe('es');
+    expect(semanticAndSeo.dictTag).toBe('BUTTON');
+    expect(semanticAndSeo.quizTag).toBe('BUTTON');
+    expect(semanticAndSeo.quizText).not.toContain('?');
+    expect(semanticAndSeo.dictTitle).toBe('Diccionario');
+    expect(semanticAndSeo.closeDictAria).toBe('Cerrar');
+    expect(semanticAndSeo.closeDetailAria).toBe('Cerrar');
+    expect(semanticAndSeo.metaDesc.length).toBeGreaterThan(20);
+    expect(semanticAndSeo.ogTitle).toContain('VerbMaster');
+    expect(semanticAndSeo.ogDesc.length).toBeGreaterThan(20);
+    expect(semanticAndSeo.ogImg).toContain('icon-512.png');
+
+    // 4. Tense filter has Presente and Participio and keyboard navigation works
+    await expect(page.locator('#tenseDropdown [data-tense="presente"]')).toHaveText('Presente');
+    await expect(page.locator('#tenseDropdown [data-tense="participio"]')).toHaveText('Participio');
+
+    await page.locator('#tenseMainBtn').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(page.locator('#tenseDropdown')).toHaveClass(/show/);
+    await expect(page.locator('#tenseMainBtn')).toHaveAttribute('aria-expanded', 'true');
+    await page.locator('#tenseDropdown [data-tense="presente"]').click();
+    await expect(page.locator('#tenseLabel')).toHaveText('Presente');
+    await expect(page.locator('#verbsGrid .verb-card').first().locator('.form-item:not(.vm-d-none)')).toHaveCount(1);
+
+    // 4b. Reset filters & clear search UX controls
+    await expect(page.locator('#clearFiltersBtn')).toBeVisible();
+    await page.locator('#clearFiltersBtn').click();
+    await expect(page.locator('#tenseLabel')).toHaveText('Todos');
+    await expect(page.locator('#clearFiltersBtn')).toBeHidden();
+
+    // 5. Dictionary & Verb Detail modals close on Escape and backdrop click and slow audio is present
+    const isMobile = await page.evaluate(() => window.innerWidth <= 768);
+    if (isMobile) {
+      await page.locator('#vmTabDictBtn').click();
+    } else {
+      await page.locator('#openDictNavBtn').click();
+    }
+    await expect(page.locator('#dictionaryModal')).toHaveClass(/show/);
+
+    // Whitespace-only query shows friendly message
+    await page.locator('#dictInput').fill('   ');
+    await page.locator('#dictForm button[type="submit"]').click();
+    await expect(page.locator('#dictError')).toBeVisible();
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#dictionaryModal')).not.toHaveClass(/show/);
+
+    await page.locator('#verbsGrid .verb-card').first().click();
+    await expect(page.locator('#verbDetailModal')).toHaveClass(/show/);
+    await expect(page.locator('#verbDetailModal .audio-btn-slow')).toHaveCount(4);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#verbDetailModal')).not.toHaveClass(/show/);
+
+    // No horizontal overflow
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(overflow).toBe(false);
+  });
+
+  test('Google Sign-In widget renders cleanly, respects CSP, and posts credential to /api/Auth/google', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    let googlePayload = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/Auth/google-config') && req.method() === 'GET') {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ enabled: true, clientId: 'test-client.apps.googleusercontent.com' }),
+        });
+      }
+      if (url.includes('/api/Auth/google') && req.method() === 'POST') {
+        googlePayload = JSON.parse(req.postData() || '{}');
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 77,
+            name: 'Google Alumno',
+            email: 'galumno@gmail.com',
+            role: 'User',
+            schoolRole: googlePayload.schoolRole || 'Student',
+            authProvider: 'Google',
+            hasPassword: false,
+            token: 'jwt-google-ok',
+          }),
+        });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    await page.route('https://accounts.google.com/gsi/client', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/javascript',
+        body: `
+          window.google = {
+            accounts: {
+              id: {
+                initialize(opts) { window.__gsiInit = opts; },
+                renderButton(el) {
+                  const btn = document.createElement('button');
+                  btn.type = 'button';
+                  btn.id = 'mockGsiBtn';
+                  btn.textContent = 'Sign in with Google';
+                  btn.addEventListener('click', () => {
+                    window.__gsiInit.callback({ credential: 'fake-google-id-token' });
+                  });
+                  el.appendChild(btn);
+                },
+                prompt() {}
+              }
+            }
+          };
+        `,
+      });
+    });
+
+    await page.addInitScript(() => {
+      window.__cspViolations = [];
+      document.addEventListener('securitypolicyviolation', (ev) => {
+        window.__cspViolations.push(`${ev.violatedDirective}:${ev.blockedURI}`);
+      });
+    });
+
+    await page.goto('/pages/login.html');
+    await expect(page.locator('#googleAuthSection')).toBeVisible();
+    await expect(page.locator('#googleSignInButton')).toHaveClass(/is-loaded/);
+    await expect(page.locator('#mockGsiBtn')).toBeVisible();
+    await expect(page.locator('#googleFallbackBtn')).toHaveClass(/auth-hidden/);
+
+    await Promise.all([
+      page.waitForURL('**/pages/profile.html'),
+      page.locator('#mockGsiBtn').click(),
+    ]);
+
+    expect(googlePayload).toEqual({ credential: 'fake-google-id-token' });
+
+    // On profile.html, open Settings tab and verify Google-only user sees badge and hidden currentPasswordGroup
+    await page.locator('#profileHeaderSettingsBtn').click();
+    await expect(page.locator('#authProviderBadge')).toBeVisible();
+    await expect(page.locator('#authProviderBadge')).toHaveText('Cuenta Google');
+    await expect(page.locator('#currentPasswordGroup')).toHaveClass(/auth-hidden/);
+
+    const violations = await page.evaluate(() => window.__cspViolations || []);
+    expect(violations).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Profile settings allows deleting account after alert confirmation and password verification', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => {
+      if (!/Transition was skipped/i.test(err.message || '')) {
+        pageErrors.push(err.message);
+      }
+    });
+
+    let deletePayload = null;
+    await page.route('**/api/**', async (route) => {
+      const req = route.request();
+      const url = req.url();
+      if (url.includes('/api/Auth/delete-account') && req.method() === 'POST') {
+        deletePayload = JSON.parse(req.postData() || '{}');
+        if (deletePayload.password !== 'ValidPass123') {
+          return route.fulfill({
+            status: 401,
+            contentType: 'application/json',
+            body: JSON.stringify({ message: 'La contraseña ingresada es incorrecta.' }),
+          });
+        }
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ message: 'Tu perfil y todos tus datos han sido eliminados permanentemente.' }),
+        });
+      }
+      if (url.includes('/api/Auth/google-config')) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '{"enabled":false,"clientId":null}' });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    const loggedUser = encodeUser({
+      Id: 55,
+      Name: 'Usuario Eliminar',
+      Email: 'eliminar@test.com',
+      Role: 'User',
+      Token: 'jwt-delete-55',
+      AuthProvider: 'Local',
+      HasPassword: true,
+    });
+    await page.addInitScript((encoded) => {
+      if (!sessionStorage.getItem('vm_e2e_seeded')) {
+        sessionStorage.setItem('vm_e2e_seeded', '1');
+        localStorage.setItem('verbmaster_user', encoded);
+      }
+    }, loggedUser);
+
+    await page.goto('/pages/profile.html?tab=settings');
+    await page.locator('#openDeleteAccountModalBtn').click();
+    await expect(page.locator('#deleteAccountModal')).toBeVisible();
+    await expect(page.locator('#deleteAccountModal .danger-alert-banner')).toContainText('Acción permanente e irreversible');
+
+    // Wrong password displays error and stays on profile
+    await page.fill('#deleteAccountPassword', 'WrongPass');
+    await page.click('#confirmDeleteAccountBtn');
+    await expect(page.locator('#deleteAccountFeedback')).toBeVisible();
+    await expect(page.locator('#deleteAccountFeedback')).toContainText('incorrecta');
+
+    // Valid password deletes profile, clears localStorage, and redirects to login?deleted=1
+    await page.fill('#deleteAccountPassword', 'ValidPass123');
+    await Promise.all([
+      page.waitForURL('**/pages/login.html*'),
+      page.click('#confirmDeleteAccountBtn'),
+    ]);
+
+    expect(deletePayload).toEqual({ password: 'ValidPass123', confirmationText: '' });
+    await expect(page.locator('#login-success-banner')).toBeVisible();
+    await expect(page.locator('#login-success-banner')).toContainText('eliminados');
+    const remainingUser = await page.evaluate(() => localStorage.getItem('verbmaster_user'));
+    expect(remainingUser).toBeNull();
+    expect(pageErrors).toEqual([]);
+  });
+
+  test('Mobile navbar pill follows horizontal scrub drag smoothly and navigates on release', async ({ page }) => {
+    await stubBackendApis(page);
+    const loggedStudent = encodeUser({
+      Id: 42,
+      Name: 'Alumno Scrub',
+      Email: 'scrub@example.com',
+      Role: 'User',
+      Token: 'fake-token',
+    });
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+    }, loggedStudent);
+    await page.goto('/index.html');
+
+    const isMobile = await page.evaluate(() => window.innerWidth <= 768);
+    if (!isMobile) return;
+
+    const bar = page.locator('#vmMobileTabBar');
+    await expect(bar).toBeVisible();
+    await expect(page.locator('#vmTabIndicator')).toHaveClass(/is-ready/);
+
+    const coords = await page.evaluate(() => {
+      const home = document.getElementById('vmTabHomeBtn')?.getBoundingClientRect();
+      const clips = document.getElementById('vmTabClipsBtn')?.getBoundingClientRect();
+      return {
+        startX: home ? home.left + home.width / 2 : 0,
+        startY: home ? home.top + home.height / 2 : 0,
+        endX: clips ? clips.left + clips.width / 2 : 0,
+        endY: clips ? clips.top + clips.height / 2 : 0,
+      };
+    });
+
+    await page.mouse.move(coords.startX, coords.startY);
+    await page.mouse.down();
+    await page.mouse.move((coords.startX + coords.endX) / 2, coords.startY, { steps: 5 });
+    await expect(page.locator('#vmTabIndicator')).toHaveClass(/is-dragging/);
+
+    await page.mouse.move(coords.endX, coords.endY, { steps: 5 });
+    await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
+
+    await Promise.all([
+      page.waitForURL('**/pages/clips.html'),
+      page.mouse.up(),
+    ]);
+    await expect(page.locator('#vmTabClipsBtn')).toHaveClass(/is-active/);
   });
 });

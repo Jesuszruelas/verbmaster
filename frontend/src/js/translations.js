@@ -2,14 +2,15 @@ const translations = {
     es: {
         // Header
         "nav-learn": "Aprende inglés fácilmente",
-        "nav-dictionary": "Dictionary",
-        "nav-quizzes": "Quizzes",
+        "nav-dictionary": "Diccionario",
+        "nav-quizzes": "Práctica",
+        "nav-clips": "Videoclips",
         "user-guest": "Invitado",
         "title-main": "VerbMaster",
         "subtitle-main": "Domina los verbos en sus diversas formas",
 
         // Search & Filters
-        "search-placeholder": " Buscar verbo en inglés o español...",
+        "search-placeholder": "Buscar verbo en inglés o español...",
         "filter-all": "Todos",
         "filter-regular": "Regulares",
         "filter-irregular": "Irregulares",
@@ -18,9 +19,18 @@ const translations = {
         "filter-intermediate": "Intermedio",
         "filter-advanced": "Avanzado",
         "filter-tense": "Tiempo",
+        "filter-present": "Presente",
         "filter-past": "Pasado",
+        "filter-participle": "Participio",
         "filter-future": "Futuro",
+        "filter-clear": "Limpiar filtros",
         "results-found": "verbos encontrados",
+        "audio-play": "Escuchar pronunciación",
+
+        // Dictionary Modal
+        "dict-modal-title": "Diccionario",
+        "dict-placeholder": "Escribe una palabra en inglés...",
+        "dict-search-btn": "Buscar",
 
         // Verb Card Labels
         "form-present": "Presente",
@@ -109,6 +119,8 @@ const translations = {
         "footer-method": "Metodología",
         "footer-team": "Equipo",
         "footer-products": "Productos",
+        "footer-catalog": "Catálogo de verbos",
+        "footer-schools": "VerbMaster para Escuelas",
         "footer-help": "Ayuda y Soporte",
         "footer-faq": "Preguntas frecuentes",
         "footer-terms": "Términos y condiciones",
@@ -123,12 +135,13 @@ const translations = {
         "nav-learn": "Learn English easily",
         "nav-dictionary": "Dictionary",
         "nav-quizzes": "Quizzes",
+        "nav-clips": "Video Clips",
         "user-guest": "Guest",
         "title-main": "VerbMaster",
         "subtitle-main": "Master verbs in their various forms",
 
         // Search & Filters
-        "search-placeholder": " Search verb in English or Spanish...",
+        "search-placeholder": "Search verb in English or Spanish...",
         "filter-all": "All",
         "filter-regular": "Regular",
         "filter-irregular": "Irregular",
@@ -137,9 +150,18 @@ const translations = {
         "filter-intermediate": "Intermediate",
         "filter-advanced": "Advanced",
         "filter-tense": "Tense",
+        "filter-present": "Present",
         "filter-past": "Past",
+        "filter-participle": "Participle",
         "filter-future": "Future",
+        "filter-clear": "Clear filters",
         "results-found": "verbs found",
+        "audio-play": "Play audio",
+
+        // Dictionary Modal
+        "dict-modal-title": "Dictionary",
+        "dict-placeholder": "Type a word in English...",
+        "dict-search-btn": "Search",
 
         // Verb Card Labels
         "form-present": "Present",
@@ -228,6 +250,8 @@ const translations = {
         "footer-method": "Methodology",
         "footer-team": "Team",
         "footer-products": "Products",
+        "footer-catalog": "Verb Catalog",
+        "footer-schools": "VerbMaster for Schools",
         "footer-help": "Help & Support",
         "footer-faq": "FAQ",
         "footer-terms": "Terms & Conditions",

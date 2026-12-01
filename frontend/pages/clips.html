@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -6,7 +6,12 @@
   <meta name="theme-color" content="#0d3a67">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Clips y Pronunciación - VerbMaster</title>
+  <meta name="description" content="Practica pronunciación y comprensión auditiva en inglés con 81 fragmentos reales de caricaturas, series y películas en VerbMaster.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Videoclips y Pronunciación - VerbMaster">
+  <meta property="og:description" content="Practica pronunciación y escritura de verbos en inglés con fragmentos reales de caricaturas, series y películas.">
+  <meta property="og:image" content="https://verbmaster-1.vercel.app/assets/icon-512.png">
+  <title>Videoclips y Pronunciación - VerbMaster</title>
   <link rel="stylesheet" href="../src/dist/app.min.css?v=20261201a">
   <link rel="manifest" href="../manifest.webmanifest">
   <link rel="apple-touch-icon" href="../assets/icon-192.png">
@@ -27,21 +32,23 @@
       <span id="clipsProgressCount" class="vm-s-070 glass-pill clips-progress-pill">0 / 81</span>
       <div class="vm-s-002 header-notif-wrap" id="headerNotifWrap">
         <button type="button" id="notifBtn" class="vm-s-071 glass-pill glass-pill-icon header-notif-btn"
-          title="Notificaciones">
-          <i class="fa-solid fa-bell"></i>
+          title="Notificaciones" aria-label="Notificaciones" aria-haspopup="true" aria-expanded="false" aria-controls="headerNotifDropdown">
+          <i class="fa-solid fa-bell" aria-hidden="true"></i>
           <span id="headerNotifBadge" class="vm-s-002 header-notif-badge">0</span>
         </button>
-        <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown">
+        <div id="headerNotifDropdown" class="vm-s-002 header-notif-dropdown" role="region" aria-label="Notificaciones">
           <div class="hnd-header">
-            <span><i class="vm-s-004 fa-solid fa-bell"></i> Notificaciones</span>
-            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn">Marcar leídas</button>
+            <span><i class="vm-s-004 fa-solid fa-bell" aria-hidden="true"></i> Notificaciones</span>
+            <button type="button" id="markAllHeaderNotifsBtn" class="hnd-mark-btn vm-s-002" hidden></button>
           </div>
           <div id="headerNotifList" class="hnd-list">
-            <div class="vm-s-005">Cargando...</div>
+            <div class="vm-s-212 hnd-guest-empty">
+              <i class="vm-s-213 fa-regular fa-bell" aria-hidden="true"></i>
+              <p>Inicia sesión para ver tus notificaciones.</p>
+              <a href="login.html" class="hnd-login-link">Iniciar sesión</a>
+            </div>
           </div>
-          <div class="hnd-footer">
-            <a href="profile.html?tab=notifications">Ver todas en Mi Perfil →</a>
-          </div>
+          <div class="hnd-footer vm-s-002" hidden></div>
         </div>
       </div>
       <button id="darkModeToggle" class="vm-s-072 glass-pill glass-pill-icon" title="Modo Oscuro"
