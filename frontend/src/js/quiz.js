@@ -1732,42 +1732,12 @@ async function saveQuizResult() {
     const updatedHistory = history.slice(0, 50);
     localStorage.setItem(historyKey, JSON.stringify(updatedHistory));
 
-    // --- Compute streak from history (consecutive unique days, ending today OR yesterday) ---
-    // If the user missed a day, the streak resets to 0 (or 1 for today's newly completed quiz).
-    const dayTimestamps = updatedHistory
-        .map(h => new Date(h.date || h.Date))
-        .filter(d => !isNaN(d.getTime()))
-        .map(d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime());
+    // --- Preserve login-based streak (exams no longer grant or reset streaks) ---
+    const currentStreak = Number(user.Streak ?? user.streak ?? 0);
 
-    const uniqueDays = [...new Set(dayTimestamps)].sort((a, b) => b - a); // newest first
-
-    let streak = 0;
-    const today = new Date();
-    const todayTs = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
-    const yesterdayTs = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1).getTime();
-
-    if (uniqueDays.length > 0) {
-        const mostRecentTs = uniqueDays[0];
-
-        if (mostRecentTs === todayTs || mostRecentTs === yesterdayTs) {
-            const startDate = new Date(mostRecentTs);
-
-            for (let i = 0; i < uniqueDays.length; i++) {
-                const expectedTs = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() - i).getTime();
-                if (uniqueDays[i] === expectedTs) {
-                    streak++;
-                } else {
-                    break; // Gap found — streak resets
-                }
-            }
-        }
-    }
-
-    console.log(`Streak calculated from history: ${streak} day(s). Days with quizzes: [${uniqueDays.slice(0, 5).join(', ')}]`);
-
-    // --- Update user in localStorage immediately ---
-    user.Streak = streak;
-    user.streak = streak;
+    // --- Update user stats in localStorage immediately ---
+    user.Streak = currentStreak;
+    user.streak = currentStreak;
     user.ExamsTaken = (user.ExamsTaken || user.examsTaken || 0) + 1;
     user.VerbsLearned = (user.VerbsLearned || user.verbsLearned || 0) + score;
     const obfuscatedLocal = btoa(encodeURIComponent(JSON.stringify(user)));
@@ -1843,7 +1813,7 @@ async function saveQuizResult() {
             })
         });
 
-        // 2. Update Stats — backend derives authoritative streak from ExamHistory
+        // 2. Update Stats — backend preserves authoritative login-based streak
         const statsResponse = await fetch(`${sqlBase}/Auth/update-stats`, {
             method: 'PUT',
             credentials: 'include',
@@ -1852,7 +1822,7 @@ async function saveQuizResult() {
                 Id: user.Id || user.id,
                 VerbsLearned: user.VerbsLearned,
                 ExamsTakenIncrement: 1,
-                Streak: streak
+                Streak: currentStreak
             })
         });
 
@@ -1865,7 +1835,7 @@ async function saveQuizResult() {
             const sanitized = cfg && cfg.sanitizeUserSession ? cfg.sanitizeUserSession(merged) : merged;
             const obfuscatedUpdated = btoa(encodeURIComponent(JSON.stringify(sanitized)));
             localStorage.setItem('verbmaster_user', obfuscatedUpdated);
-            console.log('Stats and History synced with backend. Streak:', sanitized.Streak ?? streak);
+            console.log('Stats and History synced with backend. Streak:', sanitized.Streak ?? currentStreak);
         }
     } catch (e) {
         console.error('Backend sync failed — local data preserved:', e);

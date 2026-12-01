@@ -111,6 +111,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initAvatarUpload();
     initSaveProfile();
     await Promise.allSettled([
+        syncProfileStreakFromSession(),
         loadExamHistory(),
         updateLevelStats(),
         loadNotifications(),
@@ -183,20 +184,9 @@ function initProfile(user) {
 
     if (statsVerbs) statsVerbs.textContent = user.VerbsLearned || user.verbsLearned || 0;
 
-    // Compute streak from user-specific quizHistory
-    // Algorithm: count consecutive days with quizzes, ending at today OR yesterday
-    // This ensures the streak doesn't reset to 0 just because you haven't done a quiz yet today
+    // Display authoritative login-based streak stored on the user session
     if (statsStreak) {
-        const historyKey = `quizHistory_${user.Id || user.id}`;
-        const rawHistory = localStorage.getItem(historyKey);
-        if (rawHistory !== null) {
-            let parsedHistory = [];
-            try { parsedHistory = JSON.parse(rawHistory) || []; } catch { parsedHistory = []; }
-            const computedStreak = computeStreakFromHistory(parsedHistory);
-            statsStreak.textContent = computedStreak;
-        } else {
-            statsStreak.textContent = user.Streak || user.streak || 0;
-        }
+        statsStreak.textContent = Number(user.Streak ?? user.streak ?? 0);
     }
 
     // Role handling — check both DB role and School role
@@ -661,6 +651,21 @@ function initDarkMode() {
     }
 }
 
+async function syncProfileStreakFromSession() {
+    const cfg = window.VERBMASTER_API;
+    if (!cfg || typeof cfg.syncSessionStreak !== 'function') return;
+    const synced = await cfg.syncSessionStreak({ force: true });
+    if (!synced) return;
+    const statsStreakEl = document.getElementById('statsStreak');
+    if (statsStreakEl) {
+        statsStreakEl.textContent = Number(synced.Streak ?? synced.streak ?? 0);
+    }
+    const statsVerbsEl = document.getElementById('statsVerbs');
+    if (statsVerbsEl && (synced.VerbsLearned != null || synced.verbsLearned != null)) {
+        statsVerbsEl.textContent = Number(synced.VerbsLearned ?? synced.verbsLearned ?? 0);
+    }
+}
+
 async function loadExamHistory() {
     const historyTable = document.getElementById('historyTableBody');
     if (!historyTable) return;
@@ -714,34 +719,11 @@ async function loadExamHistory() {
         history = JSON.parse(localStorage.getItem(`quizHistory_${user.Id || user.id}`)) || [];
     }
 
-    // Re-compute streak after merging histories and sync reset to DB if expired
+    // Keep login-based streak display synced with session user (never overwrite with ExamHistory)
     const statsStreakEl = document.getElementById('statsStreak');
-    const mergedStreak = computeStreakFromHistory(history);
-    if (statsStreakEl) {
-        statsStreakEl.textContent = mergedStreak;
-    }
-
-    const storedStreak = Number(user.Streak ?? user.streak ?? 0);
-    if (storedStreak !== mergedStreak) {
-        user.Streak = mergedStreak;
-        user.streak = mergedStreak;
-        try {
-            localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(user))));
-        } catch { }
-
-        if ((!cfg || cfg.shouldTryBackend) && cfg && cfg.isRealSessionUser && cfg.isRealSessionUser(user)) {
-            fetch(`${(cfg && cfg.SQL_BASE) || 'http://127.0.0.1:5000/api'}/Auth/update-stats`, {
-                method: 'PUT',
-                credentials: 'include',
-                headers: cfg.buildAuthHeaders({ 'Content-Type': 'application/json' }, user),
-                body: JSON.stringify({
-                    Id: user.Id || user.id,
-                    VerbsLearned: user.VerbsLearned || user.verbsLearned || 0,
-                    ExamsTakenIncrement: 0,
-                    Streak: mergedStreak
-                })
-            }).catch(() => { });
-        }
+    const latestUser = getAuthUser();
+    if (statsStreakEl && latestUser) {
+        statsStreakEl.textContent = Number(latestUser.Streak ?? latestUser.streak ?? 0);
     }
 
     if (history.length === 0) {

@@ -109,6 +109,9 @@ namespace VerbMaster.Migrations
                     b.Property<DateTime?>("LastActivity")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LastLoginStreakUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");

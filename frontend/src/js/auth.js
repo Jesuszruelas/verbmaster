@@ -19,7 +19,11 @@ function demoLogin(email, password) {
     if (!match || String(match.Password || '') !== String(password)) {
         throw new Error('Correo o contraseña incorrectos.');
     }
-    match.LastActivity = new Date().toISOString();
+    if (typeof cfg.applyDemoLoginStreak === 'function') {
+        cfg.applyDemoLoginStreak(match);
+    } else {
+        match.LastActivity = new Date().toISOString();
+    }
     cfg.saveStoredList('verbmaster_demo_users', users);
     return persistUserSession(match);
 }
@@ -34,6 +38,7 @@ function demoRegister(name, email, password, schoolRole) {
         throw new Error('Ya existe un usuario registrado con ese correo electrónico.');
     }
     const nextId = users.reduce((m, u) => Math.max(m, Number(u.Id || u.id || 0)), 0) + 1;
+    const nowIso = new Date().toISOString();
     const created = {
         Id: nextId,
         Name: name,
@@ -42,10 +47,11 @@ function demoRegister(name, email, password, schoolRole) {
         Role: 'User',
         SchoolRole: schoolRole || 'Student',
         VerbsLearned: 0,
-        Streak: 0,
+        Streak: 1,
         ExamsTaken: 0,
         DarkMode: localStorage.getItem('darkMode') === 'true',
-        LastActivity: new Date().toISOString()
+        LastActivity: nowIso,
+        LastLoginStreakUtc: nowIso
     };
     users.push(created);
     cfg.saveStoredList('verbmaster_demo_users', users);

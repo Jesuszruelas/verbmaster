@@ -114,7 +114,7 @@ namespace VerbMaster.Controllers
                 return Unauthorized();
             }
 
-            var u = await _userService.GetUserByIdAsync(userId);
+            var u = await _userService.RecordDailyEntryAsync(userId);
             if (u == null) return NotFound();
 
             return Ok(new
@@ -125,10 +125,13 @@ namespace VerbMaster.Controllers
                 u.Role,
                 u.Streak,
                 u.VerbsLearned,
+                u.ExamsTaken,
                 u.ProfilePicture,
                 u.DarkMode,
                 u.SchoolRole,
-                u.TeacherConfigData
+                u.TeacherConfigData,
+                u.LastActivity,
+                u.LastLoginStreakUtc
             });
         }
 

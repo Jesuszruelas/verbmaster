@@ -50,8 +50,7 @@ namespace VerbMaster.Controllers
         }
 
         /// <summary>
-        /// Computes the user's current streak from ExamHistory.
-        /// Returns the number of consecutive days with at least one exam.
+        /// Returns the user's current active login streak.
         /// </summary>
         [HttpGet("streak/{userId}")]
         public async Task<IActionResult> GetUserStreak(int userId)

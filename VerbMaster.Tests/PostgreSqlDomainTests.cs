@@ -160,15 +160,8 @@ namespace VerbMaster.Tests
                 Email = "expirada@verbmaster.com",
                 PasswordHash = "hash",
                 Role = "User",
-                Streak = 5
-            });
-            context.ExamHistory.Add(new ExamResult
-            {
-                UserId = 20,
-                Date = DateTime.UtcNow.AddDays(-3),
-                Type = "Formas Verbales",
-                Score = "8/10",
-                Status = "Aprobado"
+                Streak = 5,
+                LastLoginStreakUtc = DateTime.UtcNow.AddDays(-3)
             });
             await context.SaveChangesAsync();
 
@@ -178,6 +171,42 @@ namespace VerbMaster.Tests
             Assert.Equal(0, activeStreak);
             var user = await context.Users.FindAsync(20);
             Assert.Equal(0, user!.Streak);
+        }
+
+        [Fact]
+        public void StreakCalculator_LoginStreak_ShouldIncrementDailyAndNotDoubleCountSameDay()
+        {
+            var day1 = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+            var first = StreakCalculator.ComputeLoginStreakOnEntry(0, null, day1);
+            Assert.Equal(1, first.Streak);
+            Assert.True(first.DidAdvanceDay);
+            Assert.False(first.DidReset);
+
+            var sameDayLater = day1.AddHours(6);
+            var second = StreakCalculator.ComputeLoginStreakOnEntry(first.Streak, day1, sameDayLater);
+            Assert.Equal(1, second.Streak);
+            Assert.False(second.DidAdvanceDay);
+
+            var day2 = day1.AddDays(1);
+            var third = StreakCalculator.ComputeLoginStreakOnEntry(second.Streak, day1, day2);
+            Assert.Equal(2, third.Streak);
+            Assert.True(third.DidAdvanceDay);
+            Assert.False(third.DidReset);
+        }
+
+        [Fact]
+        public void StreakCalculator_LoginStreak_ShouldResetToOne_WhenMissedDayAndLogsInAgain()
+        {
+            var lastLogin = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
+            var today = new DateTime(2026, 12, 1, 12, 0, 0, DateTimeKind.Utc);
+
+            Assert.Equal(0, StreakCalculator.ComputeActiveLoginStreak(4, lastLogin, today));
+
+            var transition = StreakCalculator.ComputeLoginStreakOnEntry(4, lastLogin, today);
+            Assert.Equal(1, transition.Streak);
+            Assert.True(transition.DidAdvanceDay);
+            Assert.True(transition.DidReset);
+            Assert.Equal(4, transition.PreviousStreak);
         }
 
         [Fact]
@@ -352,12 +381,66 @@ namespace VerbMaster.Tests
 
             var service = new UserService(context, config);
 
-            // Without ExamHistory, client-supplied streak=99 and examsTakenIncrement=50 must be ignored/clamped
+            // Without an active login streak, client-supplied streak=99 must be ignored and examsTakenIncrement clamped
             var res = await service.UpdateStatsAsync(41, verbsLearned: 500, examsTakenIncrement: 50, streak: 99);
             Assert.NotNull(res);
             Assert.Equal(0, res!.Streak);
             Assert.Equal(1, res.ExamsTaken);
             Assert.Equal(2, res.VerbsLearned);
+        }
+
+        [Fact]
+        public async Task UserService_LoginAndDailyEntry_ShouldTrackLoginStreakWithoutExams()
+        {
+            using var context = CreateContext();
+            var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "TestSuperSecretKeyForVerbMasterUnitTests123456"
+            }).Build();
+
+            var mockNotif = new Mock<VerbMaster.Services.Interfaces.INotificationClient>();
+            var user = new User
+            {
+                Id = 55,
+                Name = "Streak Login",
+                Email = "loginstreak@test.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Pass1234"),
+                Role = "User",
+                Streak = 0,
+                LastLoginStreakUtc = null
+            };
+            context.Users.Add(user);
+            await context.SaveChangesAsync();
+
+            var service = new UserService(context, config, mockNotif.Object);
+
+            // First login starts streak at 1 even with 0 exams
+            var firstLogin = await service.LoginAsync(new VerbMaster.DTOs.LoginDTO
+            {
+                Email = "loginstreak@test.com",
+                Password = "Pass1234"
+            });
+            Assert.NotNull(firstLogin);
+            Assert.Equal(1, firstLogin!.Streak);
+            Assert.NotNull(firstLogin.LastLoginStreakUtc);
+
+            // Same-day /me entry does not double-count
+            var sameDayEntry = await service.RecordDailyEntryAsync(55);
+            Assert.NotNull(sameDayEntry);
+            Assert.Equal(1, sameDayEntry!.Streak);
+
+            // Simulate yesterday's login, then entering the app today increments streak to 2
+            user.LastLoginStreakUtc = DateTime.UtcNow.AddDays(-1);
+            await context.SaveChangesAsync();
+
+            var nextDayEntry = await service.RecordDailyEntryAsync(55);
+            Assert.NotNull(nextDayEntry);
+            Assert.Equal(2, nextDayEntry!.Streak);
+
+            // Completing an exam should keep the login streak (2) intact, not alter it
+            var afterExam = await service.UpdateStatsAsync(55, verbsLearned: 0, examsTakenIncrement: 1, streak: 99);
+            Assert.NotNull(afterExam);
+            Assert.Equal(2, afterExam!.Streak);
         }
 
         [Fact]

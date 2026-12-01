@@ -31,6 +31,7 @@ namespace VerbMaster.DTOs
         public bool DarkMode { get; set; }
         public string? TeacherConfigData { get; set; }
         public DateTime? LastActivity { get; set; }
+        public DateTime? LastLoginStreakUtc { get; set; }
     }
 
     public class UpdateProfileDTO

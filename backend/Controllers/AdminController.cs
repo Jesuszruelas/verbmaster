@@ -74,18 +74,10 @@ namespace VerbMaster.Controllers
                 .OrderBy(u => u.Id)
                 .ToListAsync();
 
-            var userIds = rawUsers.Select(u => u.Id).ToList();
-            var datesByUser = await _context.ExamHistory
-                .Where(h => userIds.Contains(h.UserId))
-                .Select(h => new { h.UserId, h.Date })
-                .ToListAsync();
-
-            var lookup = datesByUser.GroupBy(x => x.UserId).ToDictionary(g => g.Key, g => g.Select(x => x.Date).ToList());
             bool anyStreakUpdated = false;
             foreach (var u in rawUsers)
             {
-                var dates = lookup.TryGetValue(u.Id, out var list) ? list : Enumerable.Empty<DateTime>();
-                int activeStreak = VerbMaster.Services.StreakCalculator.ComputeActiveStreak(dates);
+                int activeStreak = VerbMaster.Services.StreakCalculator.ComputeActiveLoginStreak(u.Streak, u.LastLoginStreakUtc);
                 if (u.Streak != activeStreak)
                 {
                     u.Streak = activeStreak;

@@ -800,4 +800,64 @@ test.describe('VerbMaster Frontend E2E', () => {
     expect(violations).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('Login-based streak syncs on page entry and displays in profile without requiring exams', async ({ page }) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    let meCalls = 0;
+    const yesterdayIso = new Date(Date.now() - 86400000).toISOString();
+    const todayIso = new Date().toISOString();
+
+    await page.route('**/api/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/api/Auth/me')) {
+        meCalls++;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 42,
+            name: 'Alumno Racha',
+            email: 'racha@test.com',
+            role: 'User',
+            streak: 4,
+            verbsLearned: 12,
+            examsTaken: 0,
+            lastLoginStreakUtc: todayIso,
+          }),
+        });
+      }
+      if (url.includes('/api/History/user/42')) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      }
+      if (url.includes('/api/UserVerbs/user/42')) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+      }
+      if (url.includes('/api/Verbs')) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SAMPLE_VERBS) });
+      }
+      return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+
+    const staleSessionUser = encodeUser({
+      Id: 42,
+      Name: 'Alumno Racha',
+      Email: 'racha@test.com',
+      Role: 'User',
+      Token: 'jwt-valid-token',
+      Streak: 3,
+      LastLoginStreakUtc: yesterdayIso,
+    });
+
+    await page.addInitScript((encoded) => {
+      localStorage.setItem('verbmaster_user', encoded);
+      localStorage.setItem('quizHistory_42', '[]');
+    }, staleSessionUser);
+
+    await page.goto('/pages/profile.html');
+    await expect(page.locator('#statsStreak')).toHaveText('4');
+    expect(meCalls).toBeGreaterThanOrEqual(1);
+    expect(pageErrors).toEqual([]);
+  });
 });

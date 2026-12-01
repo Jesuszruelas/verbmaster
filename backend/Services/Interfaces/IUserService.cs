@@ -14,5 +14,6 @@ namespace VerbMaster.Services.Interfaces
         Task<(bool Success, string? Error)> ResetPasswordAsync(string email, string token, string newPassword);
         Task<string?> IssueTokenAsync(int userId);
         Task<User?> GetUserByIdAsync(int id);
+        Task<User?> RecordDailyEntryAsync(int userId);
     }
 }

@@ -388,6 +388,128 @@
         return data;
     }
 
+    function computeLoginStreakTransition(currentStreak, lastLoginStreakUtc, referenceNow = new Date()) {
+        const numericStreak = Math.max(0, Number(currentStreak || 0) || 0);
+        const todayStr = referenceNow.toISOString().slice(0, 10);
+        const yesterdayDate = new Date(Date.UTC(
+            referenceNow.getUTCFullYear(),
+            referenceNow.getUTCMonth(),
+            referenceNow.getUTCDate() - 1
+        ));
+        const yesterdayStr = yesterdayDate.toISOString().slice(0, 10);
+
+        const parsedLast = lastLoginStreakUtc ? new Date(lastLoginStreakUtc) : null;
+        if (!parsedLast || Number.isNaN(parsedLast.getTime())) {
+            return { streak: 1, didAdvanceDay: true, didReset: false };
+        }
+
+        const lastStr = parsedLast.toISOString().slice(0, 10);
+        if (lastStr >= todayStr) {
+            const stable = Math.max(1, numericStreak);
+            return { streak: stable, didAdvanceDay: stable !== numericStreak, didReset: false };
+        }
+        if (lastStr === yesterdayStr) {
+            return { streak: numericStreak + 1, didAdvanceDay: true, didReset: false };
+        }
+        return { streak: 1, didAdvanceDay: true, didReset: numericStreak > 0 };
+    }
+
+    function applyDemoLoginStreak(user) {
+        if (!user || typeof user !== 'object') return user;
+        const transition = computeLoginStreakTransition(
+            user.Streak ?? user.streak ?? 0,
+            user.LastLoginStreakUtc || user.lastLoginStreakUtc
+        );
+        const nowIso = new Date().toISOString();
+        user.Streak = transition.streak;
+        user.streak = transition.streak;
+        user.LastLoginStreakUtc = nowIso;
+        user.lastLoginStreakUtc = nowIso;
+        user.LastActivity = nowIso;
+        return user;
+    }
+
+    let __pendingStreakSync = null;
+    async function syncSessionStreak(options = {}) {
+        const user = getSessionUser();
+        if (!user || (!user.Id && !user.id)) return null;
+
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const lastDayStr = String(user.LastLoginStreakUtc || user.lastLoginStreakUtc || '').slice(0, 10);
+
+        if (!isRealSessionUser(user)) {
+            if (!options.force && lastDayStr === todayStr) return user;
+            applyDemoLoginStreak(user);
+            try {
+                const clean = sanitizeUserSession(user);
+                localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(clean))));
+                const demoUsers = getStoredList('verbmaster_demo_users', DEMO_USERS);
+                const idx = demoUsers.findIndex(u => (u.Id || u.id) === (user.Id || user.id));
+                if (idx !== -1) {
+                    demoUsers[idx] = { ...demoUsers[idx], Streak: clean.Streak, LastLoginStreakUtc: clean.LastLoginStreakUtc, LastActivity: clean.LastActivity };
+                    saveStoredList('verbmaster_demo_users', demoUsers);
+                }
+                return clean;
+            } catch {
+                return user;
+            }
+        }
+
+        if (!shouldTryBackend) return user;
+        if (!options.force && lastDayStr === todayStr) return user;
+        if (__pendingStreakSync && !options.force) return __pendingStreakSync;
+
+        __pendingStreakSync = (async () => {
+            try {
+                const res = await fetch(`${SQL_BASE}/Auth/me`, {
+                    method: 'GET',
+                    credentials: 'include',
+                    headers: buildAuthHeaders({}, user)
+                });
+                if (!res.ok) return user;
+                const fresh = await res.json().catch(() => null);
+                if (!fresh || typeof fresh !== 'object' || Array.isArray(fresh) || (!fresh.Id && !fresh.id)) {
+                    return user;
+                }
+                const resolvedStreak = Number(fresh.Streak ?? fresh.streak ?? user.Streak ?? user.streak ?? 0);
+                const resolvedVerbs = Number(fresh.VerbsLearned ?? fresh.verbsLearned ?? user.VerbsLearned ?? user.verbsLearned ?? 0);
+                const resolvedExams = Number(fresh.ExamsTaken ?? fresh.examsTaken ?? user.ExamsTaken ?? user.examsTaken ?? 0);
+                const resolvedLastStreak = fresh.LastLoginStreakUtc ?? fresh.lastLoginStreakUtc ?? user.LastLoginStreakUtc ?? user.lastLoginStreakUtc ?? null;
+                const resolvedLastActivity = fresh.LastActivity ?? fresh.lastActivity ?? user.LastActivity ?? user.lastActivity ?? null;
+                const merged = sanitizeUserSession({
+                    ...user,
+                    ...fresh,
+                    Id: fresh.Id ?? fresh.id ?? user.Id ?? user.id,
+                    id: fresh.id ?? fresh.Id ?? user.id ?? user.Id,
+                    Name: fresh.Name ?? fresh.name ?? user.Name ?? user.name,
+                    name: fresh.name ?? fresh.Name ?? user.name ?? user.Name,
+                    Email: fresh.Email ?? fresh.email ?? user.Email ?? user.email,
+                    email: fresh.email ?? fresh.Email ?? user.email ?? user.Email,
+                    Role: fresh.Role ?? fresh.role ?? user.Role ?? user.role,
+                    role: fresh.role ?? fresh.Role ?? user.role ?? user.Role,
+                    Streak: resolvedStreak,
+                    streak: resolvedStreak,
+                    VerbsLearned: resolvedVerbs,
+                    verbsLearned: resolvedVerbs,
+                    ExamsTaken: resolvedExams,
+                    examsTaken: resolvedExams,
+                    LastLoginStreakUtc: resolvedLastStreak,
+                    lastLoginStreakUtc: resolvedLastStreak,
+                    LastActivity: resolvedLastActivity,
+                    lastActivity: resolvedLastActivity
+                });
+                localStorage.setItem('verbmaster_user', btoa(encodeURIComponent(JSON.stringify(merged))));
+                return merged;
+            } catch {
+                return user;
+            } finally {
+                __pendingStreakSync = null;
+            }
+        })();
+
+        return __pendingStreakSync;
+    }
+
     window.VERBMASTER_API = {
         isLocalHost,
         COOKIE_AUTH_ENABLED,
@@ -410,10 +532,22 @@
         getSessionUser,
         isRealSessionUser,
         buildAuthHeaders,
+        computeLoginStreakTransition,
+        applyDemoLoginStreak,
+        syncSessionStreak,
         trackLearningEvent,
         requestAiExplain,
         fetchDictionaryEntry
     };
+
+    if (typeof document !== 'undefined') {
+        document.addEventListener('DOMContentLoaded', () => {
+            const path = (window.location && window.location.pathname) || '';
+            if (!/\/(login|register)\.html$/i.test(path) && getSessionUser()) {
+                syncSessionStreak().catch(() => { });
+            }
+        });
+    }
 
     // PWA Service Worker + Native Micro-Transitions + Offline Indicator
     (function setupPwaAndTransitions() {

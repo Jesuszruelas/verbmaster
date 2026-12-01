@@ -803,6 +803,10 @@ namespace VerbMaster
                     );
                     u.ExamsTaken = Math.Max(u.ExamsTaken, 2);
                     u.Streak = Math.Max(u.Streak, spec.Streak);
+                    if (!u.LastLoginStreakUtc.HasValue && u.Streak > 0)
+                    {
+                        u.LastLoginStreakUtc = DateTime.UtcNow;
+                    }
                 }
 
                 if (!context.UserVerbs.Any(uv => uv.UserId == u.Id))
@@ -824,19 +828,12 @@ namespace VerbMaster
 
             context.SaveChanges();
 
-            // Reconciliar rachas expiradas en PostgreSQL con base en ExamHistory
+            // Reconciliar rachas expiradas en PostgreSQL con base en el último ingreso
             var allUsers = context.Users.ToList();
-            var allExamDates = context.ExamHistory
-                .Select(e => new { e.UserId, e.Date })
-                .ToList()
-                .GroupBy(e => e.UserId)
-                .ToDictionary(g => g.Key, g => g.Select(x => x.Date).ToList());
-
             bool reconciled = false;
             foreach (var u in allUsers)
             {
-                var dates = allExamDates.TryGetValue(u.Id, out var list) ? list : Enumerable.Empty<DateTime>();
-                int activeStreak = VerbMaster.Services.StreakCalculator.ComputeActiveStreak(dates);
+                int activeStreak = VerbMaster.Services.StreakCalculator.ComputeActiveLoginStreak(u.Streak, u.LastLoginStreakUtc);
                 if (u.Streak != activeStreak)
                 {
                     u.Streak = activeStreak;
@@ -863,7 +860,7 @@ namespace VerbMaster
                         var (status, body) = notifClient.ForwardAsync("GET", $"/user/{u.Id}", $"Bearer {token}").GetAwaiter().GetResult();
                         if (status == 200 && body.Trim() == "[]")
                         {
-                            notifClient.NotifyAsync(u.Id, "racha", "¡Racha de aprendizaje activa!", "Completa al menos un quiz hoy para mantener tu racha diaria en VerbMaster.", new { streakDays = u.Streak }).GetAwaiter().GetResult();
+                            notifClient.NotifyAsync(u.Id, "racha", "¡Racha de aprendizaje activa!", "Ingresa cada día a VerbMaster para mantener activa tu racha diaria.", new { streakDays = u.Streak }).GetAwaiter().GetResult();
                             notifClient.NotifyAsync(u.Id, "sistema", "Catálogo completo sincronizado (210 verbos)", "Todos los verbos regulares e irregulares y sus oraciones de ejemplo ya están disponibles.", new { totalVerbs = context.verb.Count() }).GetAwaiter().GetResult();
                         }
                     }

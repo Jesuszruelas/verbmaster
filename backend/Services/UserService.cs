@@ -102,30 +102,42 @@ namespace VerbMaster.Services
 
             if (!isValid) return null;
 
-            var examDates = await _context.ExamHistory
-                .Where(h => h.UserId == user.Id)
-                .Select(h => h.Date)
-                .ToListAsync();
+            await ApplyLoginStreakAsync(user);
 
-            int previousStreak = user.Streak;
-            int activeStreak = StreakCalculator.ComputeActiveStreak(examDates);
+            return MapToResponse(user, GenerateToken(user));
+        }
 
-            user.Streak = activeStreak;
+        private async Task ApplyLoginStreakAsync(User user)
+        {
+            var transition = StreakCalculator.ComputeLoginStreakOnEntry(user.Streak, user.LastLoginStreakUtc);
+            user.Streak = transition.Streak;
+            user.LastLoginStreakUtc = DateTime.UtcNow;
             user.LastActivity = DateTime.UtcNow;
             await _context.SaveChangesAsync();
 
-            if (_notificationClient != null && previousStreak > 0 && activeStreak == 0)
+            if (_notificationClient != null && transition.DidAdvanceDay)
             {
-                await _notificationClient.NotifyAsync(
-                    user.Id,
-                    "racha",
-                    "Tu racha diaria se reinició",
-                    $"Pasaste un día sin practicar y tu racha de {previousStreak} día(s) volvió a 0. ¡Completa un quiz hoy para iniciar una nueva!",
-                    new { previousStreak, streakDays = 0 }
-                );
+                if (transition.DidReset)
+                {
+                    await _notificationClient.NotifyAsync(
+                        user.Id,
+                        "racha",
+                        "Tu racha diaria se reinició",
+                        $"Pasaste un día sin ingresar y tu racha anterior de {transition.PreviousStreak} día(s) terminó. ¡Hoy iniciaste una nueva racha de 1 día!",
+                        new { previousStreak = transition.PreviousStreak, streakDays = 1 }
+                    );
+                }
+                else
+                {
+                    await _notificationClient.NotifyAsync(
+                        user.Id,
+                        "racha",
+                        $"¡Racha de {transition.Streak} día(s) activa!",
+                        "Mantienes tu constancia diaria al ingresar a VerbMaster. ¡Sigue así!",
+                        new { streakDays = transition.Streak }
+                    );
+                }
             }
-
-            return MapToResponse(user, GenerateToken(user));
         }
 
         public static bool IsStrongPassword(string? password)
@@ -159,6 +171,8 @@ namespace VerbMaster.Services
                 PasswordHash = BCrypt.Net.BCrypt.HashPassword(registerDto.Password),
                 Role = "User",
                 SchoolRole = allowedSchoolRole,
+                Streak = 1,
+                LastLoginStreakUtc = DateTime.UtcNow,
                 LastActivity = DateTime.UtcNow
             };
 
@@ -366,15 +380,10 @@ namespace VerbMaster.Services
             var user = await _context.Users.FindAsync(userId);
             if (user == null) return null;
 
-            int previousStreak = user.Streak;
             int safeIncrement = Math.Clamp(examsTakenIncrement, 0, 1);
 
-            var examDates = await _context.ExamHistory
-                .Where(h => h.UserId == userId)
-                .Select(h => h.Date)
-                .ToListAsync();
-
-            user.ExamsTaken = Math.Max(examDates.Count, user.ExamsTaken + safeIncrement);
+            var examCount = await _context.ExamHistory.CountAsync(h => h.UserId == userId);
+            user.ExamsTaken = Math.Max(examCount, user.ExamsTaken + safeIncrement);
 
             int learnedInDb = await _context.UserVerbs
                 .CountAsync(uv => uv.UserId == userId && uv.Status == "Aprendido");
@@ -383,26 +392,22 @@ namespace VerbMaster.Services
             int safeVerbs = Math.Clamp(Math.Max(learnedInDb, verbsLearned), 0, maxVerbsAllowed);
             if (safeVerbs > user.VerbsLearned) user.VerbsLearned = safeVerbs;
 
-            // Always derive streak authoritatively from ExamHistory — never trust client-supplied streak
-            int computedStreak = StreakCalculator.ComputeActiveStreak(examDates);
-
-            user.Streak = computedStreak;
+            // Preserve authoritative login-based streak (only expire if stale; never trust client-supplied streak or ExamHistory)
+            user.Streak = StreakCalculator.ComputeActiveLoginStreak(user.Streak, user.LastLoginStreakUtc);
             user.LastActivity = DateTime.UtcNow;
 
             await _context.SaveChangesAsync();
 
-            if (_notificationClient != null && computedStreak > previousStreak && computedStreak > 0)
-            {
-                await _notificationClient.NotifyAsync(
-                    user.Id,
-                    "racha",
-                    $"¡Racha de {computedStreak} día(s) activa!",
-                    "Mantienes tu constancia diaria en VerbMaster. ¡Sigue practicando hoy!",
-                    new { streakDays = computedStreak }
-                );
-            }
-
             return MapToResponse(user, GenerateToken(user));
+        }
+
+        public async Task<User?> RecordDailyEntryAsync(int userId)
+        {
+            var user = await _context.Users.FindAsync(userId);
+            if (user == null) return null;
+
+            await ApplyLoginStreakAsync(user);
+            return user;
         }
 
         public async Task<User?> GetUserByIdAsync(int id)
@@ -410,12 +415,7 @@ namespace VerbMaster.Services
             var user = await _context.Users.FindAsync(id);
             if (user == null) return null;
 
-            var examDates = await _context.ExamHistory
-                .Where(h => h.UserId == id)
-                .Select(h => h.Date)
-                .ToListAsync();
-
-            int activeStreak = StreakCalculator.ComputeActiveStreak(examDates);
+            int activeStreak = StreakCalculator.ComputeActiveLoginStreak(user.Streak, user.LastLoginStreakUtc);
             if (user.Streak != activeStreak)
             {
                 user.Streak = activeStreak;
@@ -444,7 +444,8 @@ namespace VerbMaster.Services
                 SchoolRole = user.SchoolRole,
                 DarkMode = user.DarkMode,
                 TeacherConfigData = user.TeacherConfigData,
-                LastActivity = user.LastActivity
+                LastActivity = user.LastActivity,
+                LastLoginStreakUtc = user.LastLoginStreakUtc
             };
         }
     }

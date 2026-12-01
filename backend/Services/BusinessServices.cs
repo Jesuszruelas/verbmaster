@@ -240,15 +240,11 @@ namespace VerbMaster.Services
 
         public async Task<int> GetUserStreakAsync(int userId)
         {
-            var examDates = await _context.ExamHistory
-                .Where(h => h.UserId == userId)
-                .Select(h => h.Date)
-                .ToListAsync();
-
-            var streak = StreakCalculator.ComputeActiveStreak(examDates);
-
             var user = await _context.Users.FindAsync(userId);
-            if (user != null && user.Streak != streak)
+            if (user == null) return 0;
+
+            var streak = StreakCalculator.ComputeActiveLoginStreak(user.Streak, user.LastLoginStreakUtc);
+            if (user.Streak != streak)
             {
                 user.Streak = streak;
                 await _context.SaveChangesAsync();
